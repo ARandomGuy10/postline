@@ -1,13 +1,15 @@
 import { Hono } from "hono";
 import type { AppEnv, Env } from "./env";
 import { api } from "./routes/api";
+import { agent } from "./routes/agent";
+import { cron } from "./cron";
 import { ApiError } from "./lib/errors";
 
 const app = new Hono<AppEnv>();
 
 app.get("/health", (c) => c.json({ ok: true }));
 app.route("/api", api);
-// /agent (routines) arrives in milestone 3.
+app.route("/agent", agent);
 
 app.notFound((c) => c.json({ error: { code: "not_found", message: "No such route" } }, 404));
 app.onError((err, c) => {
@@ -18,8 +20,9 @@ app.onError((err, c) => {
 
 export default {
   fetch: app.fetch,
-  // Hourly cron: Buffer sync and top-up arrive in milestone 5.
-  async scheduled(_event: ScheduledController, _env: Env, _ctx: ExecutionContext) {},
+  async scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+    ctx.waitUntil(cron(env));
+  },
 } satisfies ExportedHandler<Env>;
 
 export { app };
