@@ -1,0 +1,33 @@
+.pl-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2);
+  height: var(--control-h); padding: 0 var(--space-4); border: 0; border-radius: var(--radius-control);
+  font: var(--weight-bold) var(--text-md) var(--font-sans); white-space: nowrap; cursor: pointer;
+  color: var(--text); background: var(--surface-alt);
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast);
+  touch-action: manipulation; user-select: none;
+}
+.pl-btn:active:not(:disabled) { transform: scale(0.97); }
+.pl-btn:disabled { opacity: 0.45; cursor: default; }
+.pl-btn--primary { background: var(--primary); color: var(--primary-ink); }
+.pl-btn--ghost { background: transparent; color: var(--text-sub); }
+.pl-btn--danger { background: transparent; color: var(--negative); }
+.pl-btn--sm { height: var(--control-h-sm); padding: 0 var(--space-3); font-size: var(--text-sm); }
+.pl-btn--lg { height: var(--control-h-lg); padding: 0 var(--space-5); font-size: var(--text-lg); }
+.pl-btn--block { width: 100%; }
+@media (hover: hover) {
+  .pl-btn:hover:not(:disabled) { background: color-mix(in srgb, var(--surface-alt) 80%, var(--text) 8%); }
+  .pl-btn--primary:hover:not(:disabled) { background: color-mix(in srgb, var(--primary) 90%, var(--bg)); }
+  .pl-btn--ghost:hover:not(:disabled), .pl-btn--danger:hover:not(:disabled) { background: var(--surface-alt); }
+}
+.pl-kbd {
+  font-size: 11px; line-height: 1; padding: 3px 5px; border-radius: 4px; font-weight: var(--weight-bold);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.pl-iconbtn {
+  width: 36px; height: 36px; display: inline-grid; place-items: center; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--text-sub); cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.pl-iconbtn:active { transform: scale(0.95); }
+.pl-iconbtn[aria-pressed="true"], .pl-iconbtn[aria-current="page"] { background: var(--surface-alt); color: var(--text); }
+@media (hover: hover) { .pl-iconbtn:hover { background: var(--surface-alt); color: var(--text); } }

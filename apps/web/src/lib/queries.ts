@@ -1,0 +1,76 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Stage } from "@postline/shared";
+import { api, type Post } from "./api";
+
+export const keys = {
+  projects: ["projects"] as const,
+  today: (p?: string) => ["today", p ?? "all"] as const,
+  studio: (p: string) => ["studio", p] as const,
+  posts: (o: object) => ["posts", o] as const,
+  post: (id: string) => ["post", id] as const,
+  runs: (p?: string) => ["runs", p ?? "all"] as const,
+  accounts: (p?: string) => ["accounts", p ?? "all"] as const,
+};
+
+export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.projects, select: (d) => d.projects, staleTime: 60_000 });
+export const useToday = (project?: string) => useQuery({ queryKey: keys.today(project), queryFn: () => api.today(project) });
+export const useStudio = (project: string) => useQuery({ queryKey: keys.studio(project), queryFn: () => api.studio(project), refetchInterval: (q) => (q.state.data?.activeRun ? 20_000 : false) });
+export const useAccounts = (project?: string) => useQuery({ queryKey: keys.accounts(project), queryFn: () => api.accounts(project), select: (d) => d.accounts, staleTime: 60_000 });
+export const useRuns = (project?: string) => useQuery({ queryKey: keys.runs(project), queryFn: () => api.runs(project), select: (d) => d.runs });
+
+export function usePosts(o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) {
+  return useQuery({ queryKey: keys.posts(o), queryFn: () => api.posts(o), placeholderData: (prev) => prev });
+}
+
+export const usePost = (id: string | null) =>
+  useQuery({ queryKey: keys.post(id ?? ""), queryFn: () => api.post(id!), enabled: !!id });
+
+/** Moves a post between stages. Lists drop the post at once; on error it comes back. */
+export function useTransition() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { post: Post; to: Stage; note?: string }) => api.transition(v.post.id, { to: v.to, version: v.post.version, note: v.note }),
+    onMutate: async (v) => {
+      await qc.cancelQueries({ queryKey: ["posts"] });
+      const snapshot = qc.getQueriesData<{ posts: Post[]; total: number }>({ queryKey: ["posts"] });
+      for (const [key, data] of snapshot) {
+        if (!data) continue;
+        const has = data.posts.some((p) => p.id === v.post.id);
+        if (has) qc.setQueryData(key, { ...data, posts: data.posts.map((p) => (p.id === v.post.id ? { ...p, stage: v.to } : p)) });
+      }
+      return { snapshot };
+    },
+    onError: (_e, _v, ctx) => ctx?.snapshot.forEach(([key, data]) => qc.setQueryData(key, data)),
+    onSettled: (_d, _e, v) => {
+      void qc.invalidateQueries({ queryKey: ["posts"] });
+      void qc.invalidateQueries({ queryKey: keys.post(v.post.id) });
+      void qc.invalidateQueries({ queryKey: ["today"] });
+      void qc.invalidateQueries({ queryKey: ["studio"] });
+    },
+  });
+}
+
+export function useEditPost() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; version: number; hook?: string; body?: string; altText?: string | null; accountId?: string | null }) => {
+      const { id, ...body } = v;
+      return api.edit(id, body);
+    },
+    onSuccess: (d) => {
+      qc.setQueryData(keys.post(d.post.id), (old: Awaited<ReturnType<typeof api.post>> | undefined) => (old ? { ...old, post: d.post } : old));
+      void qc.invalidateQueries({ queryKey: ["posts"] });
+    },
+  });
+}
+
+export function useStartRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.startRun,
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["runs"] });
+      void qc.invalidateQueries({ queryKey: ["studio"] });
+    },
+  });
+}

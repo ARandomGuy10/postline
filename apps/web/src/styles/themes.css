@@ -1,0 +1,73 @@
+/* Themes. The ONLY file with raw colours and font family names (scripts/check-css.mjs
+   enforces it). Every component reads these roles; to restyle the app, add a
+   [data-theme] block with the same names. */
+
+:root,
+[data-theme="lightbox-dark"] {
+  color-scheme: dark;
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif;
+
+  --bg: #0e0f11;            /* the room */
+  --surface: #15171a;       /* panels */
+  --surface-alt: #1d2024;   /* raised controls */
+  --border: #2a2d32;
+  --text: #f2f1ec;
+  --text-sub: #a9aba6;
+  --text-faint: #80837e;
+  --accent: #ff6a3d;        /* signal: gaps, brand mark, warnings */
+  --accent-ink: #0e0f11;
+  --primary: #f2f1ec;       /* the one primary action */
+  --primary-ink: #0e0f11;
+  --positive: #5bd49a;
+  --negative: #ff7a6b;
+  --caution: #f2c14e;
+  --focus: #9cc3ff;
+
+  --paper: #faf8f3;         /* posts are lit paper */
+  --paper-ink: #18191b;
+  --paper-sub: #5f625e;
+  --paper-media: #eceeeb;
+
+  --stage-glow: #1b1d21;
+  --scrim: color-mix(in srgb, #000 60%, transparent);
+  --shadow-pop: 0 12px 32px -8px color-mix(in srgb, #000 70%, transparent), 0 0 0 1px var(--border);
+  --shadow-paper: 0 0 0 1px color-mix(in srgb, #000 25%, transparent), 0 30px 80px -30px #000;
+
+  --project-1: #ff6a3d;
+  --project-2: #7fb2ff;
+  --project-3: #c7a6ff;
+  --project-4: #5bd49a;
+  --project-5: #f2c14e;
+}
+
+[data-theme="lightbox-light"] {
+  color-scheme: light;
+  --bg: #f3f2ee;
+  --surface: #ffffff;
+  --surface-alt: #ebe9e3;
+  --border: #dad8d1;
+  --text: #17181a;
+  --text-sub: #575a56;
+  --text-faint: #767974;
+  --accent: #d9461b;
+  --accent-ink: #ffffff;
+  --primary: #17181a;
+  --primary-ink: #f7f6f2;
+  --positive: #1f7a52;
+  --negative: #c23b2c;
+  --caution: #9a6b00;
+  --focus: #2f6fd6;
+  --paper: #ffffff;
+  --paper-ink: #18191b;
+  --paper-sub: #5f625e;
+  --paper-media: #eef0ed;
+  --stage-glow: #e9e7e1;
+  --scrim: color-mix(in srgb, #000 35%, transparent);
+  --shadow-pop: 0 12px 32px -8px color-mix(in srgb, #000 22%, transparent), 0 0 0 1px var(--border);
+  --shadow-paper: 0 0 0 1px color-mix(in srgb, #000 8%, transparent), 0 24px 60px -30px color-mix(in srgb, #000 40%, transparent);
+  --project-1: #d9461b;
+  --project-2: #2f6fd6;
+  --project-3: #7a4fd6;
+  --project-4: #1f7a52;
+  --project-5: #9a6b00;
+}

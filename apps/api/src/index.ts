@@ -2,12 +2,14 @@ import { Hono } from "hono";
 import type { AppEnv, Env } from "./env";
 import { api } from "./routes/api";
 import { agent } from "./routes/agent";
+import { views } from "./routes/views";
 import { cron } from "./cron";
 import { ApiError } from "./lib/errors";
 
 const app = new Hono<AppEnv>();
 
 app.get("/health", (c) => c.json({ ok: true }));
+app.route("/api", views);
 app.route("/api", api);
 app.route("/agent", agent);
 

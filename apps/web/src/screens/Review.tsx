@@ -1,0 +1,180 @@
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import type { Stage } from "@postline/shared";
+import { Button, EmptyState, FoldRow, Icon, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SkLines, toast } from "../components/ui";
+import { SendBackSheet } from "../components/SendBackSheet";
+import { Overlays } from "../components/layout/Shell";
+import type { Post } from "../lib/api";
+import { fmtDay, plural } from "../lib/format";
+import { useOverlayParam, useProject } from "../lib/project";
+import { useAccounts, usePost, usePosts, useToday, useTransition } from "../lib/queries";
+import { parseResearch, parseScore, verdict, weakestPart } from "../lib/score";
+import { useShortcuts } from "../lib/shortcuts";
+import "./Review.css";
+
+type Tally = { approved: number; sentBack: number; rejected: number };
+
+/** Review as a focused session: no navigation, one post at a time, ends with "you're covered until". */
+export function Review() {
+  const { slug, projects } = useProject();
+  const nav = useNavigate();
+  const queue = usePosts({ project: slug === "all" ? undefined : slug, stage: "review", pageSize: 50 });
+  const accounts = useAccounts(slug);
+  const today = useToday(slug);
+  const move = useTransition();
+  const [, openPost] = useOverlayParam("post");
+  const [, openRun] = useOverlayParam("run");
+  const [index, setIndex] = useState(0);
+  const [tally, setTally] = useState<Tally>({ approved: 0, sentBack: 0, rejected: 0 });
+  const [sendBack, setSendBack] = useState<Post | null>(null);
+
+  // Posts leave the list as soon as they're acted on, so the current index points at the next one.
+  const posts = useMemo(() => (queue.data?.posts ?? []).filter((p) => p.stage === "review"), [queue.data]);
+  const total = posts.length + tally.approved + tally.sentBack + tally.rejected;
+  const post = posts[Math.min(index, posts.length - 1)] ?? null;
+  const detail = usePost(post?.id ?? null);
+  const project = projects.find((p) => p.id === post?.project_id);
+  const account = accounts.data?.find((a) => a.id === post?.account_id);
+  const leave = () => nav(`/p/${slug}/today`);
+
+  const act = async (p: Post, to: Stage, label: string, key: keyof Tally, undoTo: Stage | null, n?: string) => {
+    setTally((t) => ({ ...t, [key]: t[key] + 1 }));
+    try {
+      const res = await move.mutateAsync({ post: p, to, note: n });
+      toast(label, {
+        undo: undoTo
+          ? () => {
+              setTally((t) => ({ ...t, [key]: t[key] - 1 }));
+              move.mutate({ post: res.post, to: undoTo });
+            }
+          : undefined,
+      });
+    } catch (e) {
+      setTally((t) => ({ ...t, [key]: t[key] - 1 }));
+      toast((e as Error).message, { error: true });
+    }
+  };
+  const approve = () => post && act(post, "approved", "Approved", "approved", "review");
+  const reject = () => post && act(post, "archived", "Rejected", "rejected", "review");
+  const confirmSendBack = (note: string) => {
+    if (sendBack) void act(sendBack, "draft", "Sent back to the writer", "sentBack", null, note);
+    setSendBack(null);
+  };
+
+  useShortcuts(
+    {
+      a: approve,
+      x: reject,
+      e: () => post && openPost(post.id),
+      s: () => post && setSendBack(post),
+      j: () => setIndex((i) => Math.min(i + 1, posts.length - 1)),
+      k: () => setIndex((i) => Math.max(i - 1, 0)),
+      Escape: leave,
+    },
+    !!post && !sendBack,
+  );
+
+  const done = tally.approved + tally.sentBack + tally.rejected;
+  const bar = (
+    <div className="pl-sess__bar">
+      <span className="pl-sess__title">Review{post && <span className="pl-sess__count">{done + 1} of {total}</span>}</span>
+      <ProgressBar value={total ? done / total : 0} label="Session progress" />
+      <Button variant="ghost" kbd="Esc" onClick={leave}>Leave</Button>
+    </div>
+  );
+
+  if (queue.isLoading) {
+    return (
+      <div className="pl-sess">
+        {bar}
+        <div className="pl-review-stage"><Sk h={420} r={14} style={{ maxWidth: 520, justifySelf: "center" }} /><SkLines n={5} /></div>
+      </div>
+    );
+  }
+
+  if (!post) {
+    return (
+      <div className="pl-sess">
+        {bar}
+        {done > 0 ? (
+          <div className="pl-done">
+            <h1>{today.data?.coveredUntil ? `You're covered until ${fmtDay(today.data.coveredUntil)}` : "All done"}</h1>
+            <div className="pl-tally">
+              <div><b>{tally.approved}</b><span>Approved</span></div>
+              <div><b>{tally.sentBack}</b><span>Sent back</span></div>
+              <div><b>{tally.rejected}</b><span>Rejected</span></div>
+            </div>
+            <Button variant="primary" onClick={leave}>Back to today</Button>
+          </div>
+        ) : (
+          <div className="pl-done">
+            <EmptyState title="Nothing to review" action={<Button variant="primary" icon="studio" onClick={() => openRun("1")}>Run research</Button>}>
+              New drafts land here once the critic has scored them above your bar.
+            </EmptyState>
+          </div>
+        )}
+        <Overlays />
+      </div>
+    );
+  }
+
+  const score = parseScore(post);
+  const research = parseResearch(post);
+  const tip = score ? weakestPart(score) : null;
+  const threshold = project?.score_threshold ?? 70;
+  const left = posts.length;
+
+  return (
+    <div className="pl-sess">
+      {bar}
+      <div className="pl-review-stage">
+        <PlatformPreview
+          key={post.id}
+          post={post}
+          name={project?.name ?? ""}
+          handle={account ? `${account.handle} · ${account.platform === "x" ? "X" : account.platform}` : "No account yet"}
+          platform={account?.platform}
+          media={detail.data?.media}
+        />
+        <aside className="pl-why" aria-label="Why this post">
+          <div className="pl-why__score">
+            <b>{post.score ?? "-"}</b>
+            <span>{post.score !== null ? `${verdict(post.score, threshold)}. Your bar is ${threshold}.` : "Not scored yet"}</span>
+          </div>
+          <RuleCheck check={score?.ruleCheck ?? null} persona={project?.rules.persona?.name} />
+          {tip && tip.points < tip.max && (
+            <p className="pl-why__tip"><b>One thing to improve</b>{tip.reason || `${tip.label} is the weakest part`}</p>
+          )}
+          <div>
+            {score && <FoldRow label={`Why ${score.total}`} value="6 parts"><ScoreBreakdown score={score} /></FoldRow>}
+            <FoldRow label="Sources" value={research.sources.length || "None"}>
+              {research.sources.length > 0 && (
+                <div className="pl-sources">
+                  {research.sources.map((s) => (
+                    <a key={s.url} href={s.url} target="_blank" rel="noreferrer noopener"><Icon name="external" size={14} />{s.title}</a>
+                  ))}
+                </div>
+              )}
+            </FoldRow>
+            {(research.angle || research.notes) && (
+              <FoldRow label="Research notes">
+                <p className="pl-notes">{[research.angle, research.notes].filter(Boolean).join("\n\n")}</p>
+              </FoldRow>
+            )}
+          </div>
+        </aside>
+      </div>
+      <div className="pl-abar">
+        <Button variant="primary" icon="check" kbd="A" onClick={approve}>Approve</Button>
+        <Button icon="edit" kbd="E" aria-label="Edit" onClick={() => openPost(post.id)}>Edit</Button>
+        <Button icon="back" kbd="S" aria-label="Send back" onClick={() => setSendBack(post)}>Send back</Button>
+        <Button variant="ghost" icon="x" kbd="X" aria-label="Reject" onClick={reject}>Reject</Button>
+        {today.data?.ifApproved && (
+          <span className="pl-abar__effect">{plural(left, "post")} left. Approving all covers you until <b>{fmtDay(today.data.ifApproved)}</b></span>
+        )}
+      </div>
+      <SendBackSheet open={!!sendBack} onClose={() => setSendBack(null)} onConfirm={confirmSendBack} />
+      <Overlays />
+    </div>
+  );
+}
