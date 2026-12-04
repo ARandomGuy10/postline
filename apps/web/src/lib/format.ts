@@ -7,7 +7,9 @@ const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digi
 /** "Wed 10 Dec" */
 export function fmtDay(iso: string | null | undefined): string {
   if (!iso) return "";
-  return day.format(new Date(iso)).replace(",", "");
+  // A bare date (YYYY-MM-DD) is already a day in the display timezone: read it at noon so no zone shifts it.
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(iso) ? new Date(`${iso}T12:00:00Z`) : new Date(iso);
+  return day.format(d).replace(",", "");
 }
 
 /** "Wed 10 Dec, 08:00" */

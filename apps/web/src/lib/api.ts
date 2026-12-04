@@ -54,18 +54,20 @@ export interface Channel {
   accent: string;
   platform: string;
   handle: string;
-  queuedDays: number;
-  approvedDays: number;
-  until: string;
+  days: { date: string; slots: number; scheduled: number; approved: number }[];
+  coveredUntil: string | null;
 }
 export interface Need { kind: "unconnected" | "run_failed" | "sent_back"; title: string; detail: string; href: string; action: string }
+export interface UpNext { id: string; project_id: string; account_id: string | null; format: Post["format"]; hook: string; scheduled_at: string }
 export interface Today {
+  today: string;
   coveredUntil: string | null;
   ifApproved: string | null;
   reviewCount: number;
   channels: Channel[];
   needs: Need[];
   learning: string | null;
+  nextUp: UpNext[];
   horizonDays: number;
 }
 

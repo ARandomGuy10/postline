@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "react-router";
-import { Button, Coverage, EmptyState, Icon, SectionLabel, Sk, SkLines, type IconName } from "../components/ui";
-import { fmtDay, plural } from "../lib/format";
+import { Button, Coverage, EmptyState, Icon, ProjectDot, SectionLabel, Sk, SkLines, type IconName } from "../components/ui";
+import { fmtDay, fmtDayTime, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useToday } from "../lib/queries";
 import "./Today.css";
@@ -8,7 +8,7 @@ import "./Today.css";
 const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "alert", sent_back: "back" };
 
 export function Today() {
-  const { slug, project } = useProject();
+  const { slug, project, projects } = useProject();
   const today = useToday(slug);
   const nav = useNavigate();
   const [, openRun] = useOverlayParam("run");
@@ -50,6 +50,14 @@ export function Today() {
         )}
       </section>
 
+      <div className="pl-today__grid">
+      {!noChannels && (
+        <section className="pl-today__cov">
+          <SectionLabel>Coverage, next {d.horizonDays} days</SectionLabel>
+          <Coverage channels={d.channels} showProject={!project} />
+        </section>
+      )}
+      <div className="pl-today__side">
       {d.needs.length > 0 && (
         <section>
           <SectionLabel>Needs you</SectionLabel>
@@ -65,12 +73,22 @@ export function Today() {
         </section>
       )}
 
-      {!noChannels && (
+      {d.nextUp.length > 0 && (
         <section>
-          <SectionLabel>Coverage, next {d.horizonDays} days</SectionLabel>
-          <Coverage channels={d.channels} horizonDays={d.horizonDays} showProject={!project} />
+          <SectionLabel>Up next</SectionLabel>
+          <div className="pl-needs">
+            {d.nextUp.map((p) => (
+              <Link key={p.id} to={`?post=${p.id}`} className="pl-need pl-next">
+                <ProjectDot accent={projects.find((x) => x.id === p.project_id)?.accent ?? "1"} />
+                <p>{p.hook}</p>
+                <span className="pl-need__act">{fmtDayTime(p.scheduled_at)}</span>
+              </Link>
+            ))}
+          </div>
         </section>
       )}
+      </div>
+      </div>
 
       <footer className="pl-foot">
         <span>{d.learning ? <>Last week: <b>{d.learning}</b></> : "Results show up here after your first posts go out."}</span>

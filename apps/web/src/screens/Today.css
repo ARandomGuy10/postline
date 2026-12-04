@@ -1,4 +1,9 @@
-.pl-today { display: grid; gap: var(--space-7); max-width: 980px; }
+.pl-today { display: grid; gap: var(--space-7); max-width: 1480px; }
+.pl-today__grid { display: grid; grid-template-columns: minmax(0, 1.8fr) minmax(300px, 1fr); gap: var(--space-7); align-items: start; }
+.pl-today__side { display: grid; gap: var(--space-6); }
+.pl-next { grid-template-columns: 8px minmax(0, 1fr) auto; }
+.pl-next p { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .pl-today__grid { grid-template-columns: minmax(0, 1fr); } }
 .pl-hero { display: flex; flex-wrap: wrap; gap: var(--space-5) var(--space-6); align-items: flex-end; justify-content: space-between; }
 .pl-hero__kick { color: var(--text-sub); font-size: var(--text-md); }
 .pl-hero h1 { font-size: var(--text-hero); line-height: 1.05; letter-spacing: -0.03em; font-weight: var(--weight-bold); margin-top: 2px; }

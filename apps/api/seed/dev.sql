@@ -76,3 +76,15 @@ INSERT INTO runs (id,project_id,kind,status,session_url,requested_by,input_json,
 INSERT INTO runs (id,project_id,kind,status,session_url,requested_by,input_json,started_at) VALUES ('01KBRUN0000000000000000002','01KBNWT0000000000000000000','create','running',NULL,'me','{}',strftime('%Y-%m-%dT%H:%M:%fZ','now','-12 minutes'));
 INSERT INTO learnings (id,project_id,week_of,insight,evidence_json,created_at) VALUES ('01KBLRN0000000000000000001','01KBNWT0000000000000000000','2026-11-24','Posts that lead with one number got 2.3 times the replies','[]','2026-12-01T09:00:00.000Z');
 INSERT INTO posts (id,project_id,account_id,stage,format,hook,body,version,created_at,updated_at) VALUES ('01KBDEV9999999999999999999','01KBNWT0000000000000000000','01KBNWTI000000000000000000','approved','video','The monthly check-in, in 15 seconds','Body',1,strftime('%Y-%m-%dT%H:%M:%fZ','now','-210 minutes'),strftime('%Y-%m-%dT%H:%M:%fZ','now','-210 minutes'));
+-- Spread the scheduled demo posts over the coming days: 2 a day for NetWorthTrackr, 1 a day for WatchlistLabs.
+WITH r AS (
+  SELECT id, project_id, ROW_NUMBER() OVER (PARTITION BY account_id ORDER BY id) - 1 AS k
+  FROM posts WHERE stage = 'scheduled' AND id LIKE '01KBDEV%'
+)
+UPDATE posts SET scheduled_at = (
+  SELECT strftime('%Y-%m-%dT%H:%M:%fZ', 'now', 'start of day',
+    '+' || (CASE WHEN r.project_id = '01KBWLL0000000000000000000' THEN r.k ELSE r.k / 2 END) || ' days',
+    '+' || (CASE WHEN r.project_id = '01KBWLL0000000000000000000' THEN 16 ELSE 8 + (r.k % 2) * 9 END) || ' hours')
+  FROM r WHERE r.id = posts.id
+)
+WHERE id IN (SELECT id FROM r);

@@ -31,5 +31,5 @@
   }
   .pl-tab[aria-current="page"] { color: var(--text); }
 }
-.pl-page { padding: var(--space-6) var(--space-6) 0; max-width: 1100px; }
+.pl-page { padding: var(--space-6) var(--space-7) 0; max-width: 1480px; }
 @media (max-width: 760px) { .pl-page { padding: var(--space-4) var(--space-4) 0; } }

@@ -10,19 +10,32 @@ describe("today", () => {
     await env.DB.prepare("DELETE FROM posts").run();
   });
 
-  it("counts covered days per channel from the project's cadence", async () => {
-    // NWT posts 2 a day: 4 scheduled = 2 days, 2 approved = 1 more day, 2 in review = 1 more.
-    for (let i = 0; i < 4; i++) await seedPost("scheduled", { account_id: ACC });
+  it("counts a day as covered only when every slot that day is filled", async () => {
+    // NWT posts 2 a day. Today and tomorrow are full in the scheduler; 2 approved fill day 3; 2 in review would fill day 4.
+    const day = (k: number) => new Date(Date.now() + k * 86_400_000).toISOString();
+    for (const k of [0, 0, 1, 1]) await seedPost("scheduled", { account_id: ACC, scheduled_at: day(k) });
     for (let i = 0; i < 2; i++) await seedPost("approved", { account_id: ACC });
     for (let i = 0; i < 2; i++) await seedPost("review", { account_id: ACC });
     const res = await call("/api/today?project=nwt");
     expect(res.status).toBe(200);
-    const d = (await res.json()) as { reviewCount: number; channels: { queuedDays: number; approvedDays: number }[]; coveredUntil: string; ifApproved: string; needs: { kind: string }[] };
+    const d = (await res.json()) as {
+      today: string; reviewCount: number; coveredUntil: string; ifApproved: string; needs: { kind: string }[];
+      channels: { accountId: string; coveredUntil: string; days: { scheduled: number; approved: number }[] }[];
+    };
+    const ch = d.channels.find((c) => c.accountId === ACC)!;
     expect(d.reviewCount).toBe(2);
-    expect(d.channels[0]).toMatchObject({ queuedDays: 2, approvedDays: 1 });
-    expect(Date.parse(d.ifApproved) - Date.parse(d.coveredUntil)).toBeCloseTo(86_400_000, -4);
+    expect(ch.days.slice(0, 4).map((x) => [x.scheduled, x.approved])).toEqual([[2, 0], [2, 0], [0, 2], [0, 0]]);
+    expect(ch.coveredUntil > d.today).toBe(true);
+    expect(d.coveredUntil).toBe(ch.coveredUntil);
+    expect(d.ifApproved > d.coveredUntil).toBe(true);
     // The seeded account has no scheduler channel yet, and has approved posts waiting.
     expect(d.needs.map((n) => n.kind)).toContain("unconnected");
+  });
+
+  it("four posts on one day cover one day", async () => {
+    for (let i = 0; i < 4; i++) await seedPost("scheduled", { account_id: ACC, scheduled_at: new Date().toISOString() });
+    const d = (await (await call("/api/today?project=nwt")).json()) as { today: string; coveredUntil: string };
+    expect(d.coveredUntil).toBe(d.today);
   });
 
   it("is null when nothing covers today", async () => {

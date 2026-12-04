@@ -5,6 +5,7 @@ describe("format", () => {
   it("shows days in Amsterdam time", () => {
     // 23:30 UTC on Tue 9 Dec is already Thu 10 Dec in Amsterdam.
     expect(fmtDay("2026-12-09T23:30:00Z")).toBe("Thu 10 Dec");
+    expect(fmtDay("2026-12-10")).toBe("Thu 10 Dec");
   });
   it("says how long ago", () => {
     const now = Date.parse("2026-12-04T12:00:00Z");
