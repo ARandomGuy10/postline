@@ -59,10 +59,10 @@ describe("transition()", () => {
     expect((await events(id)).results).toHaveLength(1);
   });
 
-  it("sets Buffer fields when the system schedules", async () => {
+  it("sets scheduler fields when the system schedules", async () => {
     const id = await seedPost("approved");
-    await transition(env.DB, { postId: id, to: "scheduled", actor: "system", set: { buffer_post_id: "buf_1" } });
-    const row = await env.DB.prepare("SELECT stage, buffer_post_id FROM posts WHERE id = ?").bind(id).first();
-    expect(row).toEqual({ stage: "scheduled", buffer_post_id: "buf_1" });
+    await transition(env.DB, { postId: id, to: "scheduled", actor: "system", set: { scheduler_post_id: "buf_1" } });
+    const row = await env.DB.prepare("SELECT stage, scheduler_post_id FROM posts WHERE id = ?").bind(id).first();
+    expect(row).toEqual({ stage: "scheduled", scheduler_post_id: "buf_1" });
   });
 });

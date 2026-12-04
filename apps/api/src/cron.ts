@@ -1,6 +1,6 @@
 import type { Env } from "./env";
 
-// Hourly. Buffer sync and top-up (steps 1 and 2) arrive with BufferClient.
+// Hourly. Scheduler sync and top-up (steps 1 and 2) arrive with the scheduler adapters.
 export async function cron(env: Env): Promise<void> {
   // Step 3: a run still "requested" after 2 hours never started properly.
   const cutoff = new Date(Date.now() - 2 * 60 * 60 * 1000).toISOString();

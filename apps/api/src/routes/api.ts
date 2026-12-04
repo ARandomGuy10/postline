@@ -84,8 +84,8 @@ api.post("/posts/:id/transition", async (c) => {
   const body = parse(transitionBody, await c.req.json().catch(() => ({})));
   const current = await c.env.DB.prepare("SELECT stage FROM posts WHERE id = ?").bind(c.req.param("id")).first<{ stage: string }>();
   if (current?.stage === "scheduled" && body.to === "approved") {
-    // Unschedule must delete the post from Buffer first; that arrives with BufferClient.
-    throw new ApiError(501, "not_implemented", "Unschedule arrives with the Buffer milestone");
+    // Unschedule must delete the post from the scheduler first; that arrives with the adapters.
+    throw new ApiError(501, "not_implemented", "Unschedule arrives with the scheduler milestone");
   }
   const post = await transition(c.env.DB, { postId: c.req.param("id"), actor: "me", ...body });
   return c.json({ post });
@@ -106,7 +106,7 @@ api.patch("/posts/:id", async (c) => {
   const current = await c.env.DB.prepare("SELECT stage, project_id FROM posts WHERE id = ?").bind(id).first<{ stage: string; project_id: string }>();
   if (!current) throw notFound("Post");
   if (["scheduled", "posted"].includes(current.stage)) {
-    throw new ApiError(409, "locked", "This post is already in Buffer. Unschedule it first");
+    throw new ApiError(409, "locked", "This post is already in your scheduler. Unschedule it first");
   }
   if (body.accountId) {
     const acc = await c.env.DB.prepare("SELECT 1 FROM social_accounts WHERE id = ? AND project_id = ?").bind(body.accountId, current.project_id).first();

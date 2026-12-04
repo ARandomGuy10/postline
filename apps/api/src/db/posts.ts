@@ -15,7 +15,7 @@ export interface PostRow {
   score: number | null;
   score_json: string | null;
   review_note: string | null;
-  buffer_post_id: string | null;
+  scheduler_post_id: string | null;
   scheduled_at: string | null;
   posted_at: string | null;
   platform_url: string | null;
@@ -32,8 +32,8 @@ export interface TransitionInput {
   note?: string | null;
   /** Optimistic lock. Required for me; the cron and routines may omit it. */
   version?: number;
-  /** Extra columns to set in the same statement (e.g. buffer_post_id when scheduling). */
-  set?: Partial<Pick<PostRow, "buffer_post_id" | "scheduled_at" | "posted_at" | "platform_url" | "score" | "score_json">>;
+  /** Extra columns to set in the same statement (e.g. scheduler_post_id when scheduling). */
+  set?: Partial<Pick<PostRow, "scheduler_post_id" | "scheduled_at" | "posted_at" | "platform_url" | "score" | "score_json">>;
 }
 
 const STATUS: Record<string, 400 | 403 | 409> = {
@@ -60,7 +60,7 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
 
   const now = new Date().toISOString();
   const note = input.note?.trim() || null;
-  const SETTABLE = ["buffer_post_id", "scheduled_at", "posted_at", "platform_url", "score", "score_json"];
+  const SETTABLE = ["scheduler_post_id", "scheduled_at", "posted_at", "platform_url", "score", "score_json"];
   const extra = Object.entries(input.set ?? {}).filter(([k]) => SETTABLE.includes(k));
   const sendBack = post.stage === "review" && input.to === "draft";
 

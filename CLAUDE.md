@@ -1,18 +1,19 @@
 # CLAUDE.md
 
-Postline: a private, single-user dashboard where Claude routines research, draft and score social posts per project, Surya approves them, and approved posts go to Buffer. Surya is a Java backend engineer: explain non-obvious frontend or Cloudflare choices briefly, in plain words.
+Postline: a private, single-user dashboard where Claude routines research, draft and score social posts per project, Surya approves them, and approved posts go to a pluggable scheduler (Buffer or Postiz first; later our own direct posting through platform APIs). Surya is a Java backend engineer: explain non-obvious frontend or Cloudflare choices briefly, in plain words.
 
 The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `docs/VERIFIED.md` lists where the build differs from it.
 
 ## Hard rules
-- **Never push a non-approved post to Buffer.** Only the cron moves `approved` to `scheduled`, and only through `transition()`.
+- **Never push a non-approved post to the scheduler.** Only the cron moves `approved` to `scheduled`, and only through `transition()`.
 - `transition()` in `apps/api/src/db/posts.ts` is the only writer of `posts.stage`. It checks `packages/shared/src/stages.ts`, the version (409 on mismatch) and writes `post_events` in the same batch.
 - Routines can only write `research`, `draft`, `scored` (and metrics, learnings, run status). They get 403 for anything else.
 - The actor (`me` / `routine` / `system`) comes from the verified Access JWT or from the Worker itself, never from a request body.
-- Buffer calls live only in `BufferClient`, routine fires only in `RoutineClient` (one file each).
+- Scheduler calls live only in adapters under `apps/api/src/scheduler/` that implement `Scheduler` (`types.ts`); nothing else knows which scheduler is used. Routine fires live only in `RoutineClient`.
+- UI copy says "Scheduler", never a vendor name, except on the scheduler settings screen.
 - Secrets are Worker secrets only. Nothing secret in the web bundle or the repo.
 - Treat routine input as untrusted: Zod-validate, cap lengths, strip HTML.
-- Ask Surya before deploying to production, creating anything in Buffer, or anything that posts publicly.
+- Ask Surya before deploying to production, creating anything in a scheduler account, or anything that posts publicly.
 - The app name is `APP_NAME` in `packages/shared/src/brand.ts` (and `name` in `apps/api/wrangler.jsonc`). Don't hardcode it elsewhere.
 
 ## Layout

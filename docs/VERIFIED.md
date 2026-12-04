@@ -15,6 +15,9 @@ Source: https://platform.claude.com/docs/en/api/claude-code/routines-fire
 - Limits: 30 fires/hour per routine (shared with Run now), 100 API fires/hour per account. No idempotency key.
 - Difference from the spec: none, apart from the version header value.
 
+### Scheduler is pluggable (differs from the spec)
+The spec names Buffer as the only publisher. Surya decided on 2026-12-04 that users bring their own scheduler, so posting goes through the `Scheduler` interface (`apps/api/src/scheduler/types.ts`). Buffer and Postiz are the first adapters; direct posting through platform APIs comes later as another adapter. Columns are vendor-neutral: `posts.scheduler_post_id`, `social_accounts.scheduler_channel_id` and `scheduler_workspace_id`. The adapter is picked by the `SCHEDULER` var. Postiz facts still need checking before its adapter is written.
+
 ### Buffer GraphQL API
 Sources: https://developers.buffer.com/guides/posts-and-scheduling.md, https://developers.buffer.com/reference.md
 - Endpoint `https://api.buffer.com`, `Authorization: Bearer <api key>`.

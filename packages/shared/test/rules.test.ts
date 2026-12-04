@@ -8,7 +8,7 @@ describe("rules", () => {
       persona: { name: "Emma", note: "Amsterdam-based professional" },
       tone: "Plain, calm, numbers first",
       currencies: { default: ["EUR", "USD", "GBP"], occasional: ["INR"] },
-      cadence: { perDay: 2, mix: { video: 1, image: 1 }, useBufferQueueSlots: true },
+      cadence: { perDay: 2, mix: { video: 1, image: 1 }, useSchedulerSlots: true },
       visuals: "Look like the app UI",
       themes: ["milestones"],
       banned: ["guaranteed returns"],
