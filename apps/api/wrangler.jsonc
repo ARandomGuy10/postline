@@ -1,0 +1,35 @@
+// One Worker serves the API (/api, /agent) and, from milestone 2, the built
+// dashboard as static assets on the same hostname. Like a Spring Boot jar that
+// also serves the frontend: one deployable, one Access app, no CORS.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "postline",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "postline",
+      // Fill in after `npx wrangler d1 create postline`. Local dev and tests ignore it.
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "migrations"
+    }
+  ],
+  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "postline-media" }],
+  "triggers": { "crons": ["7 * * * *"] },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "DISPLAY_TZ": "Europe/Amsterdam",
+    // https://<team>.cloudflareaccess.com, from Zero Trust > Settings
+    "ACCESS_TEAM_DOMAIN": "",
+    // The Access application's AUD tag
+    "ACCESS_AUD": ""
+  }
+  // Secrets (wrangler secret put NAME): OWNER_EMAIL, ROUTINE_ACCESS_CLIENT_ID,
+  // BUFFER_API_KEY, ROUTINE_CREATE_ID, ROUTINE_CREATE_TOKEN, ROUTINE_RESCORE_ID,
+  // ROUTINE_RESCORE_TOKEN, ROUTINE_WEEKLY_ID, ROUTINE_WEEKLY_TOKEN.
+}

@@ -1,0 +1,22 @@
+export interface Env {
+  DB: D1Database;
+  MEDIA: R2Bucket;
+  ENVIRONMENT: string;
+  DISPLAY_TZ: string;
+  ACCESS_TEAM_DOMAIN: string;
+  ACCESS_AUD: string;
+  OWNER_EMAIL?: string;
+  ROUTINE_ACCESS_CLIENT_ID?: string;
+  DEV_AUTH?: string;
+  BUFFER_API_KEY?: string;
+  ROUTINE_CREATE_ID?: string;
+  ROUTINE_CREATE_TOKEN?: string;
+  ROUTINE_RESCORE_ID?: string;
+  ROUTINE_RESCORE_TOKEN?: string;
+  ROUTINE_WEEKLY_ID?: string;
+  ROUTINE_WEEKLY_TOKEN?: string;
+}
+
+export type RequestActor = "me" | "routine";
+
+export type AppEnv = { Bindings: Env; Variables: { actor: RequestActor } };

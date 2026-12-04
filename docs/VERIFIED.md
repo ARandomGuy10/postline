@@ -1,0 +1,41 @@
+# Verified against current docs
+
+Checked before writing code, so the build does not rely on memory. Re-check
+anything marked open when its milestone starts.
+
+## 2026-12-04
+
+### Claude Code routine fire endpoint
+Source: https://platform.claude.com/docs/en/api/claude-code/routines-fire
+- `POST https://api.anthropic.com/v1/claude_code/routines/{routine_id}/fire`; the id is prefixed `trig_`.
+- Headers: `Authorization: Bearer sk-ant-oat01-...` (per-routine token), `anthropic-version` required (any from `2023-06-01`; docs show `2026-10-21`), `Content-Type: application/json`. The `anthropic-beta: experimental-cc-routine-2026-04-01` header is accepted but no longer needed.
+- Body `{ "text": "..." }`, optional, max 65,536 chars, passed as a literal string.
+- Response `{ type: "routine_fire", claude_code_session_id, claude_code_session_url }`.
+- Errors: 400 (also when the routine is paused), 401, 403, 404, 429 with `Retry-After`, 500, 503 (not 529).
+- Limits: 30 fires/hour per routine (shared with Run now), 100 API fires/hour per account. No idempotency key.
+- Difference from the spec: none, apart from the version header value.
+
+### Buffer GraphQL API
+Sources: https://developers.buffer.com/guides/posts-and-scheduling.md, https://developers.buffer.com/reference.md
+- Endpoint `https://api.buffer.com`, `Authorization: Bearer <api key>`.
+- `createPost(input: CreatePostInput!)` returns `PostActionSuccess { post }` or a `MutationError` (`InvalidInputError`, `LimitReachedError`, `NotFoundError`, `DuplicateError`, `ChannelRefreshRequired`, `UnauthorizedError`).
+- Input: `channelId`, `text`, `schedulingType: automatic`, `mode: addToQueue` or `mode: customScheduled` with `dueAt` (ISO UTC), `assets` (one of `image`, `video`, `document`, `link` per asset), channel-specific `metadata` (threads, first comment).
+- **`addToQueue` exists**, so the spec's "use existing posting slots" works without computing slots ourselves. The next-free-slot fallback is not needed unless it fails in practice.
+- Read: `post(input: PostInput!)` with `status` (scheduled, sent, error), `sentAt`, `externalLink` (the live URL on the platform), `error { message }`.
+- Delete: `deletePost(input: DeletePostInput!)`.
+- Channels: `channels(input: { organizationId })` with `id`, `name`, `service`, `organizationId`, `displayName`, `isDisconnected`.
+- List: `posts(first, after, input: { organizationId, filter: { status: [...], channelIds: [...] } })`, cursor paging.
+- **Metrics are in the public API**: `Post.metrics` (null until sent, refreshed about daily) and `aggregatedPostMetrics`. The guide limits this to personal use with a personal API key, which is our case. The weekly routine can still use the Buffer connector; the Worker could read them too.
+- Open: exact `ImageAssetInput` fields (URL key name), `PostInput` and `DeletePostInput` field names, the exact `PostStatus` enum spelling, rate limits, whether X threads publish on the Free plan. Check with a real key in milestone 5.
+
+### Cloudflare Access JWT
+Source: https://developers.cloudflare.com/cloudflare-one/access-controls/applications/http-apps/authorization-cookie/validating-json/
+- Header `Cf-Access-Jwt-Assertion`; keys at `https://<team>.cloudflareaccess.com/cdn-cgi/access/certs`; verify `iss` = team domain and `aud` = the application's AUD tag (jose `jwtVerify` with `createRemoteJWKSet`).
+- Service tokens send `CF-Access-Client-Id` and `CF-Access-Client-Secret`.
+- Open: the docs page does not list service-token JWT claims. The code expects `common_name` = the token's client id and no `email`. Confirm by decoding one real service-token request in milestone 3 and adjust `actorFromClaims` if needed (the Worker fails closed until then).
+
+### Cloudflare platform
+- `@cloudflare/vitest-pool-workers` is renamed to `@cloudflare/vitest-plugin`; we use the new package.
+- Cloudflare now steers new projects to Workers with static assets rather than Pages. **Change from the spec:** one Worker serves both the dashboard (static assets, from milestone 2) and the API on one hostname. One deploy, one Access application, no CORS. Pages is not used.
+- npm 10 crashes resolving vitest's optional peers in this workspace; `.npmrc` sets `legacy-peer-deps=true`.
+- Free-tier figures (Workers 100k requests/day, 10 ms CPU; D1 5 GB and daily row caps; R2 10 GB) are taken from the spec. Re-check on the plans page during setup.
