@@ -2,7 +2,7 @@
 import {
   ArrowLeft, ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, CircleAlert, Columns3, Ellipsis, ExternalLink, Flag, Home,
   Image, Inbox, Keyboard, LayoutList, Link, Moon, Pencil, Plug, RotateCcw, Search, Settings, ShieldCheck, ShieldAlert, Sparkles,
-  Sun, Text, TrendingUp, Undo2, Video, X, CalendarDays, Workflow, Play, LoaderCircle,
+  Sun, Text, TrendingUp, Undo2, Video, X, CalendarDays, Workflow, Play, LoaderCircle, Palette, Layers, Droplet, Contrast,
   type LucideIcon,
 } from "lucide-react";
 
@@ -12,7 +12,7 @@ const ICONS = {
   image: Image, inbox: Inbox, keyboard: Keyboard, list: LayoutList, link: Link, moon: Moon, edit: Pencil, plug: Plug,
   rescore: RotateCcw, search: Search, settings: Settings, safe: ShieldCheck, unsafe: ShieldAlert, studio: Sparkles, sun: Sun,
   text: Text, results: TrendingUp, back: Undo2, video: Video, x: X, calendar: CalendarDays, flow: Workflow, play: Play,
-  spinner: LoaderCircle,
+  spinner: LoaderCircle, palette: Palette, layers: Layers, droplet: Droplet, contrast: Contrast,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

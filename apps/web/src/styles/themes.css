@@ -71,3 +71,186 @@
   --project-4: #1f7a52;
   --project-5: #9a6b00;
 }
+
+/* ---------------------------------------------------------------------------
+   Glass themes. Frosted panels with a lit rim over a wallpaper. Same roles as
+   above plus the glass-only roles below; components read them in glass.css.
+   Appearance settings set these attributes on <html>:
+     data-theme      glass-dark | glass-light | lightbox-dark | lightbox-light
+     data-wallpaper  ash | sand | sage | tide | dusk | ember
+     data-accent     coral | blue | violet | pink | green | graphite
+     data-glass      tinted | clear
+     data-solid      true (reduce transparency: solid panels, no frost)
+   --------------------------------------------------------------------------- */
+
+:root {
+  /* Glass roles default to "off", so the Lightbox themes look exactly as before. */
+  --glass-tint: var(--surface);
+  --glass-sheen: none;
+  --glass-rim: none;
+  --glass-shadow: none;
+  --glass-blur: none;
+  --lift: var(--surface-alt);
+  --lift-shadow: none;
+  --well: var(--surface-alt);
+  --well-shadow: none;
+  --gloss: none;
+  --gloss-shadow: none;
+  --wall-a: transparent;
+  --wall-b: transparent;
+  --mask-solid: #000;
+  --thumb: #ffffff;
+}
+
+[data-theme="glass-dark"] {
+  color-scheme: dark;
+  --font-sans: "Geist Variable", "Geist", system-ui, sans-serif;
+
+  --bg: #1b1c20;
+  --surface: #26272c;
+  --surface-alt: #303137;
+  --border: rgba(255, 255, 255, 0.08);
+  --text: #f3f4f6;
+  --text-sub: #a9acb4;
+  --text-faint: #8d919a;
+  --primary: var(--accent);
+  --primary-ink: var(--accent-ink);
+  --positive: #5ee2a0;
+  --negative: #ff8a7a;
+  --caution: #ffc46b;
+  --focus: #8cb8ff;
+
+  --paper: #202126;
+  --paper-ink: #eef0f3;
+  --paper-sub: #9ea2ab;
+  --paper-media: #2c2d33;
+
+  --stage-glow: transparent;
+  --scrim: rgba(8, 9, 11, 0.55);
+  --shadow-pop: 0 24px 60px -12px rgba(0, 0, 0, 0.65);
+  --shadow-paper: 0 30px 80px -30px rgba(0, 0, 0, 0.8);
+
+  --project-1: #ff7a59;
+  --project-2: #6ea8ff;
+  --project-3: #b892ff;
+  --project-4: #5ee2a0;
+  --project-5: #ffc46b;
+
+  --acc-coral: #ff7a59;    --acc-coral-ink: #141518;
+  --acc-blue: #6ea8ff;     --acc-blue-ink: #0f1420;
+  --acc-violet: #b892ff;   --acc-violet-ink: #160f22;
+  --acc-pink: #ff7aa8;     --acc-pink-ink: #22101a;
+  --acc-green: #5ee2a0;    --acc-green-ink: #0c1a13;
+  --acc-graphite: #d4d6db; --acc-graphite-ink: #141518;
+  --accent: var(--acc-coral);
+  --accent-ink: var(--acc-coral-ink);
+
+  --glass-tint: rgba(255, 255, 255, 0.055);
+  --glass-sheen:
+    radial-gradient(120% 70% at 85% -10%, rgba(255, 255, 255, 0.09), transparent 55%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.06), transparent 40%);
+  --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.12) 22%, rgba(255, 255, 255, 0.03) 50%, rgba(255, 255, 255, 0.07) 78%, rgba(255, 255, 255, 0.26));
+  --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.12), 0 1px 2px rgba(0, 0, 0, 0.4), 0 18px 44px rgba(0, 0, 0, 0.4);
+  --glass-blur: blur(28px) saturate(160%);
+  --lift: linear-gradient(180deg, rgba(255, 255, 255, 0.18), rgba(255, 255, 255, 0.06));
+  --lift-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), inset 0 -1px 0 rgba(0, 0, 0, 0.25), 0 6px 16px rgba(0, 0, 0, 0.3);
+  --well: rgba(0, 0, 0, 0.22);
+  --well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.07);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.06));
+  --gloss-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 22px rgba(0, 0, 0, 0.4);
+  --wall-a: rgba(255, 255, 255, 0.07);
+  --wall-b: rgba(255, 255, 255, 0.03);
+
+  --radius-control: 12px;
+  --radius-card: 22px;
+  --rail-w: 88px;
+}
+
+[data-theme="glass-light"] {
+  color-scheme: light;
+  --font-sans: "Geist Variable", "Geist", system-ui, sans-serif;
+
+  --bg: #e6e7eb;
+  --surface: #f7f8fa;
+  --surface-alt: #ffffff;
+  --border: rgba(0, 0, 0, 0.08);
+  --text: #16171a;
+  --text-sub: #51555e;
+  --text-faint: #666a73;
+  --primary: var(--accent);
+  --primary-ink: var(--accent-ink);
+  --positive: #1f7a52;
+  --negative: #c23b2c;
+  --caution: #8a5f00;
+  --focus: #2f6fd6;
+
+  --paper: #ffffff;
+  --paper-ink: #18191b;
+  --paper-sub: #5f625e;
+  --paper-media: #eef0f2;
+
+  --stage-glow: transparent;
+  --scrim: rgba(20, 22, 28, 0.3);
+  --shadow-pop: 0 24px 60px -16px rgba(30, 35, 50, 0.3);
+  --shadow-paper: 0 24px 60px -30px rgba(30, 35, 50, 0.45);
+
+  --project-1: #c9461f;
+  --project-2: #2f6fd6;
+  --project-3: #7a4fd6;
+  --project-4: #1f7a52;
+  --project-5: #8a5f00;
+
+  --acc-coral: #c9461f;    --acc-coral-ink: #ffffff;
+  --acc-blue: #2f6fd6;     --acc-blue-ink: #ffffff;
+  --acc-violet: #7a4fd6;   --acc-violet-ink: #ffffff;
+  --acc-pink: #c23a74;     --acc-pink-ink: #ffffff;
+  --acc-green: #1f7a52;    --acc-green-ink: #ffffff;
+  --acc-graphite: #2a2c31; --acc-graphite-ink: #ffffff;
+  --accent: var(--acc-coral);
+  --accent-ink: var(--acc-coral-ink);
+
+  --glass-tint: rgba(255, 255, 255, 0.55);
+  --glass-sheen:
+    radial-gradient(120% 70% at 85% -10%, rgba(255, 255, 255, 0.7), transparent 55%),
+    linear-gradient(165deg, rgba(255, 255, 255, 0.35), transparent 45%);
+  --glass-rim: linear-gradient(155deg, rgba(255, 255, 255, 1), rgba(255, 255, 255, 0.45) 30%, rgba(0, 0, 0, 0.05) 60%, rgba(255, 255, 255, 0.7));
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 2px rgba(20, 25, 40, 0.06), 0 16px 40px rgba(30, 35, 50, 0.12);
+  --glass-blur: blur(28px) saturate(170%);
+  --lift: linear-gradient(180deg, #ffffff, rgba(255, 255, 255, 0.72));
+  --lift-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 0 0 1px rgba(0, 0, 0, 0.04), 0 4px 12px rgba(30, 35, 50, 0.12);
+  --well: rgba(0, 0, 0, 0.05);
+  --well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(255, 255, 255, 0.8);
+  --gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.02) 55%, rgba(0, 0, 0, 0.08));
+  --gloss-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 16px rgba(30, 35, 50, 0.2);
+  --wall-a: rgba(255, 255, 255, 0.7);
+  --wall-b: rgba(160, 165, 180, 0.25);
+
+  --radius-control: 12px;
+  --radius-card: 22px;
+  --rail-w: 88px;
+}
+
+/* Wallpapers: two soft tints behind the glass. Ash is the plain default above. */
+[data-wallpaper="sand"], [data-wall="sand"] { --wall-a: rgba(214, 170, 110, 0.3); --wall-b: rgba(160, 115, 70, 0.22); }
+[data-wallpaper="sage"], [data-wall="sage"] { --wall-a: rgba(110, 190, 140, 0.28); --wall-b: rgba(60, 130, 120, 0.24); }
+[data-wallpaper="tide"], [data-wall="tide"] { --wall-a: rgba(80, 140, 255, 0.32); --wall-b: rgba(40, 200, 220, 0.22); }
+[data-wallpaper="dusk"], [data-wall="dusk"] { --wall-a: rgba(170, 110, 255, 0.32); --wall-b: rgba(255, 100, 160, 0.2); }
+[data-wallpaper="ember"], [data-wall="ember"] { --wall-a: rgba(255, 120, 80, 0.3); --wall-b: rgba(255, 180, 90, 0.2); }
+
+/* Settings previews of Ash follow the mode, whatever wallpaper is chosen. */
+[data-theme="glass-dark"] [data-wall="ash"] { --wall-a: rgba(255, 255, 255, 0.07); --wall-b: rgba(255, 255, 255, 0.03); }
+[data-theme="glass-light"] [data-wall="ash"] { --wall-a: rgba(255, 255, 255, 0.7); --wall-b: rgba(160, 165, 180, 0.25); }
+
+/* Accent: one colour for the primary button, brand mark and signals. */
+[data-accent="blue"] { --accent: var(--acc-blue); --accent-ink: var(--acc-blue-ink); }
+[data-accent="violet"] { --accent: var(--acc-violet); --accent-ink: var(--acc-violet-ink); }
+[data-accent="pink"] { --accent: var(--acc-pink); --accent-ink: var(--acc-pink-ink); }
+[data-accent="green"] { --accent: var(--acc-green); --accent-ink: var(--acc-green-ink); }
+[data-accent="graphite"] { --accent: var(--acc-graphite); --accent-ink: var(--acc-graphite-ink); }
+
+/* Clear glass shows more of the wallpaper. */
+[data-theme="glass-dark"][data-glass="clear"] { --glass-tint: rgba(255, 255, 255, 0.02); }
+[data-theme="glass-light"][data-glass="clear"] { --glass-tint: rgba(255, 255, 255, 0.3); }
+
+/* Reduce transparency: solid surfaces, no frost. Keep last so it wins. */
+[data-theme][data-solid="true"] { --glass-tint: var(--surface); --glass-blur: none; }

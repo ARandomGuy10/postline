@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from "react-router";
 import { BrandMark, Icon, IconButton, IconLink, Menu, ProjectDot, type IconName, type MenuItem } from "../ui";
 import { useOverlayParam, useProject } from "../../lib/project";
 import { useShortcuts } from "../../lib/shortcuts";
-import { currentTheme, setTheme, THEMES } from "../../lib/theme";
+import { loadAppearance, MODES, setAppearance } from "../../lib/theme";
 import { PostDrawer } from "../../screens/PostDrawer";
 import { RunSheet } from "../../screens/RunSheet";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
@@ -44,8 +44,14 @@ export function ProjectSwitcher({ compact }: { compact?: boolean }) {
   );
 }
 
-function themeItems(): MenuItem[] {
-  return THEMES.map((t) => ({ label: `${t.label} theme`, icon: currentTheme() === t.id ? "check" : undefined, onSelect: () => setTheme(t.id) }));
+/** Quick theme menu: light, dark or auto, plus the way into the full appearance settings. */
+function themeItems(openSettings: () => void): MenuItem[] {
+  const mode = loadAppearance().mode;
+  return [
+    ...MODES.map((m): MenuItem => ({ label: `${m.label} theme`, icon: mode === m.value ? "check" : undefined, onSelect: () => setAppearance({ mode: m.value }) })),
+    "separator",
+    { label: "Appearance settings", icon: "palette", onSelect: openSettings },
+  ];
 }
 
 /** App frame: left rail on laptops, top bar + bottom tabs on phones. Overlays live here so any screen can open them. */
@@ -56,6 +62,7 @@ export function Shell({ children }: { children?: ReactNode }) {
   const [, setKeys] = useOverlayParam("keys");
   const base = `/p/${slug}`;
   useShortcuts({ "?": () => setKeys("1"), g: () => nav(`${base}/today`) });
+  const openSettings = () => nav(`${base}/settings`);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
@@ -73,14 +80,14 @@ export function Shell({ children }: { children?: ReactNode }) {
         {NAV.map((n) => <IconLink key={n.to} to={`${base}/${n.to}`} icon={n.icon} label={n.label} />)}
         <div className="pl-rail__end">
           <IconButton icon="keyboard" label="Keyboard shortcuts" onClick={() => setKeys("1")} />
-          <Menu placement="right-end" items={themeItems()} trigger={<IconButton icon="moon" label="Theme" />} />
+          <Menu placement="right-end" items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
           <IconLink to={`${base}/settings`} icon="settings" label="Settings" />
         </div>
       </nav>
       <main className="pl-main">
         <div className="pl-topbar">
           <ProjectSwitcher />
-          <Menu items={themeItems()} trigger={<IconButton icon="moon" label="Theme" />} />
+          <Menu items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
         </div>
         {children ?? <Outlet />}
       </main>

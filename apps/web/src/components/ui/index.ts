@@ -11,3 +11,4 @@ export { PlatformPreview } from "./PlatformPreview";
 export { Coverage } from "./Coverage";
 export { Toaster, toast } from "./Toast";
 export { IconLink } from "./IconLink";
+export { Switch, WallpaperPicker, AccentPicker } from "./Choice";
