@@ -9,10 +9,14 @@ Decided by Surya on 2026-12-05.
 
 1. Buys a licence (Lemon Squeezy or Gumroad) and gets the code (zip or private repo invite) plus the setup guide.
 2. Deploys to their own Cloudflare account, ideally with a "Deploy to Cloudflare" button that creates the Worker, D1 and R2 (to verify before building it). Free at single-user size; R2 asks for a card.
-3. Opens the app. A first-run setup screen asks for: their products and channels, their scheduler (Buffer, Postiz, later direct posting) and its key, and their routine ids and tokens.
+3. Opens the app. A first-run setup screen asks for: their products and channels, their scheduler (Buffer, Postiz, later direct posting) and its key, and their Anthropic API key (or routine ids and tokens).
 4. Updates by pulling a tagged release and running one command, which deploys and applies D1 migrations.
 
-What the buyer brings: a Cloudflare account, a scheduler account, and a Claude plan (the routines run on their own claude.ai account). Explain the Claude plan before purchase. Later option: an Anthropic API key mode for buyers without a plan.
+What the buyer brings: a Cloudflare account, a scheduler account, and an Anthropic API key.
+
+**AI engine (decided 2026-12-05): both, default to an API key.** Buyers paste one Anthropic API key and the Worker calls the Claude API itself. Claude routines (running on the buyer's own claude.ai plan) stay as an option, and are what Surya uses. Both sit behind one `AiEngine` interface, picked per workspace in settings.
+
+Licence: sold through a private GitHub repo invite, honour system. Install target: the buyer's own Cloudflare account only (no Docker for now).
 
 ## Sell-ready checklist (self-hosted)
 
@@ -23,6 +27,7 @@ What the buyer brings: a Cloudflare account, a scheduler account, and a Claude p
 - [ ] **One-command install and update**, migrations applied on deploy, tagged releases with a changelog.
 - [ ] **Name and branding** from `APP_NAME` only; neutral default theme; no Surya-specific copy.
 - [ ] **Licence** (commercial, single install), docs site, setup video.
+- [ ] **API-key AI engine** (`AiEngine` with Claude API and routines adapters), default for new installs.
 - [ ] **R2 optional** until media upload ships; the app must deploy without it.
 
 ## Keeping hosted SaaS cheap
