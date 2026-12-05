@@ -1,0 +1,41 @@
+# How Postline is sold
+
+Decided by Surya on 2026-12-05.
+
+- **Now: self-hosted, lifetime access.** A buyer pays once and runs their own copy in their own Cloudflare account. We host nothing per customer.
+- **Later, if wanted: hosted SaaS.** We run one deployment for many customers and charge monthly. Every change made today must keep that switch cheap.
+
+## Self-hosted: what the buyer does
+
+1. Buys a licence (Lemon Squeezy or Gumroad) and gets the code (zip or private repo invite) plus the setup guide.
+2. Deploys to their own Cloudflare account, ideally with a "Deploy to Cloudflare" button that creates the Worker, D1 and R2 (to verify before building it). Free at single-user size; R2 asks for a card.
+3. Opens the app. A first-run setup screen asks for: their products and channels, their scheduler (Buffer, Postiz, later direct posting) and its key, and their routine ids and tokens.
+4. Updates by pulling a tagged release and running one command, which deploys and applies D1 migrations.
+
+What the buyer brings: a Cloudflare account, a scheduler account, and a Claude plan (the routines run on their own claude.ai account). Explain the Claude plan before purchase. Later option: an Anthropic API key mode for buyers without a plan.
+
+## Sell-ready checklist (self-hosted)
+
+- [ ] **First-run setup screen.** Settings stored in D1 (keys encrypted with a Worker secret), not entered through `wrangler secret put`.
+- [ ] **No personal data in migrations.** Move the NWT / WLL projects out of `0002_seed.sql` into a dev seed; a fresh install starts empty and lands on setup.
+- [ ] **Owner by setup, not by secret.** The first person through Access during setup becomes the owner; `OWNER_EMAIL` stays as an override.
+- [ ] **Workspace column.** Every table carries `workspace_id`; self-hosted has exactly one workspace (see below).
+- [ ] **One-command install and update**, migrations applied on deploy, tagged releases with a changelog.
+- [ ] **Name and branding** from `APP_NAME` only; neutral default theme; no Surya-specific copy.
+- [ ] **Licence** (commercial, single install), docs site, setup video.
+- [ ] **R2 optional** until media upload ships; the app must deploy without it.
+
+## Keeping hosted SaaS cheap
+
+Rules for all code from now on:
+
+1. **Every row belongs to a workspace.** Tables carry `workspace_id`; every query filters by it; the workspace comes from the request context (like the actor), never from the body. Self-hosted resolves it to the single workspace.
+2. **Identity behind one function.** Routes ask for `{ actor, workspaceId, userId }` from middleware. Today it reads the Cloudflare Access JWT; hosted swaps it for Clerk or Supabase Auth without touching routes.
+3. **Data access only in `apps/api/src/db/`.** Routes call repository functions, not `env.DB` directly, so moving from D1 (SQLite) to Postgres touches one folder. Prefer plain SQL that works in both (no SQLite-only functions in new queries where avoidable).
+4. **External services behind interfaces**: `Scheduler` (done), `RoutineClient` (done), a future `MediaStore` (R2 or Supabase Storage) and `AiEngine` (Claude routines for self-hosted, Claude API with per-workspace metering for hosted).
+5. **Settings in the database, not env vars**, so each workspace can have its own keys. Env vars hold only platform secrets (encryption key, Access config).
+6. **No single-owner shortcuts**: no hardcoded emails, project ids or handles outside seeds and tests.
+
+### What hosted SaaS adds later (not now)
+
+Signup and teams (Clerk), billing (Stripe, plan limits), per-workspace scheduler OAuth instead of API keys, the Claude API engine with usage metering, terms / privacy / GDPR. Likely stack: Vercel + Supabase (Postgres with row-level security on `workspace_id`) + Clerk + Stripe. The React app and the Hono routes move as they are.

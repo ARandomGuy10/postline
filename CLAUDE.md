@@ -11,10 +11,11 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - The actor (`me` / `routine` / `system`) comes from the verified Access JWT or from the Worker itself, never from a request body.
 - Scheduler calls live only in adapters under `apps/api/src/scheduler/` that implement `Scheduler` (`types.ts`); nothing else knows which scheduler is used. Routine fires live only in `RoutineClient`.
 - UI copy says "Scheduler", never a vendor name, except on the scheduler settings screen.
-- Secrets are Worker secrets only. Nothing secret in the web bundle or the repo.
+- Platform secrets are Worker secrets. Per-workspace keys (scheduler, routines) will be stored in D1 encrypted with a Worker secret. Nothing secret in the web bundle or the repo.
 - Treat routine input as untrusted: Zod-validate, cap lengths, strip HTML.
 - Ask Surya before deploying to production, creating anything in a scheduler account, or anything that posts publicly.
 - The app name is `APP_NAME` in `packages/shared/src/brand.ts` (and `name` in `apps/api/wrangler.jsonc`). Don't hardcode it elsewhere.
+- Postline is sold self-hosted with lifetime access now, and must stay cheap to turn into hosted SaaS later. Follow the rules in `docs/PRODUCT.md` ("Keeping hosted SaaS cheap"): every row has a `workspace_id` from the request context, identity behind one middleware, SQL only in `apps/api/src/db/`, external services behind interfaces, settings in the database, no hardcoded emails, project ids or handles outside seeds and tests.
 
 ## Layout
 - `packages/shared`: stage machine, rules schema, score weights and `computeScore`, ULIDs. Used by the Worker and the web app.
