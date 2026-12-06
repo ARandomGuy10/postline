@@ -79,3 +79,17 @@ export function useStartRun() {
     },
   });
 }
+
+export const useSetup = () => useQuery({ queryKey: ["setup"], queryFn: api.setup, staleTime: 60_000 });
+export const useConfig = () => useQuery({ queryKey: ["config"], queryFn: api.config, staleTime: 60_000 });
+
+/** A setup or settings write. Everything derived from setup is refetched after it. */
+export function useSetupMutation<V, R>(fn: (v: V) => Promise<R>) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: () => {
+      for (const key of [["setup"], ["config"], keys.projects, ["accounts"], ["today"]]) void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}

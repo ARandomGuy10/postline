@@ -11,6 +11,9 @@ export const platformLimitsSchema = z.object({
 });
 
 export const projectRulesSchema = z.object({
+  /** What the product or brand is, in a line or two. Setup asks for it first. */
+  about: shortText.default(""),
+  audience: shortText.default(""),
   persona: z.object({ name: z.string().trim().min(1).max(60), note: shortText }),
   tone: shortText,
   currencies: z.object({

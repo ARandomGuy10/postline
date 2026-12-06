@@ -1,0 +1,183 @@
+import { useEffect, useState } from "react";
+import { Navigate, useNavigate } from "react-router";
+import { BrandMark, Button, Icon, Sk, StepBars } from "../components/ui";
+import { WorkspaceForm } from "../components/setup/WorkspaceForm";
+import { ProjectForm } from "../components/setup/ProjectForm";
+import { AccountsEditor } from "../components/setup/AccountsEditor";
+import { SchedulerForm } from "../components/setup/SchedulerForm";
+import { AiForm } from "../components/setup/AiForm";
+import { api, type SetupState } from "../lib/api";
+import { useAccounts, useConfig, useProjects, useSetup, useSetupMutation } from "../lib/queries";
+import "./Setup.css";
+
+type Step = 1 | 2 | 3 | 4 | 5 | 6;
+const TOTAL = 5;
+
+/** Where to pick up: the first step that isn't done yet. */
+const firstOpen = (s: SetupState): Step => (!s.steps.project ? (s.workspace.name === "Default" ? 1 : 2) : !s.steps.accounts ? 3 : !s.steps.scheduler ? 4 : !s.steps.ai ? 5 : 6);
+
+/** First-run setup. Shown instead of the app until it is finished; skipped steps become to-dos on Today. */
+export function Setup() {
+  const setup = useSetup();
+  const [step, setStep] = useState<Step | null>(null);
+  useEffect(() => {
+    if (setup.data && step === null) setStep(firstOpen(setup.data));
+  }, [setup.data, step]);
+
+  if (setup.data?.completed && step !== 6) return <Navigate to="/p/all/today" replace />;
+  return (
+    <main className="pl-setup">
+      <section className="pl-glasscard pl-setup__card" aria-live="polite">
+        {!setup.data || step === null ? <SetupSkeleton /> : <StepView step={step} setStep={setStep} setup={setup.data} />}
+      </section>
+    </main>
+  );
+}
+
+function SetupSkeleton() {
+  return (
+    <div className="pl-setup__body">
+      <Sk w={36} h={36} r={12} />
+      <Sk w="70%" h={30} />
+      <Sk h={14} />
+      <Sk h={42} />
+    </div>
+  );
+}
+
+function Head({ step }: { step: Step }) {
+  return (
+    <div className="pl-setup__top">
+      <BrandMark />
+      {step <= TOTAL && <StepBars step={step} total={TOTAL} />}
+    </div>
+  );
+}
+
+function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => void; setup: SetupState }) {
+  const nav = useNavigate();
+  const projects = useProjects();
+  const [projectId, setProjectId] = useState<string | null>(null);
+  const current = projectId ? projects.data?.find((p) => p.id === projectId) : projects.data?.at(-1);
+  const rename = useSetupMutation(api.renameWorkspace);
+  const create = useSetupMutation(api.createProject);
+  const finish = useSetupMutation(api.completeSetup);
+  const back = (s: Step) => <Button variant="ghost" onClick={() => setStep(s)}>Back</Button>;
+  const done = () => finish.mutate(undefined, { onSuccess: () => setStep(6) });
+
+  switch (step) {
+    case 1:
+      return (
+        <div className="pl-setup__body">
+          <Head step={step} />
+          <h1>Let's set up your social desk</h1>
+          <p className="pl-setup__lead">Claude researches and drafts posts for each of your projects. You approve them, and your scheduler posts them. Setup takes about five minutes.</p>
+<WorkspaceForm initial={setup.workspace.name === "Default" ? "" : setup.workspace.name} busy={rename.isPending} onSubmit={(n) => rename.mutate(n, { onSuccess: () => setStep(2) })} />
+        </div>
+      );
+    case 2:
+      return (
+        <div className="pl-setup__body">
+          <Head step={step} />
+          <h1>What are you posting about?</h1>
+          <p className="pl-setup__lead">One project per product or brand. You can add more later.</p>
+          {current && setup.steps.project ? (
+            <ProjectForm
+              key={current.id}
+              project={current}
+              submitLabel="Continue"
+              secondary={back(1)}
+              onSubmit={async (d) => {
+                await api.updateProject(current.id, { name: d.name, rules: { ...current.rules, ...d.rules } as typeof current.rules });
+                await projects.refetch();
+                setStep(3);
+              }}
+            />
+          ) : (
+            <ProjectForm
+              submitLabel="Create project"
+              secondary={back(1)}
+              onSubmit={async (d) => {
+                const { project } = await create.mutateAsync(d);
+                setProjectId(project.id);
+                setStep(3);
+              }}
+            />
+          )}
+        </div>
+      );
+    case 3:
+      return (
+        <div className="pl-setup__body">
+          <Head step={step} />
+          <h1>Where should it post?</h1>
+          <p className="pl-setup__lead">Add the accounts for {current?.name ?? "your project"}. Claude writes to each platform's length and style.</p>
+          {current ? <AccountsEditor projectId={current.id} /> : <Sk h={160} />}
+          <StepFoot projectId={current?.id} onBack={() => setStep(2)} onNext={() => setStep(4)} />
+        </div>
+      );
+    case 4:
+      return (
+        <div className="pl-setup__body">
+          <Head step={step} />
+          <h1>Connect your scheduler</h1>
+          <p className="pl-setup__lead">Approved posts go to your scheduler, and it posts them. Nothing is posted without your approval.</p>
+          <SchedulerForm submitLabel="Continue" onSaved={() => setStep(5)} secondary={<Button variant="ghost" onClick={() => setStep(5)}>Skip for now</Button>} />
+        </div>
+      );
+    case 5:
+      return (
+        <div className="pl-setup__body">
+          <Head step={step} />
+          <h1>Connect Claude</h1>
+          <p className="pl-setup__lead">Claude does the research, writing and scoring. Pick how it runs.</p>
+          <AiForm submitLabel="Finish setup" onSaved={done} secondary={<Button variant="ghost" onClick={done}>Skip for now</Button>} />
+        </div>
+      );
+    case 6:
+      return <Done onGo={() => nav("/p/all/today", { replace: true })} />;
+  }
+}
+
+/** Accounts step footer: Continue needs at least one account, or the person can skip. */
+function StepFoot({ projectId, onBack, onNext }: { projectId?: string; onBack: () => void; onNext: () => void }) {
+  const accounts = useAccounts(projectId);
+  const has = (accounts.data?.length ?? 0) > 0;
+  return (
+    <div className="pl-setupform__actions">
+      <Button variant="ghost" onClick={onBack}>Back</Button>
+      <Button variant={has ? "primary" : "secondary"} onClick={onNext}>{has ? "Continue" : "Skip for now"}</Button>
+    </div>
+  );
+}
+
+function Done({ onGo }: { onGo: () => void }) {
+  const setup = useSetup().data;
+  const config = useConfig().data;
+  const projects = useProjects().data ?? [];
+  const rows = [
+    { label: projects.length === 1 ? projects[0]!.name : `${projects.length} projects`, ok: !!setup?.steps.project, detail: `${setup?.counts.accounts ?? 0} ${setup?.counts.accounts === 1 ? "account" : "accounts"}` },
+    { label: "Scheduler", ok: !!setup?.steps.scheduler, detail: setup?.steps.scheduler ? (config?.scheduler.provider === "none" ? "Later" : "Connected") : "Not yet" },
+    { label: "Claude", ok: !!setup?.steps.ai, detail: setup?.steps.ai ? "Connected" : "Not yet" },
+  ];
+  return (
+    <div className="pl-setup__body">
+      <div className="pl-setup__top"><BrandMark /></div>
+      <h1>You're set up</h1>
+      <p className="pl-setup__lead">Anything you skipped waits for you at the top of Today, and everything here can be changed in Settings.</p>
+      <ul className="pl-setup__checks">
+        {rows.map((r) => (
+          <li key={r.label}>
+            <span data-tone={r.ok ? "ok" : "todo"}><Icon name={r.ok ? "check" : "clock"} size={16} /></span>
+            <span className="pl-setup__checkname">{r.label}</span>
+            <span className="pl-setup__checkdetail">{r.detail}</span>
+          </li>
+        ))}
+      </ul>
+      <div className="pl-setupform__actions">
+        <span />
+        <Button variant="primary" icon="arrow-right" onClick={onGo}>Go to Today</Button>
+      </div>
+    </div>
+  );
+}

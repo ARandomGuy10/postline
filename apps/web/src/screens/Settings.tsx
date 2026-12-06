@@ -1,4 +1,8 @@
-import { AccentPicker, EmptyState, Icon, SceneTiles, Segmented, SettingGroup } from "../components/ui";
+import { useEffect } from "react";
+import { useLocation } from "react-router";
+import { AccentPicker, Icon, SceneTiles, Segmented, SettingGroup } from "../components/ui";
+import { ProjectsSection } from "./settings/ProjectsSection";
+import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { ACCENTS, GRADIENTS, MODES, PALETTES, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
@@ -43,6 +47,14 @@ function LookPreview({ a }: { a: Appearance }) {
 
 export function Settings() {
   const a = useAppearance();
+  const { hash } = useLocation();
+  // Links from Today's to-dos point at a section (#scheduler, #ai).
+  useEffect(() => {
+    if (!hash) return;
+    // After the Shell's own scroll-to-top on navigation.
+    const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }), 50);
+    return () => window.clearTimeout(t);
+  }, [hash]);
   const glass = a.style === "glass";
   return (
     <div className="pl-page pl-settings">
@@ -83,7 +95,11 @@ export function Settings() {
         </div>
       </section>
 
-      <EmptyState title="Projects and scheduler">Project rules, channels, your scheduler connection and run history arrive here with milestone 5.</EmptyState>
+      <ProjectsSection />
+      <div className="pl-setsec__pair">
+        <SchedulerSection />
+        <AiSection />
+      </div>
     </div>
   );
 }
