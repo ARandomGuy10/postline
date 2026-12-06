@@ -1,4 +1,4 @@
--- Starting projects. Buffer ids stay empty until set in Settings.
+-- Starting projects. Scheduler ids stay empty until set in Settings.
 
 INSERT INTO projects (id, name, slug, accent, rules_json, score_threshold, created_at) VALUES (
   '01KBNWT0000000000000000000', 'NetWorthTrackr', 'nwt', 'accent-1',
@@ -6,7 +6,7 @@ INSERT INTO projects (id, name, slug, accent, rules_json, score_threshold, creat
     "persona": { "name": "Emma", "note": "Amsterdam-based professional tracking a multi-currency net worth" },
     "tone": "Plain, calm, numbers first. No hype, no financial advice.",
     "currencies": { "default": ["EUR", "USD", "GBP"], "occasional": ["INR"] },
-    "cadence": { "perDay": 2, "mix": { "video": 1, "image": 1, "text": 0 }, "useBufferQueueSlots": true },
+    "cadence": { "perDay": 2, "mix": { "video": 1, "image": 1, "text": 0 }, "useSchedulerSlots": true },
     "visuals": "Look like the NetWorthTrackr app UI (Water theme). HTML mockups are fine; never real user data.",
     "themes": ["why track your net worth", "multi-currency life", "milestones", "net worth by age"],
     "banned": ["fake endorsements or quotes from real people", "invented user counts or reviews", "guaranteed returns"],
@@ -27,7 +27,7 @@ INSERT INTO projects (id, name, slug, accent, rules_json, score_threshold, creat
     "persona": { "name": "Placeholder", "note": "Fill in before the first run" },
     "tone": "Plain and specific.",
     "currencies": { "default": ["USD"], "occasional": [] },
-    "cadence": { "perDay": 1, "mix": { "video": 0, "image": 1, "text": 0 }, "useBufferQueueSlots": true },
+    "cadence": { "perDay": 1, "mix": { "video": 0, "image": 1, "text": 0 }, "useSchedulerSlots": true },
     "visuals": "Look like the WatchlistLabs app UI.",
     "themes": [],
     "banned": ["investment advice", "guaranteed returns"],

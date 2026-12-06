@@ -8,7 +8,11 @@ export interface Env {
   OWNER_EMAIL?: string;
   ROUTINE_ACCESS_CLIENT_ID?: string;
   DEV_AUTH?: string;
-  BUFFER_API_KEY?: string;
+  /** Which scheduler adapter to use: "buffer" or "postiz". */
+  SCHEDULER?: string;
+  /** Base URL, only for self-hosted schedulers such as Postiz. */
+  SCHEDULER_URL?: string;
+  SCHEDULER_API_KEY?: string;
   ROUTINE_CREATE_ID?: string;
   ROUTINE_CREATE_TOKEN?: string;
   ROUTINE_RESCORE_ID?: string;

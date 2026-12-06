@@ -19,8 +19,8 @@ export type Stage = (typeof STAGES)[number];
 export const ACTORS = ["me", "routine", "system"] as const;
 export type Actor = (typeof ACTORS)[number];
 
-/** Stages a post can be rejected (archived) from: anything not yet handed to Buffer. */
-export const PRE_BUFFER: readonly Stage[] = ["research", "draft", "scored", "review", "approved"];
+/** Stages a post can be rejected (archived) from: anything not yet handed to the scheduler. */
+export const PRE_SCHEDULER: readonly Stage[] = ["research", "draft", "scored", "review", "approved"];
 
 /** Stages a routine may ever write. Approved, scheduled and posted are never reachable by a routine. */
 export const ROUTINE_STAGES: readonly Stage[] = ["research", "draft", "scored"];
@@ -42,13 +42,13 @@ export const TRANSITIONS: readonly Transition[] = [
   { from: "review", to: "approved", actors: ["me"], label: "Approve" },
   { from: "review", to: "draft", actors: ["me"], noteRequired: true, label: "Send back" },
   { from: "approved", to: "review", actors: ["me"], label: "Undo approve" },
-  { from: "approved", to: "scheduled", actors: ["system"], label: "Queue in Buffer" },
+  { from: "approved", to: "scheduled", actors: ["system"], label: "Send to scheduler" },
   { from: "scheduled", to: "posted", actors: ["system"], label: "Mark posted" },
-  // me: Unschedule (deletes from Buffer first). system: Buffer lost the post.
+  // me: Unschedule (deletes from the scheduler first). system: the scheduler lost the post.
   { from: "scheduled", to: "approved", actors: ["me", "system"], label: "Unschedule" },
-  ...PRE_BUFFER.map((from): Transition => ({ from, to: "archived", actors: ["me"], label: "Reject" })),
+  ...PRE_SCHEDULER.map((from): Transition => ({ from, to: "archived", actors: ["me"], label: "Reject" })),
   // Undo reject puts the post back where it was.
-  ...PRE_BUFFER.map((to): Transition => ({ from: "archived", to, actors: ["me"], label: "Restore" })),
+  ...PRE_SCHEDULER.map((to): Transition => ({ from: "archived", to, actors: ["me"], label: "Restore" })),
 ];
 
 export type TransitionCheck =

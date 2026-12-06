@@ -24,7 +24,7 @@ export const projectRulesSchema = z.object({
       image: z.number().int().min(0).max(20).default(0),
       text: z.number().int().min(0).max(20).default(0),
     }),
-    useBufferQueueSlots: z.boolean().default(true),
+    useSchedulerSlots: z.boolean().default(true),
   }),
   visuals: shortText,
   themes: z.array(z.string().trim().min(1).max(120)).max(30),

@@ -48,7 +48,7 @@ describe("stage machine", () => {
     expect(checkTransition("review", "draft", "me", "Make the hook shorter").ok).toBe(true);
   });
 
-  it("allows reject from any stage before Buffer, but not after", () => {
+  it("allows reject from any stage before the scheduler, but not after", () => {
     for (const f of ["research", "draft", "scored", "review", "approved"] as Stage[]) {
       expect(checkTransition(f, "archived", "me").ok).toBe(true);
     }

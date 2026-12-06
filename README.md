@@ -1,6 +1,6 @@
 # Postline
 
-Private dashboard for a social post pipeline: Claude routines research, draft and score posts per product, you approve them, and approved posts are queued in Buffer.
+Private dashboard for a social post pipeline: Claude routines research, draft and score posts per product, you approve them, and approved posts go to your scheduler (Buffer or Postiz, more later).
 
 Status: milestone 1 (backend scaffold). The full setup guide arrives with milestone 7. For now:
 

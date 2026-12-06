@@ -16,8 +16,8 @@ CREATE TABLE social_accounts (
   project_id TEXT NOT NULL REFERENCES projects(id),
   platform TEXT NOT NULL CHECK (platform IN ('x','instagram','tiktok','linkedin','threads')),
   handle TEXT NOT NULL,
-  buffer_org_id TEXT,
-  buffer_channel_id TEXT,
+  scheduler_workspace_id TEXT,
+  scheduler_channel_id TEXT,
   active INTEGER NOT NULL DEFAULT 1,
   created_at TEXT NOT NULL
 );
@@ -52,7 +52,7 @@ CREATE TABLE posts (
   score INTEGER CHECK (score IS NULL OR score BETWEEN 0 AND 100),
   score_json TEXT,
   review_note TEXT,
-  buffer_post_id TEXT,
+  scheduler_post_id TEXT,
   scheduled_at TEXT,
   posted_at TEXT,
   platform_url TEXT,
@@ -63,7 +63,7 @@ CREATE TABLE posts (
 );
 CREATE INDEX idx_posts_project_stage ON posts(project_id, stage);
 CREATE INDEX idx_posts_stage_updated ON posts(stage, updated_at);
-CREATE UNIQUE INDEX idx_posts_buffer ON posts(buffer_post_id) WHERE buffer_post_id IS NOT NULL;
+CREATE UNIQUE INDEX idx_posts_scheduler ON posts(scheduler_post_id) WHERE scheduler_post_id IS NOT NULL;
 
 CREATE TABLE media (
   id TEXT PRIMARY KEY,

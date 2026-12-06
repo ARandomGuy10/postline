@@ -15,7 +15,7 @@ export interface PostRow {
   score: number | null;
   score_json: string | null;
   review_note: string | null;
-  buffer_post_id: string | null;
+  scheduler_post_id: string | null;
   scheduled_at: string | null;
   posted_at: string | null;
   platform_url: string | null;
@@ -32,8 +32,8 @@ export interface TransitionInput {
   note?: string | null;
   /** Optimistic lock. Required for me; the cron and routines may omit it. */
   version?: number;
-  /** Extra columns to set in the same statement (e.g. buffer_post_id when scheduling). */
-  set?: Partial<Pick<PostRow, "buffer_post_id" | "scheduled_at" | "posted_at" | "platform_url">>;
+  /** Extra columns to set in the same statement (e.g. scheduler_post_id when scheduling). */
+  set?: Partial<Pick<PostRow, "scheduler_post_id" | "scheduled_at" | "posted_at" | "platform_url" | "score" | "score_json">>;
 }
 
 const STATUS: Record<string, 400 | 403 | 409> = {
@@ -60,7 +60,7 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
 
   const now = new Date().toISOString();
   const note = input.note?.trim() || null;
-  const SETTABLE = ["buffer_post_id", "scheduled_at", "posted_at", "platform_url"];
+  const SETTABLE = ["scheduler_post_id", "scheduled_at", "posted_at", "platform_url", "score", "score_json"];
   const extra = Object.entries(input.set ?? {}).filter(([k]) => SETTABLE.includes(k));
   const sendBack = post.stage === "review" && input.to === "draft";
 
@@ -84,4 +84,75 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
   if (!res?.meta.changes) throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");
 
   return { ...post, ...input.set, stage: input.to, version: post.version + 1, updated_at: now, review_note: sendBack ? note : post.review_note };
+}
+
+export interface NewPost {
+  projectId: string;
+  accountId?: string | null;
+  stage: "research" | "draft";
+  format: string;
+  hook: string;
+  body: string;
+  threadJson?: string | null;
+  altText?: string | null;
+  researchJson?: string | null;
+  runId?: string | null;
+}
+
+/** Creates a post (routines only) and its first audit event in one batch. */
+export async function createPost(db: D1Database, input: NewPost, actor: Actor): Promise<PostRow> {
+  const check = checkTransition(null, input.stage, actor);
+  if (!check.ok) throw new ApiError(STATUS[check.code] ?? 400, check.code, check.message);
+  const id = ulid();
+  const now = new Date().toISOString();
+  await db.batch([
+    db
+      .prepare(
+        `INSERT INTO posts (id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, run_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      )
+      .bind(id, input.projectId, input.accountId ?? null, input.stage, input.format, input.hook, input.body,
+        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.runId ?? null, now, now),
+    db
+      .prepare("INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at) VALUES (?, ?, NULL, ?, ?, NULL, ?)")
+      .bind(ulid(), id, input.stage, actor, now),
+  ]);
+  return (await db.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first<PostRow>())!;
+}
+
+export interface PostEdit {
+  hook?: string;
+  body?: string;
+  altText?: string | null;
+  threadJson?: string | null;
+  researchJson?: string | null;
+  accountId?: string | null;
+}
+
+const EDIT_COLUMNS: Record<keyof PostEdit, string> = {
+  hook: "hook",
+  body: "body",
+  altText: "alt_text",
+  threadJson: "thread_json",
+  researchJson: "research_json",
+  accountId: "account_id",
+};
+
+/** Edits content fields (never the stage). Optimistic lock on version. */
+export async function editPost(db: D1Database, postId: string, version: number, edit: PostEdit): Promise<PostRow> {
+  const fields = (Object.keys(edit) as (keyof PostEdit)[]).filter((k) => edit[k] !== undefined);
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare(
+      `UPDATE posts SET ${fields.map((k) => `${EDIT_COLUMNS[k]} = ?, `).join("")}version = version + 1, updated_at = ?
+       WHERE id = ? AND version = ?`,
+    )
+    .bind(...fields.map((k) => edit[k] ?? null), now, postId, version)
+    .run();
+  if (!res.meta.changes) {
+    const exists = await db.prepare("SELECT 1 FROM posts WHERE id = ?").bind(postId).first();
+    if (!exists) throw notFound("Post");
+    throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");
+  }
+  return (await db.prepare("SELECT * FROM posts WHERE id = ?").bind(postId).first<PostRow>())!;
 }
