@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "react-router";
-import { Button, Coverage, EmptyState, Icon, ProjectDot, SectionLabel, Sk, SkLines, type IconName } from "../components/ui";
+import { Button, Coverage, EmptyState, Icon, ProjectDot, SectionLabel, Sk, SkLines, StatTile, StatTiles, type IconName } from "../components/ui";
 import { fmtDay, fmtDayTime, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useToday } from "../lib/queries";
@@ -49,6 +49,13 @@ export function Today() {
           <Button variant="primary" size="lg" icon="studio" onClick={() => openRun("1")}>Run research</Button>
         )}
       </section>
+
+      <StatTiles label="At a glance">
+        <StatTile label="Ready to review" value={d.stats.review} />
+        <StatTile label="In your scheduler" value={d.stats.scheduled} />
+        <StatTile label="Average score waiting" value={d.stats.avgScore ?? "None"} hint="Average score of the drafts waiting for review" />
+        <StatTile label={`Empty slots, next ${d.horizonDays} days`} value={d.stats.gaps} tone={d.stats.gaps > 0 ? "accent" : "positive"} hint="Posting slots with nothing scheduled or approved" />
+      </StatTiles>
 
       <div className="pl-today__grid">
       {!noChannels && (

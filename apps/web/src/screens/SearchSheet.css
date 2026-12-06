@@ -1,0 +1,9 @@
+.pl-find { display: grid; gap: var(--space-4); }
+.pl-find__list { display: grid; }
+/* Results are rows in the sheet, not cards on a card. */
+.pl-find .pl-card { background: transparent; border-radius: 12px; border-top: 1px solid var(--border); }
+.pl-find .pl-card:first-child { border-top: 0; }
+[data-theme^="glass"] .pl-find .pl-card { background: transparent; box-shadow: none; backdrop-filter: none; -webkit-backdrop-filter: none; }
+[data-theme^="glass"] .pl-find .pl-card::before { display: none; }
+@media (hover: hover) { [data-theme^="glass"] .pl-find .pl-card:hover { background: var(--lift); box-shadow: var(--lift-shadow); } }
+.pl-find__more { color: var(--text-faint); font-size: var(--text-sm); padding-top: var(--space-2); }

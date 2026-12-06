@@ -5,6 +5,7 @@ import { api, type Post } from "./api";
 export const keys = {
   projects: ["projects"] as const,
   today: (p?: string) => ["today", p ?? "all"] as const,
+  activity: (p?: string) => ["activity", p ?? "all"] as const,
   studio: (p: string) => ["studio", p] as const,
   posts: (o: object) => ["posts", o] as const,
   post: (id: string) => ["post", id] as const,
@@ -14,12 +15,14 @@ export const keys = {
 
 export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: api.projects, select: (d) => d.projects, staleTime: 60_000 });
 export const useToday = (project?: string) => useQuery({ queryKey: keys.today(project), queryFn: () => api.today(project) });
+export const useActivity = (project?: string) =>
+  useQuery({ queryKey: keys.activity(project), queryFn: () => api.activity(project), refetchInterval: (q) => (q.state.data?.runs.length ? 20_000 : 60_000) });
 export const useStudio = (project: string) => useQuery({ queryKey: keys.studio(project), queryFn: () => api.studio(project), refetchInterval: (q) => (q.state.data?.activeRun ? 20_000 : false) });
 export const useAccounts = (project?: string) => useQuery({ queryKey: keys.accounts(project), queryFn: () => api.accounts(project), select: (d) => d.accounts, staleTime: 60_000 });
 export const useRuns = (project?: string) => useQuery({ queryKey: keys.runs(project), queryFn: () => api.runs(project), select: (d) => d.runs });
 
-export function usePosts(o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) {
-  return useQuery({ queryKey: keys.posts(o), queryFn: () => api.posts(o), placeholderData: (prev) => prev });
+export function usePosts(o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }, enabled = true) {
+  return useQuery({ queryKey: keys.posts(o), queryFn: () => api.posts(o), placeholderData: (prev) => prev, enabled });
 }
 
 export const usePost = (id: string | null) =>
@@ -46,6 +49,7 @@ export function useTransition() {
       void qc.invalidateQueries({ queryKey: keys.post(v.post.id) });
       void qc.invalidateQueries({ queryKey: ["today"] });
       void qc.invalidateQueries({ queryKey: ["studio"] });
+      void qc.invalidateQueries({ queryKey: ["activity"] });
     },
   });
 }
@@ -71,6 +75,7 @@ export function useStartRun() {
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: ["runs"] });
       void qc.invalidateQueries({ queryKey: ["studio"] });
+      void qc.invalidateQueries({ queryKey: ["activity"] });
     },
   });
 }

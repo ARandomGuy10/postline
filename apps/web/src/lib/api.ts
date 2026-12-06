@@ -61,6 +61,7 @@ export interface Need { kind: "unconnected" | "run_failed" | "sent_back"; title:
 export interface UpNext { id: string; project_id: string; account_id: string | null; format: Post["format"]; hook: string; scheduled_at: string }
 export interface Today {
   today: string;
+  stats: { review: number; scheduled: number; avgScore: number | null; gaps: number };
   coveredUntil: string | null;
   ifApproved: string | null;
   reviewCount: number;
@@ -79,6 +80,9 @@ export interface Studio {
   runs: Run[];
   learnings: number;
 }
+
+export interface ActivityRun { id: string; project_id: string; projectName: string; projectSlug: string; kind: "create" | "rescore" | "weekly"; status: "requested" | "running"; started_at: string; session_url: string | null }
+export interface Activity { runs: ActivityRun[]; reviewCount: number }
 
 export class ApiError extends Error {
   constructor(
@@ -118,6 +122,7 @@ export const api = {
   edit: (id: string, body: { version: number; hook?: string; body?: string; altText?: string | null; accountId?: string | null }) =>
     request<{ post: Post }>(`/api/posts/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   today: (project?: string) => request<Today>(`/api/today${qs({ project })}`),
+  activity: (project?: string) => request<Activity>(`/api/activity${qs({ project })}`),
   studio: (project: string) => request<Studio>(`/api/studio${qs({ project })}`),
   runs: (project?: string) => request<{ runs: Run[] }>(`/api/runs${qs({ project })}`),
   startRun: (body: { kind: "create"; projectId: string; count: number; focus?: string } | { kind: "rescore"; postId: string }) =>

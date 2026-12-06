@@ -1,12 +1,24 @@
 <!doctype html>
-<html lang="en" data-theme="lightbox-dark">
+<html lang="en" data-theme="glass-dark" data-wallpaper="ash" data-accent="coral" data-glass="tinted" data-solid="false">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#0e0f11" />
+    <meta name="theme-color" content="#1b1c20" />
     <title>Postline</title>
     <script>
-      try { var t = localStorage.getItem("pl-theme"); if (t) document.documentElement.dataset.theme = t; } catch (e) {}
+      // Same rules as resolveTheme in src/lib/theme.ts, run before first paint.
+      try {
+        var a = JSON.parse(localStorage.getItem("pl-appearance") || "null"), d = document.documentElement.dataset;
+        if (!a && localStorage.getItem("pl-theme") === "lightbox-light") a = { style: "lightbox", mode: "light" };
+        if (a) {
+          var dark = a.mode === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : a.mode !== "light";
+          d.theme = (a.style === "lightbox" ? "lightbox" : "glass") + (dark ? "-dark" : "-light");
+          if (a.wallpaper) d.wallpaper = a.wallpaper;
+          if (a.accent) d.accent = a.accent;
+          if (a.glass) d.glass = a.glass;
+          d.solid = String(a.solid === true);
+        }
+      } catch (e) {}
     </script>
   </head>
   <body>
