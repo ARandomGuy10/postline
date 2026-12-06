@@ -26,14 +26,14 @@ const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
  */
 export async function startRun(
   env: Env,
-  input: { projectId: string | null; kind: RoutineKind; requestedBy: string; payload: Record<string, unknown> },
+  input: { workspaceId: string; projectId: string | null; kind: RoutineKind; requestedBy: string; payload: Record<string, unknown> },
   client = new RoutineClient(env),
 ): Promise<RunRow> {
   const since = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
   const active = await env.DB.prepare(
-    `SELECT id FROM runs WHERE kind = ? AND project_id IS ? AND status IN ('requested','running') AND started_at > ? LIMIT 1`,
+    `SELECT id FROM runs WHERE workspace_id = ? AND kind = ? AND project_id IS ? AND status IN ('requested','running') AND started_at > ? LIMIT 1`,
   )
-    .bind(input.kind, input.projectId, since)
+    .bind(input.workspaceId, input.kind, input.projectId, since)
     .first();
   if (active) throw new ApiError(409, "run_active", "A run like this is already going. Wait for it to finish");
 
@@ -41,9 +41,9 @@ export async function startRun(
   const now = new Date().toISOString();
   const payload = { ...input.payload, kind: input.kind, projectId: input.projectId, runId: id };
   await env.DB.prepare(
-    `INSERT INTO runs (id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, 'requested', ?, ?, ?)`,
+    `INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, ?, 'requested', ?, ?, ?)`,
   )
-    .bind(id, input.projectId, input.kind, input.requestedBy, JSON.stringify(payload), now)
+    .bind(id, input.workspaceId, input.projectId, input.kind, input.requestedBy, JSON.stringify(payload), now)
     .run();
 
   try {
@@ -54,5 +54,55 @@ export async function startRun(
     await env.DB.prepare("UPDATE runs SET status = 'failed', error = ?, finished_at = ? WHERE id = ?").bind(message, now, id).run();
     throw err;
   }
-  return (await env.DB.prepare("SELECT * FROM runs WHERE id = ?").bind(id).first<RunRow>())!;
+  return (await getRun(env.DB, input.workspaceId, id))!;
+}
+
+export async function getRun(db: D1Database, ws: string, id: string): Promise<RunRow | null> {
+  return db.prepare("SELECT * FROM runs WHERE workspace_id = ? AND id = ?").bind(ws, id).first<RunRow>();
+}
+
+export async function listRuns(db: D1Database, ws: string, projectId?: string): Promise<RunRow[]> {
+  const stmt = projectId
+    ? db.prepare("SELECT * FROM runs WHERE workspace_id = ? AND project_id = ? ORDER BY started_at DESC LIMIT 50").bind(ws, projectId)
+    : db.prepare("SELECT * FROM runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 50").bind(ws);
+  return (await stmt.all<RunRow>()).results;
+}
+
+/** A run a routine started on its own schedule (no row was created for it). */
+export async function createScheduledRun(db: D1Database, ws: string, kind: RoutineKind, projectId: string | null): Promise<RunRow> {
+  const id = ulid();
+  await db
+    .prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, ?, 'running', 'schedule', NULL, ?)")
+    .bind(id, ws, projectId, kind, new Date().toISOString())
+    .run();
+  return (await getRun(db, ws, id))!;
+}
+
+/** Status report from a routine. Only open runs can change. */
+export async function updateRun(
+  db: D1Database,
+  ws: string,
+  id: string,
+  patch: { status: "running" | "done" | "failed"; summary?: string; error?: string },
+): Promise<RunRow> {
+  const finished = patch.status === "running" ? null : new Date().toISOString();
+  const res = await db
+    .prepare(
+      `UPDATE runs SET status = ?, summary = COALESCE(?, summary), error = COALESCE(?, error), finished_at = COALESCE(?, finished_at)
+       WHERE workspace_id = ? AND id = ? AND status IN ('requested','running')`,
+    )
+    .bind(patch.status, patch.summary ?? null, patch.error ?? null, finished, ws, id)
+    .run();
+  if (!res.meta.changes) throw new ApiError(409, "run_closed", "Run not found or already finished");
+  return (await getRun(db, ws, id))!;
+}
+
+/** Cron: a run still "requested" after 2 hours never started properly. Runs across all workspaces. */
+export async function timeOutStaleRuns(db: D1Database, now = Date.now()): Promise<number> {
+  const cutoff = new Date(now - 2 * 60 * 60 * 1000).toISOString();
+  const res = await db
+    .prepare("UPDATE runs SET status = 'failed', error = 'No response from the routine within 2 hours', finished_at = ? WHERE status = 'requested' AND started_at < ?")
+    .bind(new Date(now).toISOString(), cutoff)
+    .run();
+  return res.meta.changes ?? 0;
 }

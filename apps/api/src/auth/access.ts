@@ -1,6 +1,6 @@
 import { createRemoteJWKSet, jwtVerify, type JWTPayload } from "jose";
 import type { MiddlewareHandler } from "hono";
-import type { AppEnv, Env, RequestActor } from "../env";
+import { DEFAULT_WORKSPACE, type AppEnv, type Env, type RequestActor } from "../env";
 import { ApiError } from "../lib/errors";
 
 // Cloudflare Access sits in front of the Worker and only lets through
@@ -53,6 +53,14 @@ async function resolveActor(req: Request, env: Env): Promise<RequestActor | null
   }
 }
 
+/**
+ * Which workspace a verified caller works in. Self-hosted: always the single
+ * workspace. Hosted SaaS replaces this with a lookup from the signed-in user.
+ */
+export function workspaceFor(_actor: RequestActor): string {
+  return DEFAULT_WORKSPACE;
+}
+
 /** Only lets the given actor through and stores it on the context. */
 export function requireActor(allowed: RequestActor): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
@@ -60,6 +68,7 @@ export function requireActor(allowed: RequestActor): MiddlewareHandler<AppEnv> {
     if (!actor) throw new ApiError(401, "unauthenticated", "Sign in through Cloudflare Access");
     if (actor !== allowed) throw new ApiError(403, "forbidden", `This route is for ${allowed} only`);
     c.set("actor", actor);
+    c.set("workspaceId", workspaceFor(actor));
     await next();
   };
 }

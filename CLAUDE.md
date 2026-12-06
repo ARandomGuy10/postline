@@ -11,10 +11,11 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - The actor (`me` / `routine` / `system`) comes from the verified Access JWT or from the Worker itself, never from a request body.
 - Scheduler calls live only in adapters under `apps/api/src/scheduler/` that implement `Scheduler` (`types.ts`); nothing else knows which scheduler is used. Routine fires live only in `RoutineClient`.
 - UI copy says "Scheduler", never a vendor name, except on the scheduler settings screen.
-- Secrets are Worker secrets only. Nothing secret in the web bundle or the repo.
+- Platform secrets are Worker secrets. Per-workspace keys (scheduler, routines) will be stored in D1 encrypted with a Worker secret. Nothing secret in the web bundle or the repo.
 - Treat routine input as untrusted: Zod-validate, cap lengths, strip HTML.
 - Ask Surya before deploying to production, creating anything in a scheduler account, or anything that posts publicly.
 - The app name is `APP_NAME` in `packages/shared/src/brand.ts` (and `name` in `apps/api/wrangler.jsonc`). Don't hardcode it elsewhere.
+- Postline is sold self-hosted with lifetime access now, and must stay cheap to turn into hosted SaaS later. Follow the rules in `docs/PRODUCT.md` ("Keeping hosted SaaS cheap"): every row has a `workspace_id` from the request context, identity behind one middleware, SQL only in `apps/api/src/db/`, external services behind interfaces, settings in the database, no hardcoded emails, project ids or handles outside seeds and tests.
 
 ## Layout
 - `packages/shared`: stage machine, rules schema, score weights and `computeScore`, ULIDs. Used by the Worker and the web app.
@@ -25,7 +26,7 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 ## Commands
 - `npm install` (`.npmrc` sets legacy-peer-deps, needed for vitest's peers)
 - `npm run check`: lint + typecheck + tests. Must pass before every push.
-- `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`, then `npm run db:seed:local` for demo posts. Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
+- `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`, then `npm run db:seed:local` for Surya's two projects and demo posts (fresh installs start empty; `seed/projects.sql` is not a migration). Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
 - `npm run dev:web`: the dashboard on :5173, proxying `/api` to the Worker on :8787 (it sends `x-dev-actor: me` in dev builds only).
 
 ## UI rules (check every screen before showing it)

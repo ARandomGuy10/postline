@@ -2,6 +2,7 @@ import { env, exports } from "cloudflare:workers";
 import { ulid, type Stage } from "@postline/shared";
 
 export const NWT = "01KBNWT0000000000000000000";
+export const WS = "default";
 
 export async function seedPost(stage: Stage, overrides: Record<string, unknown> = {}): Promise<string> {
   const id = ulid();
