@@ -18,6 +18,8 @@ import { Studio } from "./screens/Studio";
 import { Placeholder } from "./screens/Placeholder";
 import { Settings } from "./screens/Settings";
 import { initAppearance } from "./lib/theme";
+import { Setup } from "./screens/Setup";
+import { SetupGate } from "./components/SetupGate";
 
 document.title = APP_NAME;
 initAppearance();
@@ -30,7 +32,11 @@ const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/p/all/today" replace /> },
   {
     path: "/p/:slug",
-    element: <Shell />,
+    element: (
+      <SetupGate>
+        <Shell />
+      </SetupGate>
+    ),
     children: [
       { index: true, element: <Navigate to="today" replace /> },
       { path: "today", element: <Today /> },
@@ -42,6 +48,7 @@ const router = createBrowserRouter([
       { path: "settings", element: <Settings /> },
     ],
   },
+  { path: "/setup", element: <Setup /> },
   { path: "*", element: <Navigate to="/p/all/today" replace /> },
 ]);
 

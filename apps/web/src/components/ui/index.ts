@@ -13,3 +13,4 @@ export { Toaster, toast } from "./Toast";
 export { IconLink } from "./IconLink";
 export { Switch, SettingGroup, MiniApp, SceneTiles, AccentPicker } from "./Choice";
 export { StatTiles, StatTile } from "./StatTile";
+export { OptionCards, IconTiles, NumberStepper, SecretField, StepBars } from "./Options";

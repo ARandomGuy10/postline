@@ -20,7 +20,7 @@ Licence: sold through a private GitHub repo invite, honour system. Install targe
 
 ## Sell-ready checklist (self-hosted)
 
-- [ ] **First-run setup screen.** API done (`routes/setup.ts`: `GET /api/setup`, workspace name, projects, accounts, scheduler and AI settings; keys AES-GCM encrypted with the `SETTINGS_KEY` Worker secret, write-only from the browser). Screen still to build.
+- [x] **First-run setup screen.** `/setup` (`screens/Setup.tsx`) walks workspace, project, accounts, scheduler and Claude; the app redirects there until it is finished (`SetupGate`). API in `routes/setup.ts`; keys AES-GCM encrypted with the `SETTINGS_KEY` Worker secret, write-only from the browser. Settings has Projects, Scheduler and Claude sections; skipped steps are to-dos on Today. Left: matching accounts to scheduler channels (needs the scheduler adapters).
 - [x] **No personal data in migrations.** The NWT / WLL projects moved to `apps/api/seed/projects.sql`; a fresh install starts empty. Migration 0004 removes those rows from installs that ran the old seed, while nothing refers to them.
 - [ ] **Owner by setup, not by secret.** The first person through Access during setup becomes the owner; `OWNER_EMAIL` stays as an override.
 - [x] **Workspace column.** `projects`, `social_accounts`, `runs`, `posts` and `learnings` carry `workspace_id` (migration 0003); `media`, `metrics` and `post_events` reach it through their post. Self-hosted has one workspace, `default`. Left: `routes/views.ts` still queries without it (moves into `db/` after the UI PR lands), and `projects.slug` is unique across all workspaces (fix when moving to Postgres).

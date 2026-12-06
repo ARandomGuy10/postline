@@ -1,4 +1,19 @@
-import type { Stage } from "@postline/shared";
+import type { Platform, ProjectRules, Stage } from "@postline/shared";
+
+export interface SetupState {
+  workspace: { name: string };
+  completed: boolean;
+  steps: { project: boolean; accounts: boolean; scheduler: boolean; ai: boolean };
+  counts: { projects: number; accounts: number };
+}
+
+export type SchedulerProvider = "buffer" | "postiz" | "none";
+export type AiEngine = "anthropic" | "routines";
+export type RoutineKind = "create" | "rescore" | "weekly";
+export interface WorkspaceConfig {
+  scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean };
+  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
+}
 
 export interface Project {
   id: string;
@@ -6,7 +21,7 @@ export interface Project {
   slug: string;
   accent: string;
   score_threshold: number;
-  rules: { cadence?: { perDay?: number }; persona?: { name?: string }; themes?: string[] };
+  rules: ProjectRules;
 }
 
 export interface Post {
@@ -31,7 +46,7 @@ export interface Post {
   updated_at: string;
 }
 
-export interface Account { id: string; project_id: string; platform: string; handle: string; scheduler_channel_id: string | null }
+export interface Account { id: string; project_id: string; platform: Platform; handle: string; scheduler_channel_id: string | null }
 export interface PostEvent { id: string; from_stage: Stage | null; to_stage: Stage; actor: "me" | "routine" | "system"; note: string | null; at: string }
 export interface Media { id: string; public_url: string; mime: string; width: number | null; height: number | null }
 
@@ -57,7 +72,7 @@ export interface Channel {
   days: { date: string; slots: number; scheduled: number; approved: number }[];
   coveredUntil: string | null;
 }
-export interface Need { kind: "unconnected" | "run_failed" | "sent_back"; title: string; detail: string; href: string; action: string }
+export interface Need { kind: "unconnected" | "run_failed" | "sent_back" | "setup_scheduler" | "setup_ai"; title: string; detail: string; href: string; action: string }
 export interface UpNext { id: string; project_id: string; account_id: string | null; format: Post["format"]; hook: string; scheduled_at: string }
 export interface Today {
   today: string;
@@ -125,6 +140,22 @@ export const api = {
   activity: (project?: string) => request<Activity>(`/api/activity${qs({ project })}`),
   studio: (project: string) => request<Studio>(`/api/studio${qs({ project })}`),
   runs: (project?: string) => request<{ runs: Run[] }>(`/api/runs${qs({ project })}`),
+  setup: () => request<SetupState>("/api/setup"),
+  renameWorkspace: (name: string) => request<{ workspace: { name: string } }>("/api/workspace", { method: "PATCH", body: JSON.stringify({ name }) }),
+  completeSetup: () => request<{ completed: true }>("/api/setup/complete", { method: "POST" }),
+  createProject: (body: { name: string; rules?: Partial<ProjectRules>; scoreThreshold?: number }) =>
+    request<{ project: Project }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
+  updateProject: (id: string, body: { name?: string; rules?: ProjectRules; scoreThreshold?: number; accent?: string }) =>
+    request<{ project: Project }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  archiveProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
+  addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>
+    request<{ account: Account }>(`/api/projects/${projectId}/accounts`, { method: "POST", body: JSON.stringify(body) }),
+  removeAccount: (id: string) => request<void>(`/api/accounts/${id}`, { method: "DELETE" }),
+  config: () => request<WorkspaceConfig>("/api/settings"),
+  saveScheduler: (body: { provider: SchedulerProvider; url?: string; apiKey?: string }) =>
+    request<WorkspaceConfig>("/api/settings/scheduler", { method: "PUT", body: JSON.stringify(body) }),
+  saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
+    request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
   startRun: (body: { kind: "create"; projectId: string; count: number; focus?: string } | { kind: "rescore"; postId: string }) =>
     request<{ run: Run }>("/api/runs", { method: "POST", body: JSON.stringify(body) }),
 };

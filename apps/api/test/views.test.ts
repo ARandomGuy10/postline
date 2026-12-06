@@ -30,6 +30,8 @@ describe("today", () => {
     expect(d.ifApproved > d.coveredUntil).toBe(true);
     // The seeded account has no scheduler channel yet, and has approved posts waiting.
     expect(d.needs.map((n) => n.kind)).toContain("unconnected");
+    // Skipped setup steps show up as to-dos.
+    expect(d.needs.map((n) => n.kind)).toEqual(expect.arrayContaining(["setup_ai", "setup_scheduler"]));
   });
 
   it("four posts on one day cover one day", async () => {

@@ -3,6 +3,7 @@ import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { computeCoverage } from "@postline/shared";
 import { notFound } from "../lib/errors";
+import { aiReady, publicConfig, schedulerReady } from "../lib/config";
 
 // Read-only summaries for the dashboard's Today and Studio screens.
 export const views = new Hono<AppEnv>();
@@ -97,6 +98,15 @@ views.get("/today", async (c) => {
       detail: r.error ?? "No reason given", href: `/p/${byProject.get(r.project_id)?.slug ?? "all"}/studio`, action: "Look",
     })),
   ];
+
+  // Setup steps that were skipped stay here until they are done.
+  const config = await publicConfig(c.env, c.get("workspaceId"));
+  if (!schedulerReady(config)) {
+    needs.unshift({ kind: "setup_scheduler", title: "Connect your scheduler", detail: "Approved posts wait here until a scheduler can post them", href: "/p/all/settings#scheduler", action: "Connect" });
+  }
+  if (!aiReady(config)) {
+    needs.unshift({ kind: "setup_ai", title: "Connect Claude", detail: "Claude needs a key before it can research and draft posts", href: "/p/all/settings#ai", action: "Connect" });
+  }
 
   const t = totals!.results[0] as { scheduled: number | null; avg_review: number | null } | undefined;
   // Empty slots across every channel in the horizon: what the stat tile calls gaps.

@@ -1,0 +1,22 @@
+.pl-setup { min-height: 100dvh; display: grid; place-items: start center; padding: clamp(var(--space-4), 8vh, 96px) var(--space-4) var(--space-7); }
+.pl-setup__card { width: min(100%, 480px); padding: var(--space-5) var(--space-5) var(--space-5); }
+.pl-setup__body { display: grid; gap: var(--space-4); animation: pl-setup-in var(--dur-med) var(--ease-out); }
+.pl-setup__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
+.pl-setup h1 { font-size: 28px; font-weight: var(--weight-bold); letter-spacing: -0.015em; line-height: 1.15; }
+.pl-setup__lead { color: var(--text-sub); line-height: 1.5; margin-top: calc(var(--space-2) * -1); margin-bottom: var(--space-2); }
+.pl-setup__checks { list-style: none; margin: 0; padding: 0; }
+.pl-setup__checks li { display: flex; align-items: center; gap: var(--space-3); padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.pl-setup__checks li:last-child { border-bottom: 1px solid var(--border); }
+.pl-setup__checks [data-tone="ok"] { color: var(--positive); display: inline-flex; }
+.pl-setup__checks [data-tone="todo"] { color: var(--caution); display: inline-flex; }
+.pl-setup__checkname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pl-setup__checkdetail { color: var(--text-faint); font-size: var(--text-sm); }
+
+@keyframes pl-setup-in { from { opacity: 0; transform: translateY(6px); } }
+@media (max-width: 560px) { .pl-setup__card { padding: var(--space-4); } .pl-setup h1 { font-size: 24px; } }
+
+/* One glass card, used by setup and the settings sections. */
+.pl-glasscard { border-radius: var(--radius-card); background: var(--surface); }
+[data-theme^="glass"] .pl-glasscard { background: var(--glass-sheen), var(--glass-tint); box-shadow: var(--glass-shadow); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+[data-theme^="glass"][data-solid="true"] .pl-glasscard { backdrop-filter: none; -webkit-backdrop-filter: none; }
+.pl-gate { min-height: 100dvh; display: grid; place-items: center; }
