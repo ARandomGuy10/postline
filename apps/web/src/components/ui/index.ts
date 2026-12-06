@@ -11,5 +11,5 @@ export { PlatformPreview } from "./PlatformPreview";
 export { Coverage } from "./Coverage";
 export { Toaster, toast } from "./Toast";
 export { IconLink } from "./IconLink";
-export { Switch, WallpaperPicker, AccentPicker } from "./Choice";
+export { Switch, SettingGroup, MiniApp, SceneTiles, AccentPicker } from "./Choice";
 export { StatTiles, StatTile } from "./StatTile";

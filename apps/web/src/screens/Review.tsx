@@ -3,7 +3,6 @@ import { useNavigate } from "react-router";
 import type { Stage } from "@postline/shared";
 import { Button, EmptyState, FoldRow, Icon, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SkLines, toast } from "../components/ui";
 import { SendBackSheet } from "../components/SendBackSheet";
-import { Overlays } from "../components/layout/Shell";
 import type { Post } from "../lib/api";
 import { fmtDay, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -113,7 +112,6 @@ export function Review() {
             </EmptyState>
           </div>
         )}
-        <Overlays />
       </div>
     );
   }
@@ -174,7 +172,6 @@ export function Review() {
         )}
       </div>
       <SendBackSheet open={!!sendBack} onClose={() => setSendBack(null)} onConfirm={confirmSendBack} />
-      <Overlays />
     </div>
   );
 }

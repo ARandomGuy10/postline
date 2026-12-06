@@ -12,13 +12,19 @@ export const MODES = [
   { value: "dark", label: "Dark" },
   { value: "auto", label: "Auto" },
 ] as const;
-export const WALLPAPERS = [
-  { id: "ash", label: "Ash" },
-  { id: "sand", label: "Sand" },
-  { id: "sage", label: "Sage" },
-  { id: "tide", label: "Tide" },
-  { id: "dusk", label: "Dusk" },
+export const PALETTES = [
+  { id: "graphite", label: "Graphite" },
+  { id: "ocean", label: "Ocean" },
+  { id: "plum", label: "Plum" },
+  { id: "forest", label: "Forest" },
+  { id: "dune", label: "Dune" },
   { id: "ember", label: "Ember" },
+] as const;
+export const GRADIENTS = [
+  { id: "mesh", label: "Mesh" },
+  { id: "linear", label: "Linear" },
+  { id: "radial", label: "Radial" },
+  { id: "solid", label: "Solid" },
 ] as const;
 export const ACCENTS = [
   { id: "coral", label: "Coral" },
@@ -28,27 +34,29 @@ export const ACCENTS = [
   { id: "green", label: "Green" },
   { id: "graphite", label: "Graphite" },
 ] as const;
-export const GLASS = [
+export const SURFACES = [
   { value: "clear", label: "Clear" },
-  { value: "tinted", label: "Tinted" },
+  { value: "frosted", label: "Frosted" },
+  { value: "solid", label: "Solid" },
 ] as const;
 
 export type Style = (typeof STYLES)[number]["value"];
 export type Mode = (typeof MODES)[number]["value"];
-export type Wallpaper = (typeof WALLPAPERS)[number]["id"];
+export type Palette = (typeof PALETTES)[number]["id"];
+export type Gradient = (typeof GRADIENTS)[number]["id"];
 export type Accent = (typeof ACCENTS)[number]["id"];
-export type Glass = (typeof GLASS)[number]["value"];
+export type Surface = (typeof SURFACES)[number]["value"];
 
 export interface Appearance {
   style: Style;
   mode: Mode;
-  wallpaper: Wallpaper;
+  palette: Palette;
+  gradient: Gradient;
   accent: Accent;
-  glass: Glass;
-  solid: boolean;
+  surface: Surface;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", wallpaper: "ash", accent: "coral", glass: "tinted", solid: false };
+export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", palette: "graphite", gradient: "mesh", accent: "coral", surface: "frosted" };
 const KEY = "pl-appearance";
 const EVENT = "pl-appearance";
 
@@ -56,20 +64,25 @@ function oneOf<T extends string>(v: unknown, list: readonly { value?: string; id
   return list.some((o) => (o.value ?? o.id) === v) ? (v as T) : fallback;
 }
 
-/** Reads the saved appearance, ignoring anything unknown (and migrating the old pl-theme value). */
+// Earlier builds saved a "wallpaper" tint and glass/solid flags; map them to the new fields.
+const OLD_WALLPAPER: Record<string, Palette> = { ash: "graphite", sand: "dune", sage: "forest", tide: "ocean", dusk: "plum", ember: "ember" };
+type Saved = Partial<Appearance> & { wallpaper?: string; glass?: string; solid?: boolean };
+
+/** Reads the saved appearance, ignoring anything unknown (and migrating older saved values). */
 export function loadAppearance(): Appearance {
   const d = DEFAULT_APPEARANCE;
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) {
-      const a = JSON.parse(raw) as Partial<Appearance>;
+      const a = JSON.parse(raw) as Saved;
+      const oldSurface = a.solid ? "solid" : a.glass === "clear" ? "clear" : undefined;
       return {
         style: oneOf(a.style, STYLES, d.style),
         mode: oneOf(a.mode, MODES, d.mode),
-        wallpaper: oneOf(a.wallpaper, WALLPAPERS, d.wallpaper),
+        palette: oneOf(a.palette ?? OLD_WALLPAPER[a.wallpaper ?? ""], PALETTES, d.palette),
+        gradient: oneOf(a.gradient, GRADIENTS, d.gradient),
         accent: oneOf(a.accent, ACCENTS, d.accent),
-        glass: oneOf(a.glass, GLASS, d.glass),
-        solid: a.solid === true,
+        surface: oneOf(a.surface ?? oldSurface, SURFACES, d.surface),
       };
     }
     const old = localStorage.getItem("pl-theme");
@@ -89,10 +102,11 @@ export function resolveTheme(a: Appearance, systemDark = darkQuery()?.matches ??
 export function applyAppearance(a: Appearance) {
   const el = document.documentElement.dataset;
   el.theme = resolveTheme(a);
-  el.wallpaper = a.wallpaper;
+  el.palette = a.palette;
+  el.gradient = a.gradient;
   el.accent = a.accent;
-  el.glass = a.glass;
-  el.solid = String(a.solid);
+  el.glass = a.surface === "clear" ? "clear" : "tinted";
+  el.solid = String(a.surface === "solid");
 }
 
 let current: Appearance | null = null;
