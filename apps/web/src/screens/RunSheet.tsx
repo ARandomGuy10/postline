@@ -45,7 +45,7 @@ export function RunSheet() {
           <Segmented label="Ideas" value={count} onChange={setCount} options={[3, 6, 10].map((n) => ({ value: n, label: String(n) }))} />
         </Field>
         <Field label="Focus, optional" htmlFor="run-focus" count={focus.length} max={500}>
-          <TextArea id="run-focus" rows={3} value={focus} onChange={setFocus} placeholder="Year-end: net worth reviews, FX moves in 2026" />
+          <TextArea id="run-focus" rows={3} value={focus} onChange={setFocus} placeholder="A theme, launch or season to lean into" />
         </Field>
       </div>
     </Sheet>
