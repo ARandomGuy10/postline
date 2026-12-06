@@ -1,0 +1,47 @@
+// The owner's live deployment (postline.photonlabs.workers.dev). Same as
+// wrangler.jsonc plus this account's D1 id and Access values; none are secret.
+// Cloudflare Workers Builds deploys it on every merge to main through
+// `npm run deploy:live` (scripts/deploy-live.mjs). A buyer copies wrangler.jsonc
+// and fills in their own ids instead of using this file.
+{
+  "$schema": "../../node_modules/wrangler/config-schema.json",
+  "name": "postline",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-15",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "observability": { "enabled": true },
+  // The built dashboard. /api, /agent and /health go to the Worker first; every
+  // other path is a static file or falls back to index.html for the React router.
+  "assets": {
+    "directory": "../web/dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/agent/*", "/health"]
+  },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "postline",
+      // Live database (WEUR)
+      "database_id": "2ddb434e-d001-47b1-a535-f8507c739a7c",
+      "migrations_dir": "migrations"
+    }
+  ],
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "postline-media" }], // shortcut: disabled until R2 is enabled on the account
+  "triggers": { "crons": ["7 * * * *"] },
+  "vars": {
+    "ENVIRONMENT": "production",
+    "DISPLAY_TZ": "Europe/Amsterdam",
+    // https://<team>.cloudflareaccess.com, from Zero Trust > Settings
+    "ACCESS_TEAM_DOMAIN": "https://long-math-47c4.cloudflareaccess.com",
+    // The Access application's AUD tag
+    "ACCESS_AUD": "b761882817bcd5d7016372947063de209a0c5a40f2ab3eefae7fb9364a0afa2a",
+    // Scheduler adapter: "buffer" or "postiz". SCHEDULER_URL only for self-hosted Postiz.
+    "SCHEDULER": "buffer",
+    "SCHEDULER_URL": ""
+  }
+  // Secrets (wrangler secret put NAME): OWNER_EMAIL, ROUTINE_ACCESS_CLIENT_ID,
+  // SCHEDULER_API_KEY, ROUTINE_CREATE_ID, ROUTINE_CREATE_TOKEN, ROUTINE_RESCORE_ID,
+  // ROUTINE_RESCORE_TOKEN, ROUTINE_WEEKLY_ID, ROUTINE_WEEKLY_TOKEN.
+}

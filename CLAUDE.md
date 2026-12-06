@@ -28,6 +28,7 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - Per-workspace settings (scheduler, AI engine, routine ids) are set in the app and stored in D1 (`lib/config.ts`); keys are encrypted with the `SETTINGS_KEY` Worker secret (`openssl rand -base64 32`). Worker secrets for the scheduler and routines are only a fallback.
 - `npm run check`: lint + typecheck + tests. Must pass before every push.
 - `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`, then `npm run db:seed:local` for Surya's two projects and demo posts (fresh installs start empty; `seed/projects.sql` is not a migration). Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
+- `npm run deploy:live`: what Cloudflare Workers Builds runs on every merge to main (build, D1 migrations, deploy with `apps/api/wrangler.live.jsonc`). A pending migration that deletes data stops the deploy unless it is listed in `apps/api/migrations/approved-destructive.txt`; add it there only with Surya's go.
 - `npm run dev:web`: the dashboard on :5173, proxying `/api` to the Worker on :8787 (it sends `x-dev-actor: me` in dev builds only).
 
 ## UI rules (check every screen before showing it)

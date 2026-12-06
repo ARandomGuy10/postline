@@ -1,0 +1,3 @@
+# Migrations that delete data and may run on the live database during an
+# automatic deploy (scripts/deploy-live.mjs). One file name per line.
+# Add a name only after the owner has agreed to that deletion.
