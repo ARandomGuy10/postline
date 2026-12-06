@@ -27,9 +27,10 @@ export function AgentIsland() {
   }, [open]);
 
   const d = activity.data;
-  if (!d) return <div className="pl-island" aria-hidden="true" />;
-  const run = d.runs[0];
-  const busy = !!run;
+  const run = d?.runs[0];
+  // Only shows while an agent is working; an idle app has nothing to announce.
+  if (!d || !run) return <div className="pl-island-slot" aria-hidden="true" />;
+  const busy = true;
   const summary = busy ? (d.runs.length > 1 ? `${d.runs.length} runs going` : `${run.projectName} · ${SHORT[run.kind]}`) : d.reviewCount > 0 ? `${plural(d.reviewCount, "post")} ready for you` : "All quiet";
 
   return (
@@ -40,7 +41,7 @@ export function AgentIsland() {
         {busy && <span className="pl-island__meta">{fmtAgo(run.started_at)}</span>}
         {!busy && d.reviewCount > 0 && <span className="pl-island__meta">{d.reviewCount}</span>}
       </button>
-      <div className="pl-island__detail" id="pl-island-detail" hidden={!open}>
+      {open && <div className="pl-island__detail" id="pl-island-detail">
         {busy ? (
           d.runs.map((r) => (
             <div key={r.id} className="pl-island__row">
@@ -55,7 +56,7 @@ export function AgentIsland() {
           {d.reviewCount > 0 && <Link to={`/p/${slug}/review`} onClick={() => setOpen(false)}>Start review<Icon name="chevron-right" size={14} /></Link>}
           <Link to={`/p/${busy ? run.projectSlug : slug === "all" ? "all" : slug}/studio`} onClick={() => setOpen(false)}>Open Studio<Icon name="chevron-right" size={14} /></Link>
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

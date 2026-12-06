@@ -76,8 +76,10 @@ export function Shell({ children }: { children?: ReactNode }) {
       {label}
     </button>
   );
+  // Review is a focused session: the rail stays, the strip and phone tabs step aside for its own bars.
+  const focus = pathname.startsWith(`${base}/review`);
   return (
-    <div className="pl-shell">
+    <div className="pl-shell" data-focus={focus || undefined}>
       <nav className="pl-rail" aria-label="Main">
         <BrandMark />
         <div className="pl-rail__proj"><ProjectSwitcher compact /></div>

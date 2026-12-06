@@ -77,15 +77,17 @@
    above plus the glass-only roles below; components read them in glass.css.
    Appearance settings set these attributes on <html>:
      data-theme      glass-dark | glass-light | lightbox-dark | lightbox-light
-     data-wallpaper  ash | sand | sage | tide | dusk | ember
+     data-palette    graphite | ocean | plum | forest | dune | ember
+     data-gradient   mesh | linear | radial | solid
      data-accent     coral | blue | violet | pink | green | graphite
-     data-glass      tinted | clear
-     data-solid      true (reduce transparency: solid panels, no frost)
+     data-glass      tinted | clear  (from Surface: Clear or Frosted)
+     data-solid      true            (Surface: Solid, no frost)
    --------------------------------------------------------------------------- */
 
 :root {
   /* Glass roles default to "off", so the Lightbox themes look exactly as before. */
   --glass-tint: var(--surface);
+  --pop-tint: var(--surface);
   --glass-sheen: none;
   --glass-rim: none;
   --glass-shadow: none;
@@ -96,8 +98,12 @@
   --well-shadow: none;
   --gloss: none;
   --gloss-shadow: none;
-  --wall-a: transparent;
-  --wall-b: transparent;
+  --w1: transparent;
+  --w2: transparent;
+  --w3: transparent;
+  --lane: var(--surface);
+  --lane-hot: var(--surface-alt);
+  --lane-edge: transparent;
   --mask-solid: #000;
   --thumb: #ffffff;
   --island: var(--surface-alt);
@@ -149,6 +155,7 @@
   --accent-ink: var(--acc-coral-ink);
 
   --glass-tint: rgba(255, 255, 255, 0.055);
+  --pop-tint: color-mix(in srgb, var(--surface) 94%, transparent);
   --glass-sheen:
     radial-gradient(120% 70% at 85% -10%, rgba(255, 255, 255, 0.09), transparent 55%),
     linear-gradient(165deg, rgba(255, 255, 255, 0.06), transparent 40%);
@@ -161,8 +168,9 @@
   --well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35), 0 1px 0 rgba(255, 255, 255, 0.07);
   --gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.38), rgba(255, 255, 255, 0.04) 55%, rgba(0, 0, 0, 0.06));
   --gloss-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5), 0 8px 22px rgba(0, 0, 0, 0.4);
-  --wall-a: rgba(255, 255, 255, 0.07);
-  --wall-b: rgba(255, 255, 255, 0.03);
+  --lane: rgba(255, 255, 255, 0.035);
+  --lane-hot: rgba(255, 255, 255, 0.06);
+  --lane-edge: rgba(255, 255, 255, 0.05);
 
   --island: #060607;
   --island-ink: #f3f4f6;
@@ -217,6 +225,7 @@
   --accent-ink: var(--acc-coral-ink);
 
   --glass-tint: rgba(255, 255, 255, 0.55);
+  --pop-tint: color-mix(in srgb, var(--surface) 95%, transparent);
   --glass-sheen:
     radial-gradient(120% 70% at 85% -10%, rgba(255, 255, 255, 0.7), transparent 55%),
     linear-gradient(165deg, rgba(255, 255, 255, 0.35), transparent 45%);
@@ -229,8 +238,9 @@
   --well-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.08), 0 1px 0 rgba(255, 255, 255, 0.8);
   --gloss: linear-gradient(180deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.02) 55%, rgba(0, 0, 0, 0.08));
   --gloss-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 6px 16px rgba(30, 35, 50, 0.2);
-  --wall-a: rgba(255, 255, 255, 0.7);
-  --wall-b: rgba(160, 165, 180, 0.25);
+  --lane: rgba(255, 255, 255, 0.32);
+  --lane-hot: rgba(255, 255, 255, 0.6);
+  --lane-edge: rgba(0, 0, 0, 0.05);
 
   --island: #060607;
   --island-ink: #f3f4f6;
@@ -241,16 +251,57 @@
   --rail-w: 88px;
 }
 
-/* Wallpapers: two soft tints behind the glass. Ash is the plain default above. */
-[data-wallpaper="sand"], [data-wall="sand"] { --wall-a: rgba(214, 170, 110, 0.3); --wall-b: rgba(160, 115, 70, 0.22); }
-[data-wallpaper="sage"], [data-wall="sage"] { --wall-a: rgba(110, 190, 140, 0.28); --wall-b: rgba(60, 130, 120, 0.24); }
-[data-wallpaper="tide"], [data-wall="tide"] { --wall-a: rgba(80, 140, 255, 0.32); --wall-b: rgba(40, 200, 220, 0.22); }
-[data-wallpaper="dusk"], [data-wall="dusk"] { --wall-a: rgba(170, 110, 255, 0.32); --wall-b: rgba(255, 100, 160, 0.2); }
-[data-wallpaper="ember"], [data-wall="ember"] { --wall-a: rgba(255, 120, 80, 0.3); --wall-b: rgba(255, 180, 90, 0.2); }
-
-/* Settings previews of Ash follow the mode, whatever wallpaper is chosen. */
-[data-theme="glass-dark"] [data-wall="ash"] { --wall-a: rgba(255, 255, 255, 0.07); --wall-b: rgba(255, 255, 255, 0.03); }
-[data-theme="glass-light"] [data-wall="ash"] { --wall-a: rgba(255, 255, 255, 0.7); --wall-b: rgba(160, 165, 180, 0.25); }
+/* Palettes: each one is its own room. It sets the background, the surfaces and three
+   wallpaper colours (--w1..--w3); glass.css turns those into a mesh, linear or radial
+   gradient (data-gradient). [data-pal] on an element previews a palette in Settings. */
+[data-theme="glass-dark"][data-palette="graphite"], [data-theme="glass-dark"] [data-pal="graphite"] {
+  --bg: #1b1c20; --surface: #26272c; --paper: #202126; --paper-media: #2c2d33;
+  --w1: #3b3d46; --w2: #2b2c33; --w3: #34353d;
+}
+[data-theme="glass-light"][data-palette="graphite"], [data-theme="glass-light"] [data-pal="graphite"] {
+  --bg: #e6e7eb; --surface: #f7f8fa; --paper: #ffffff; --paper-media: #eef0f2;
+  --w1: #ffffff; --w2: #cdd0d9; --w3: #dcdee4;
+}
+[data-theme="glass-dark"][data-palette="ocean"], [data-theme="glass-dark"] [data-pal="ocean"] {
+  --bg: #0c1720; --surface: #15242f; --paper: #11202a; --paper-media: #1b2d39;
+  --w1: #1f5580; --w2: #0d6168; --w3: #25337a;
+}
+[data-theme="glass-light"][data-palette="ocean"], [data-theme="glass-light"] [data-pal="ocean"] {
+  --bg: #e1ebf2; --surface: #f4f9fc; --paper: #ffffff; --paper-media: #e6eff5;
+  --w1: #a9cfee; --w2: #b4e6e0; --w3: #c3cdf4;
+}
+[data-theme="glass-dark"][data-palette="plum"], [data-theme="glass-dark"] [data-pal="plum"] {
+  --bg: #16111e; --surface: #221a2d; --paper: #1d1727; --paper-media: #2a2136;
+  --w1: #55307f; --w2: #7a2a5c; --w3: #2e2a6e;
+}
+[data-theme="glass-light"][data-palette="plum"], [data-theme="glass-light"] [data-pal="plum"] {
+  --bg: #ebe5f2; --surface: #f9f6fc; --paper: #ffffff; --paper-media: #efe9f5;
+  --w1: #d5bdf2; --w2: #f3bfd9; --w3: #c4c7f2;
+}
+[data-theme="glass-dark"][data-palette="forest"], [data-theme="glass-dark"] [data-pal="forest"] {
+  --bg: #0e1915; --surface: #172520; --paper: #13211b; --paper-media: #1d2e27;
+  --w1: #21664b; --w2: #445f20; --w3: #11505a;
+}
+[data-theme="glass-light"][data-palette="forest"], [data-theme="glass-light"] [data-pal="forest"] {
+  --bg: #e1ece6; --surface: #f5faf7; --paper: #ffffff; --paper-media: #e7f0eb;
+  --w1: #b6e0c9; --w2: #d7e5ad; --w3: #addada;
+}
+[data-theme="glass-dark"][data-palette="dune"], [data-theme="glass-dark"] [data-pal="dune"] {
+  --bg: #1c1712; --surface: #28221b; --paper: #231e17; --paper-media: #322a21;
+  --w1: #7a5326; --w2: #66402c; --w3: #4a4424;
+}
+[data-theme="glass-light"][data-palette="dune"], [data-theme="glass-light"] [data-pal="dune"] {
+  --bg: #f1eae0; --surface: #fcf9f4; --paper: #ffffff; --paper-media: #f3ede4;
+  --w1: #efcfa1; --w2: #f2c4ab; --w3: #e4dbaf;
+}
+[data-theme="glass-dark"][data-palette="ember"], [data-theme="glass-dark"] [data-pal="ember"] {
+  --bg: #1d1210; --surface: #2a1c18; --paper: #241814; --paper-media: #34231e;
+  --w1: #8a321d; --w2: #86511a; --w3: #5a1f30;
+}
+[data-theme="glass-light"][data-palette="ember"], [data-theme="glass-light"] [data-pal="ember"] {
+  --bg: #f3e6e0; --surface: #fdf7f4; --paper: #ffffff; --paper-media: #f6ebe6;
+  --w1: #f7bba1; --w2: #f7d79c; --w3: #efb5c0;
+}
 
 /* Accent: one colour for the primary button, brand mark and signals. */
 [data-accent="blue"] { --accent: var(--acc-blue); --accent-ink: var(--acc-blue-ink); }

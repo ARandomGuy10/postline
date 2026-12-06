@@ -1,4 +1,4 @@
-import type { CSSProperties } from "react";
+import { useId, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import "./Choice.css";
 
@@ -13,19 +13,46 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
 
 type Swatch<T extends string> = { id: T; label: string };
 
-/** Picture tiles for wallpapers: each tile previews the wallpaper with a mini app frame. */
-export function WallpaperPicker<T extends string>({ value, options, onChange, label }: { value: T; options: readonly Swatch<T>[]; onChange: (v: T) => void; label: string }) {
+/** One appearance setting: a name, a short hint on the right, and its control below. */
+export function SettingGroup({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
+  const id = useId();
   return (
-    <div className="pl-walls" role="radiogroup" aria-label={label}>
+    <div className="pl-setg" role="group" aria-labelledby={id}>
+      <div className="pl-setg__head">
+        <span id={id} className="pl-setg__title">{title}</span>
+        {hint && <span className="pl-setg__hint">{hint}</span>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** A miniature of the app (rail, hero line, two panels) drawn over whatever wallpaper its parent sets. */
+export function MiniApp() {
+  return (
+    <span className="pl-mini" aria-hidden="true">
+      <i className="pl-mini__rail" />
+      <i className="pl-mini__hero" />
+      <i className="pl-mini__card" />
+      <i className="pl-mini__card pl-mini__card--b" />
+    </span>
+  );
+}
+
+/**
+ * Picture tiles that preview a wallpaper. kind "palette" previews each palette with the current gradient,
+ * kind "gradient" previews each gradient with the current palette. Colours come from themes.css.
+ */
+export function SceneTiles<T extends string>({ kind, value, options, onChange, label }: { kind: "palette" | "gradient"; value: T; options: readonly Swatch<T>[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="pl-scenes" data-kind={kind} role="radiogroup" aria-label={label}>
       {options.map((o) => (
-        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className="pl-wall" data-wall={o.id} onClick={() => onChange(o.id)}>
-          <span className="pl-wall__pic" aria-hidden="true">
-            <i className="pl-wall__rail" />
-            <i className="pl-wall__card" />
-            <i className="pl-wall__line" />
-            {o.id === value && <span className="pl-wall__check"><Icon name="check" size={13} /></span>}
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className="pl-scene" onClick={() => onChange(o.id)}>
+          <span className="pl-scene__pic" {...(kind === "palette" ? { "data-pal": o.id } : { "data-grad": o.id })}>
+            <MiniApp />
+            {o.id === value && <span className="pl-scene__check"><Icon name="check" size={12} /></span>}
           </span>
-          <span className="pl-wall__name">{o.label}</span>
+          <span className="pl-scene__name">{o.label}</span>
         </button>
       ))}
     </div>

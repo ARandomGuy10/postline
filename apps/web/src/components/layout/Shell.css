@@ -12,6 +12,7 @@
 .pl-topbar__acts { display: inline-flex; gap: 2px; }
 /* Top strip: agent status in the middle, search and new ideas on the right. */
 .pl-strip { display: grid; grid-template-columns: 1fr auto 1fr; grid-template-rows: 44px; align-items: start; gap: var(--space-3); padding: var(--space-4) var(--space-7) 0; max-width: 1480px; }
+.pl-strip .pl-island-slot { grid-column: 2; }
 .pl-strip .pl-island { grid-column: 2; position: relative; z-index: 20; } /* grows over the page, never pushes it down */
 .pl-strip__acts { grid-column: 3; justify-self: end; display: inline-flex; gap: 2px; padding: 4px; border-radius: var(--radius-pill); background: var(--surface); }
 .pl-projbtn {
@@ -39,3 +40,9 @@
 }
 .pl-page { padding: var(--space-5) var(--space-7) 0; max-width: 1480px; }
 @media (max-width: 760px) { .pl-page { padding: var(--space-4) var(--space-4) 0; } }
+/* Focused review: keep the rail, hand the top and bottom to the session's own bars */
+.pl-shell[data-focus] .pl-strip,
+.pl-shell[data-focus] .pl-topbar,
+.pl-shell[data-focus] .pl-tabs { display: none; }
+.pl-shell[data-focus] .pl-main { padding-bottom: 0; }
+.pl-shell[data-focus] .pl-sess { min-height: 100dvh; }
