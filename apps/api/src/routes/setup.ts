@@ -1,0 +1,216 @@
+import { Hono } from "hono";
+import { z } from "zod";
+import { PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, ulid, type ProjectRules } from "@postline/shared";
+import type { AppEnv } from "../env";
+import { requireActor } from "../auth/access";
+import { completeSetup, getWorkspace, renameWorkspace, setupCounts } from "../db/workspaces";
+import {
+  accountExists,
+  archiveProject,
+  createAccount,
+  createProject,
+  getAccount,
+  listAccounts,
+  projectBy,
+  removeAccount,
+  updateAccount,
+  updateProject,
+  type ProjectRow,
+} from "../db/projects";
+import { AI_ENGINES, K, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
+import { ApiError } from "../lib/errors";
+import { parse, plainText } from "../lib/text";
+
+// First-run setup and everything it creates: the workspace name, projects,
+// social accounts, and the scheduler and AI settings. Same routes back the
+// Settings screen later. Browser only (actor = me).
+export const setup = new Hono<AppEnv>();
+setup.use("*", requireActor("me"));
+
+const json = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json().catch(() => ({}));
+
+setup.get("/setup", async (c) => {
+  const ws = c.get("workspaceId");
+  const [workspace, counts, config] = await Promise.all([getWorkspace(c.env.DB, ws), setupCounts(c.env.DB, ws), publicConfig(c.env, ws)]);
+  const steps = {
+    project: counts.projects > 0,
+    accounts: counts.accounts > 0,
+    scheduler: schedulerReady(config),
+    ai: aiReady(config),
+  };
+  return c.json({
+    workspace: { name: workspace.name },
+    completed: workspace.setup_completed_at !== null,
+    steps,
+    counts,
+  });
+});
+
+setup.patch("/workspace", async (c) => {
+  const body = parse(z.object({ name: plainText(80).pipe(z.string().min(1)) }), await json(c));
+  await renameWorkspace(c.env.DB, c.get("workspaceId"), body.name);
+  return c.json({ workspace: { name: body.name } });
+});
+
+// Setup can finish without a scheduler or AI (they show as to-dos on Today),
+// but not without a project: there is nothing to show without one.
+setup.post("/setup/complete", async (c) => {
+  const ws = c.get("workspaceId");
+  if ((await setupCounts(c.env.DB, ws)).projects === 0) throw new ApiError(409, "no_project", "Create a project first");
+  await completeSetup(c.env.DB, ws);
+  return c.json({ completed: true });
+});
+
+// Projects
+
+const projectCreate = z.object({
+  name: plainText(60).pipe(z.string().min(1)),
+  accent: z.enum(PROJECT_ACCENTS).optional(),
+  scoreThreshold: z.number().int().min(0).max(100).default(70),
+  // Partial rules are merged over the defaults, so setup can ask only a few questions.
+  rules: z.record(z.string(), z.unknown()).optional(),
+});
+
+const projectPatch = z.object({
+  name: plainText(60).pipe(z.string().min(1)).optional(),
+  accent: z.enum(PROJECT_ACCENTS).optional(),
+  scoreThreshold: z.number().int().min(0).max(100).optional(),
+  rules: projectRulesSchema.optional(),
+});
+
+const projectOut = ({ rules_json, ...p }: ProjectRow) => ({ ...p, rules: JSON.parse(rules_json) as ProjectRules });
+
+setup.post("/projects", async (c) => {
+  const body = parse(projectCreate, await json(c));
+  const rules = parse(projectRulesSchema, { ...defaultProjectRules(body.name), ...(body.rules ?? {}) });
+  const project = await createProject(c.env.DB, c.get("workspaceId"), {
+    id: ulid(),
+    name: body.name,
+    accent: body.accent,
+    rulesJson: JSON.stringify(rules),
+    scoreThreshold: body.scoreThreshold,
+  });
+  return c.json({ project: projectOut(project) }, 201);
+});
+
+setup.get("/projects/:id", async (c) => {
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  return c.json({ project: projectOut(project), accounts: await listAccounts(c.env.DB, ws, project.id) });
+});
+
+setup.patch("/projects/:id", async (c) => {
+  const body = parse(projectPatch, await json(c));
+  const ws = c.get("workspaceId");
+  const id = (await projectBy(c.env.DB, ws, c.req.param("id"))).id;
+  const project = await updateProject(c.env.DB, ws, id, {
+    name: body.name,
+    accent: body.accent,
+    scoreThreshold: body.scoreThreshold,
+    rulesJson: body.rules ? JSON.stringify(body.rules) : undefined,
+  });
+  return c.json({ project: projectOut(project) });
+});
+
+setup.delete("/projects/:id", async (c) => {
+  const ws = c.get("workspaceId");
+  await archiveProject(c.env.DB, ws, (await projectBy(c.env.DB, ws, c.req.param("id"))).id);
+  return c.body(null, 204);
+});
+
+// Social accounts
+
+const handle = plainText(100)
+  .pipe(z.string().min(1).regex(/^@?[\w.-]+$/, "Use the handle only, like @yourbrand"))
+  .transform((h) => (h.startsWith("@") ? h : `@${h}`));
+const channelId = z.string().trim().min(1).max(200).nullable();
+
+setup.get("/accounts", async (c) => {
+  const ws = c.get("workspaceId");
+  const project = c.req.query("project");
+  const projectId = project ? (await projectBy(c.env.DB, ws, project)).id : undefined;
+  return c.json({ accounts: await listAccounts(c.env.DB, ws, projectId) });
+});
+
+setup.post("/projects/:id/accounts", async (c) => {
+  const body = parse(z.object({ platform: z.enum(PLATFORMS), handle, schedulerChannelId: channelId.default(null) }), await json(c));
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  if (await accountExists(c.env.DB, ws, project.id, body.platform, body.handle)) {
+    throw new ApiError(409, "duplicate", `${body.handle} is already added to ${project.name}`);
+  }
+  const account = await createAccount(c.env.DB, ws, { id: ulid(), projectId: project.id, ...body });
+  return c.json({ account }, 201);
+});
+
+setup.patch("/accounts/:id", async (c) => {
+  const body = parse(z.object({ handle: handle.optional(), schedulerChannelId: channelId.optional() }), await json(c));
+  const ws = c.get("workspaceId");
+  const current = await getAccount(c.env.DB, ws, c.req.param("id"));
+  if (body.handle && body.handle.toLowerCase() !== current.handle.toLowerCase() && (await accountExists(c.env.DB, ws, current.project_id, current.platform, body.handle))) {
+    throw new ApiError(409, "duplicate", `${body.handle} is already added to this project`);
+  }
+  return c.json({ account: await updateAccount(c.env.DB, ws, current.id, body) });
+});
+
+setup.delete("/accounts/:id", async (c) => {
+  await removeAccount(c.env.DB, c.get("workspaceId"), c.req.param("id"));
+  return c.body(null, 204);
+});
+
+// Scheduler and AI settings. Keys are write-only: GET says whether one is set.
+
+const secret = z.string().trim().min(8).max(500);
+
+setup.get("/settings", async (c) => c.json(await publicConfig(c.env, c.get("workspaceId"))));
+
+setup.put("/settings/scheduler", async (c) => {
+  const body = parse(
+    z.object({
+      provider: z.enum(SCHEDULERS),
+      url: z.union([z.url({ protocol: /^https$/ }), z.literal("")]).optional(),
+      apiKey: secret.optional(),
+    }),
+    await json(c),
+  );
+  const ws = c.get("workspaceId");
+  if (body.provider === "postiz" && body.url === "") throw new ApiError(400, "invalid_input", "Postiz needs the address of your Postiz install");
+  await putSetting(c.env.DB, ws, K.schedulerProvider, body.provider);
+  if (body.url !== undefined) await putSetting(c.env.DB, ws, K.schedulerUrl, body.url);
+  if (body.apiKey) await putSecret(c.env, ws, K.schedulerKey, body.apiKey);
+  if (body.provider === "none") await deleteSetting(c.env.DB, ws, K.schedulerKey);
+  return c.json(await publicConfig(c.env, ws));
+});
+
+const routineInput = z.object({ id: z.string().trim().regex(/^[\w-]{1,100}$/, "Paste the routine id from claude.ai/code/routines"), token: secret.optional() });
+
+setup.put("/settings/ai", async (c) => {
+  const body = parse(
+    z.object({
+      engine: z.enum(AI_ENGINES),
+      model: z.string().trim().regex(/^[\w.\-[\]]{1,80}$/).optional(),
+      apiKey: secret.optional(),
+      routines: z.object(Object.fromEntries(ROUTINE_KINDS.map((k) => [k, routineInput.optional()])) as Record<(typeof ROUTINE_KINDS)[number], z.ZodOptional<typeof routineInput>>).optional(),
+    }),
+    await json(c),
+  );
+  const ws = c.get("workspaceId");
+  await putSetting(c.env.DB, ws, K.aiEngine, body.engine);
+  if (body.model) await putSetting(c.env.DB, ws, K.aiModel, body.model);
+  if (body.apiKey) await putSecret(c.env, ws, K.aiKey, body.apiKey);
+  for (const kind of ROUTINE_KINDS) {
+    const r = body.routines?.[kind];
+    if (!r) continue;
+    await putSetting(c.env.DB, ws, K.routineId(kind), r.id);
+    if (r.token) await putSecret(c.env, ws, K.routineToken(kind), r.token);
+  }
+  return c.json(await publicConfig(c.env, ws));
+});
+
+setup.delete("/settings/keys/:name", async (c) => {
+  const keys: Record<string, string> = { scheduler: K.schedulerKey, ai: K.aiKey, ...Object.fromEntries(ROUTINE_KINDS.map((k) => [`routine-${k}`, K.routineToken(k)])) };
+  const key = keys[c.req.param("name")];
+  if (!key) throw new ApiError(404, "not_found", "No such key");
+  await deleteSetting(c.env.DB, c.get("workspaceId"), key);
+  return c.json(await publicConfig(c.env, c.get("workspaceId")));
+});

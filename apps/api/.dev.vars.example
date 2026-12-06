@@ -9,6 +9,8 @@ ROUTINE_ACCESS_CLIENT_ID=local-routine.access
 SCHEDULER=buffer
 SCHEDULER_URL=
 SCHEDULER_API_KEY=
+# Encrypts scheduler, AI and routine keys saved in the app. Make one with: openssl rand -base64 32
+SETTINGS_KEY=
 ROUTINE_CREATE_ID=
 ROUTINE_CREATE_TOKEN=
 ROUTINE_RESCORE_ID=

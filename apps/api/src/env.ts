@@ -13,6 +13,8 @@ export interface Env {
   /** Base URL, only for self-hosted schedulers such as Postiz. */
   SCHEDULER_URL?: string;
   SCHEDULER_API_KEY?: string;
+  /** base64 of 32 random bytes; encrypts per-workspace keys stored in D1. */
+  SETTINGS_KEY?: string;
   ROUTINE_CREATE_ID?: string;
   ROUTINE_CREATE_TOKEN?: string;
   ROUTINE_RESCORE_ID?: string;

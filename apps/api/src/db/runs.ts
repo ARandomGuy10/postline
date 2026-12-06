@@ -47,7 +47,7 @@ export async function startRun(
     .run();
 
   try {
-    const fired = await client.fire(input.kind, payload);
+    const fired = await client.fire(input.workspaceId, input.kind, payload);
     await env.DB.prepare("UPDATE runs SET session_url = ? WHERE id = ?").bind(fired.sessionUrl, id).run();
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";

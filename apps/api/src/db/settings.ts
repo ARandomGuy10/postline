@@ -29,3 +29,16 @@ export async function putSetting(db: D1Database, ws: string, key: string, value:
     .bind(ws, key, value, secret ? 1 : 0, new Date().toISOString())
     .run();
 }
+
+/** Every setting name in the workspace; secret values replaced by "" so they never leave the Worker. */
+export async function settingsFor(db: D1Database, ws: string): Promise<Record<string, string>> {
+  const { results } = await db
+    .prepare("SELECT key, CASE WHEN secret = 1 THEN '' ELSE value END AS value FROM settings WHERE workspace_id = ?")
+    .bind(ws)
+    .all<{ key: string; value: string }>();
+  return Object.fromEntries(results.map((r) => [r.key, r.value]));
+}
+
+export async function deleteSetting(db: D1Database, ws: string, key: string): Promise<void> {
+  await db.prepare("DELETE FROM settings WHERE workspace_id = ? AND key = ?").bind(ws, key).run();
+}

@@ -58,3 +58,22 @@ export type Platform = (typeof PLATFORMS)[number];
 
 export const FORMATS = ["image", "video", "text", "thread", "carousel"] as const;
 export type Format = (typeof FORMATS)[number];
+
+/** Project chip colours; each maps to a --project-N token in every theme. */
+export const PROJECT_ACCENTS = ["accent-1", "accent-2", "accent-3", "accent-4", "accent-5"] as const;
+export type ProjectAccent = (typeof PROJECT_ACCENTS)[number];
+
+/** Starting rules for a project created in setup; every field is editable later. */
+export function defaultProjectRules(name: string): ProjectRules {
+  return projectRulesSchema.parse({
+    persona: { name: name.trim().slice(0, 60) || "Brand", note: "" },
+    tone: "Plain, specific and friendly. No hype.",
+    currencies: { default: [], occasional: [] },
+    cadence: { perDay: 1, mix: { video: 0, image: 1, text: 0 }, useSchedulerSlots: true },
+    visuals: "",
+    themes: [],
+    banned: ["fake endorsements or quotes from real people", "invented numbers, user counts or reviews"],
+    links: { site: "", linkPlacement: "first reply" },
+    hashtags: { max: 1 },
+  });
+}

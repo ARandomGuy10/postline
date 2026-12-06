@@ -74,3 +74,135 @@ export async function agentContext(db: D1Database, ws: string, projectId: string
     learnings: learnings!.results,
   };
 }
+
+export interface AccountRow {
+  id: string;
+  project_id: string;
+  platform: string;
+  handle: string;
+  scheduler_channel_id: string | null;
+  active: number;
+  created_at: string;
+}
+
+const ACCOUNT_COLS = "id, project_id, platform, handle, scheduler_channel_id, active, created_at";
+
+/** A slug free across all workspaces (the column is globally unique): name, name-2, name-3... */
+async function freeSlug(db: D1Database, name: string): Promise<string> {
+  const base =
+    name
+      .toLowerCase()
+      .normalize("NFKD")
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 40) || "project";
+  const { results } = await db
+    .prepare("SELECT slug FROM projects WHERE slug = ? OR slug LIKE ?")
+    .bind(base, `${base}-%`)
+    .all<{ slug: string }>();
+  const taken = new Set(results.map((r) => r.slug));
+  if (!taken.has(base)) return base;
+  for (let i = 2; ; i++) if (!taken.has(`${base}-${i}`)) return `${base}-${i}`;
+}
+
+export async function createProject(
+  db: D1Database,
+  ws: string,
+  input: { id: string; name: string; accent?: string; rulesJson: string; scoreThreshold: number },
+): Promise<ProjectRow> {
+  const count = await db.prepare("SELECT COUNT(*) AS n FROM projects WHERE workspace_id = ?").bind(ws).first<{ n: number }>();
+  const accent = input.accent ?? `accent-${((count?.n ?? 0) % 5) + 1}`;
+  await db
+    .prepare(
+      "INSERT INTO projects (id, workspace_id, name, slug, accent, rules_json, score_threshold, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(input.id, ws, input.name, await freeSlug(db, input.name), accent, input.rulesJson, input.scoreThreshold, new Date().toISOString())
+    .run();
+  return projectBy(db, ws, input.id);
+}
+
+export async function updateProject(
+  db: D1Database,
+  ws: string,
+  id: string,
+  patch: { name?: string; accent?: string; rulesJson?: string; scoreThreshold?: number },
+): Promise<ProjectRow> {
+  await projectBy(db, ws, id);
+  await db
+    .prepare(
+      `UPDATE projects SET name = COALESCE(?, name), accent = COALESCE(?, accent), rules_json = COALESCE(?, rules_json),
+         score_threshold = COALESCE(?, score_threshold) WHERE workspace_id = ? AND id = ?`,
+    )
+    .bind(patch.name ?? null, patch.accent ?? null, patch.rulesJson ?? null, patch.scoreThreshold ?? null, ws, id)
+    .run();
+  return projectBy(db, ws, id);
+}
+
+/** Archived projects drop out of every list; their posts and history stay. */
+export async function archiveProject(db: D1Database, ws: string, id: string): Promise<void> {
+  await projectBy(db, ws, id);
+  await db.prepare("UPDATE projects SET archived_at = ? WHERE workspace_id = ? AND id = ?").bind(new Date().toISOString(), ws, id).run();
+}
+
+export async function listAccounts(db: D1Database, ws: string, projectId?: string): Promise<AccountRow[]> {
+  const sql = `SELECT a.${ACCOUNT_COLS.split(", ").join(", a.")} FROM social_accounts a JOIN projects p ON p.id = a.project_id
+     WHERE a.workspace_id = ? AND a.active = 1 AND p.archived_at IS NULL ${projectId ? "AND a.project_id = ?" : ""} ORDER BY a.created_at`;
+  const stmt = projectId ? db.prepare(sql).bind(ws, projectId) : db.prepare(sql).bind(ws);
+  return (await stmt.all<AccountRow>()).results;
+}
+
+export async function getAccount(db: D1Database, ws: string, id: string): Promise<AccountRow> {
+  const row = await db.prepare(`SELECT ${ACCOUNT_COLS} FROM social_accounts WHERE workspace_id = ? AND id = ? AND active = 1`).bind(ws, id).first<AccountRow>();
+  if (!row) throw notFound("Account");
+  return row;
+}
+
+/** True when the project already has an active account with this platform and handle. */
+export async function accountExists(db: D1Database, ws: string, projectId: string, platform: string, handle: string): Promise<boolean> {
+  const row = await db
+    .prepare("SELECT 1 FROM social_accounts WHERE workspace_id = ? AND project_id = ? AND platform = ? AND lower(handle) = lower(?) AND active = 1")
+    .bind(ws, projectId, platform, handle)
+    .first();
+  return !!row;
+}
+
+export async function createAccount(
+  db: D1Database,
+  ws: string,
+  input: { id: string; projectId: string; platform: string; handle: string; schedulerChannelId: string | null },
+): Promise<AccountRow> {
+  await db
+    .prepare(
+      "INSERT INTO social_accounts (id, workspace_id, project_id, platform, handle, scheduler_channel_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+    )
+    .bind(input.id, ws, input.projectId, input.platform, input.handle, input.schedulerChannelId, new Date().toISOString())
+    .run();
+  return getAccount(db, ws, input.id);
+}
+
+export async function updateAccount(
+  db: D1Database,
+  ws: string,
+  id: string,
+  patch: { handle?: string; schedulerChannelId?: string | null },
+): Promise<AccountRow> {
+  await getAccount(db, ws, id);
+  const sets: string[] = [];
+  const binds: unknown[] = [];
+  if (patch.handle !== undefined) {
+    sets.push("handle = ?");
+    binds.push(patch.handle);
+  }
+  if (patch.schedulerChannelId !== undefined) {
+    sets.push("scheduler_channel_id = ?");
+    binds.push(patch.schedulerChannelId);
+  }
+  if (sets.length) await db.prepare(`UPDATE social_accounts SET ${sets.join(", ")} WHERE workspace_id = ? AND id = ?`).bind(...binds, ws, id).run();
+  return getAccount(db, ws, id);
+}
+
+/** Accounts are switched off, not deleted, so old posts keep their account. */
+export async function removeAccount(db: D1Database, ws: string, id: string): Promise<void> {
+  await getAccount(db, ws, id);
+  await db.prepare("UPDATE social_accounts SET active = 0 WHERE workspace_id = ? AND id = ?").bind(ws, id).run();
+}
