@@ -6,6 +6,8 @@ import { useShortcuts } from "../../lib/shortcuts";
 import { loadAppearance, MODES, setAppearance } from "../../lib/theme";
 import { PostDrawer } from "../../screens/PostDrawer";
 import { RunSheet } from "../../screens/RunSheet";
+import { SearchSheet } from "../../screens/SearchSheet";
+import { AgentIsland } from "../AgentIsland";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
 import "./Shell.css";
 
@@ -60,8 +62,10 @@ export function Shell({ children }: { children?: ReactNode }) {
   const nav = useNavigate();
   const { pathname } = useLocation();
   const [, setKeys] = useOverlayParam("keys");
+  const [, setFind] = useOverlayParam("find");
+  const [, setRun] = useOverlayParam("run");
   const base = `/p/${slug}`;
-  useShortcuts({ "?": () => setKeys("1"), g: () => nav(`${base}/today`) });
+  useShortcuts({ "?": () => setKeys("1"), "/": () => setFind("1"), g: () => nav(`${base}/today`) });
   const openSettings = () => nav(`${base}/settings`);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -87,7 +91,17 @@ export function Shell({ children }: { children?: ReactNode }) {
       <main className="pl-main">
         <div className="pl-topbar">
           <ProjectSwitcher />
-          <Menu items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
+          <span className="pl-topbar__acts">
+            <IconButton icon="search" label="Search posts" onClick={() => setFind("1")} />
+            <Menu items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
+          </span>
+        </div>
+        <div className="pl-strip">
+          <AgentIsland />
+          <div className="pl-strip__acts">
+            <IconButton icon="search" label="Search posts" onClick={() => setFind("1")} />
+            <IconButton icon="plus" label="New ideas" onClick={() => setRun("1")} />
+          </div>
         </div>
         {children ?? <Outlet />}
       </main>
@@ -116,6 +130,7 @@ export function Overlays() {
     <>
       <PostDrawer />
       <RunSheet />
+      <SearchSheet />
       <ShortcutsSheet />
     </>
   );

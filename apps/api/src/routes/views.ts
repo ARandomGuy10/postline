@@ -49,7 +49,7 @@ views.get("/today", async (c) => {
   const marks = ids.map(() => "?").join(",");
   const now = Date.now();
   const today = dateKey(now, c.env.DISPLAY_TZ);
-  const [accounts, queued, counts, review, failed, learning, next] = await c.env.DB.batch([
+  const [accounts, queued, counts, review, failed, learning, next, totals] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT id, project_id, platform, handle, scheduler_channel_id FROM social_accounts WHERE active = 1 AND project_id IN (${marks}) ORDER BY created_at`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
@@ -59,6 +59,9 @@ views.get("/today", async (c) => {
     c.env.DB.prepare(
       `SELECT id, project_id, account_id, format, hook, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled' AND scheduled_at >= ? ORDER BY scheduled_at LIMIT 5`,
     ).bind(...ids, new Date(now).toISOString()),
+    c.env.DB.prepare(
+      `SELECT SUM(CASE WHEN stage = 'scheduled' THEN 1 ELSE 0 END) AS scheduled, ROUND(AVG(CASE WHEN stage = 'review' THEN score END)) AS avg_review FROM posts WHERE project_id IN (${marks})`,
+    ).bind(...ids),
   ]);
   const byProject = new Map(projects.map((p) => [p.id, p]));
   const n = (acc: string, stage: string) =>
@@ -95,8 +98,13 @@ views.get("/today", async (c) => {
     })),
   ];
 
+  const t = totals!.results[0] as { scheduled: number | null; avg_review: number | null } | undefined;
+  // Empty slots across every channel in the horizon: what the stat tile calls gaps.
+  const gaps = channels.reduce((sum, ch) => sum + ch.days.reduce((s2, d) => s2 + Math.max(0, d.slots - d.scheduled - d.approved), 0), 0);
+
   return c.json({
     today,
+    stats: { review: (review!.results[0] as { n: number } | undefined)?.n ?? 0, scheduled: t?.scheduled ?? 0, avgScore: t?.avg_review ?? null, gaps },
     coveredUntil: earliest(channels.map((ch) => ch.coveredUntil)),
     ifApproved: earliest(channels.map((ch) => ch._ifApproved)),
     reviewCount: (review!.results[0] as { n: number } | undefined)?.n ?? 0,
@@ -105,6 +113,27 @@ views.get("/today", async (c) => {
     nextUp: next!.results,
     learning: (learning!.results[0] as { insight: string } | undefined)?.insight ?? null,
     horizonDays: HORIZON_DAYS,
+  });
+});
+
+/** What the agents are doing right now, for the status pill at the top of every screen. */
+views.get("/activity", async (c) => {
+  const projects = await projectsFor(c.env.DB, c.req.query("project"));
+  const ids = projects.map((p) => p.id);
+  const marks = ids.map(() => "?").join(",");
+  const since = new Date(Date.now() - 2 * 3_600_000).toISOString();
+  const [active, review] = await c.env.DB.batch([
+    c.env.DB.prepare(
+      `SELECT id, project_id, kind, status, started_at, session_url FROM runs WHERE project_id IN (${marks}) AND status IN ('requested','running') AND started_at > ? ORDER BY started_at`,
+    ).bind(...ids, since),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage = 'review'`).bind(...ids),
+  ]);
+  const names = new Map(projects.map((p) => [p.id, p]));
+  return c.json({
+    runs: (active!.results as { id: string; project_id: string; kind: string; status: string; started_at: string; session_url: string | null }[]).map((r) => ({
+      ...r, projectName: names.get(r.project_id)?.name ?? "", projectSlug: names.get(r.project_id)?.slug ?? "all",
+    })),
+    reviewCount: (review!.results[0] as { n: number } | undefined)?.n ?? 0,
   });
 });
 

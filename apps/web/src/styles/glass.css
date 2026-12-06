@@ -11,16 +11,16 @@
 }
 
 /* Frosted panel: tint + sheen + lit rim + soft shadow. */
-[data-theme^="glass"] :is(.pl-rail, .pl-set, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar) {
+[data-theme^="glass"] :is(.pl-rail, .pl-set, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar) {
   background: var(--glass-sheen), var(--glass-tint);
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-color: transparent;
 }
-[data-theme^="glass"] :is(.pl-set, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar) { position: relative; }
+[data-theme^="glass"] :is(.pl-set, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar) { position: relative; }
 @media (min-width: 761px) { [data-theme^="glass"] .pl-abar { position: relative; } }
-[data-theme^="glass"] :is(.pl-rail, .pl-set, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar)::before {
+[data-theme^="glass"] :is(.pl-rail, .pl-set, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar)::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: var(--glass-rim);
   -webkit-mask: linear-gradient(var(--mask-solid) 0 0) content-box, linear-gradient(var(--mask-solid) 0 0);
@@ -94,3 +94,7 @@
 /* Reduce transparency also drops the sheen and wallpaper glow. */
 [data-solid="true"] body { background: var(--bg); }
 [data-solid="true"] :is(.pl-rail, .pl-set, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-sess__bar) { background: var(--glass-tint); }
+
+/* Search and new ideas sit in one glass pill; their buttons are round. */
+[data-theme^="glass"] .pl-strip__acts .pl-iconbtn { border-radius: 50%; }
+[data-theme^="glass"] .pl-stat { border-radius: 18px; }
