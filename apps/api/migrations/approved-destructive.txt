@@ -1,3 +1,5 @@
 # Migrations that delete data and may run on the live database during an
 # automatic deploy (scripts/deploy-live.mjs). One file name per line.
 # Add a name only after the owner has agreed to that deletion.
+# 2026-12-06: Surya approved deleting the old seed projects (NetWorthTrackr, WatchlistLabs, @networthtrackr).
+0004_setup.sql
