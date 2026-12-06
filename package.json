@@ -18,7 +18,8 @@
     "db:migrate:local": "npm run db:migrate:local -w @postline/api",
     "dev:web": "npm run dev -w @postline/web",
     "build": "npm run build -w @postline/web",
-    "db:seed:local": "npm run db:seed:local -w @postline/api"
+    "db:seed:local": "npm run db:seed:local -w @postline/api",
+    "deploy:live": "node scripts/deploy-live.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
