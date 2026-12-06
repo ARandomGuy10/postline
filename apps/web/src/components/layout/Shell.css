@@ -1,0 +1,35 @@
+.pl-shell { display: grid; grid-template-columns: var(--rail-w) minmax(0, 1fr); min-height: 100dvh; }
+.pl-rail {
+  position: sticky; top: 0; height: 100dvh; display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: var(--space-4) 0; border-right: 1px solid var(--border);
+}
+.pl-rail .pl-mark { margin-bottom: var(--space-2); }
+.pl-rail__proj { margin-bottom: var(--space-3); }
+.pl-rail__end { margin-top: auto; display: grid; gap: 6px; }
+.pl-main { min-width: 0; padding-bottom: var(--space-7); }
+.pl-tabs { display: none; }
+.pl-topbar { display: none; }
+.pl-projbtn {
+  display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 10px; border: 0; border-radius: var(--radius-control);
+  background: transparent; color: var(--text); font: inherit; font-weight: var(--weight-bold); cursor: pointer;
+}
+.pl-projbtn--icon { width: 36px; padding: 0; justify-content: center; }
+@media (hover: hover) { .pl-projbtn:hover { background: var(--surface-alt); } }
+@media (max-width: 760px) {
+  .pl-shell { grid-template-columns: minmax(0, 1fr); }
+  .pl-rail { display: none; }
+  .pl-main { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .pl-topbar { display: flex; align-items: center; justify-content: space-between; padding: var(--space-3) var(--space-3) 0 var(--space-2); }
+  .pl-tabs {
+    position: fixed; inset: auto 0 0 0; z-index: 30; display: grid; grid-template-columns: repeat(4, 1fr);
+    padding: var(--space-2) var(--space-2) calc(var(--space-2) + env(safe-area-inset-bottom));
+    background: var(--bg); border-top: 1px solid var(--border);
+  }
+  .pl-tab {
+    display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 6px 0; border: 0; background: transparent;
+    color: var(--text-faint); font: inherit; font-size: 11px; cursor: pointer;
+  }
+  .pl-tab[aria-current="page"] { color: var(--text); }
+}
+.pl-page { padding: var(--space-6) var(--space-7) 0; max-width: 1480px; }
+@media (max-width: 760px) { .pl-page { padding: var(--space-4) var(--space-4) 0; } }

@@ -3,3 +3,4 @@ export * from "./rules";
 export * from "./score";
 export * from "./ids";
 export * from "./brand";
+export * from "./coverage";

@@ -10,16 +10,20 @@
     "node": ">=22"
   },
   "scripts": {
-    "lint": "eslint .",
+    "lint": "eslint . && node scripts/check-css.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present",
-    "check": "npm run lint && npm run typecheck && npm test",
+    "check": "npm run lint && npm run typecheck && npm run build && npm test",
     "dev:api": "npm run dev -w @postline/api",
-    "db:migrate:local": "npm run db:migrate:local -w @postline/api"
+    "db:migrate:local": "npm run db:migrate:local -w @postline/api",
+    "dev:web": "npm run dev -w @postline/web",
+    "build": "npm run build -w @postline/web",
+    "db:seed:local": "npm run db:seed:local -w @postline/api"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",
     "eslint": "^9.39.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.46.0",
     "vitest": "^4.1.12"

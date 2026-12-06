@@ -23,7 +23,8 @@ api.get("/projects", async (c) => {
 
 const listQuery = z.object({
   project: z.string().optional(),
-  stage: z.enum(STAGES).optional(),
+  // One stage or a comma-separated list (board columns span two stages).
+  stage: z.string().optional().transform((v) => (v ? v.split(",") : undefined)).pipe(z.array(z.enum(STAGES)).max(STAGES.length).optional()),
   q: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().pipe(z.union([z.literal(10), z.literal(25), z.literal(50)])).default(10),
@@ -37,9 +38,9 @@ api.get("/posts", async (c) => {
     where.push("p.project_id = (SELECT id FROM projects WHERE id = ? OR slug = ?)");
     args.push(q.project, q.project);
   }
-  if (q.stage) {
-    where.push("p.stage = ?");
-    args.push(q.stage);
+  if (q.stage?.length) {
+    where.push(`p.stage IN (${q.stage.map(() => "?").join(",")})`);
+    args.push(...q.stage);
   }
   if (q.q) {
     where.push("(p.hook LIKE ? OR p.body LIKE ?)");

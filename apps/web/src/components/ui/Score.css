@@ -1,0 +1,14 @@
+.pl-scorebar { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-2); align-items: center; font-size: var(--text-sm); }
+.pl-scorebar b { font-weight: var(--weight-bold); min-width: 2ch; }
+.pl-scorebar__track { position: relative; height: 4px; border-radius: 2px; background: var(--surface-alt); }
+.pl-scorebar__track > i { position: absolute; inset: 0 auto 0 0; border-radius: 2px; background: var(--tone); }
+.pl-scorebar__bar { position: absolute; top: -3px; bottom: -3px; width: 1.5px; background: var(--text-faint); }
+.pl-parts { display: grid; gap: var(--space-3); }
+.pl-part { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px var(--space-3); font-size: var(--text-sm); }
+.pl-part__v { color: var(--text-sub); white-space: nowrap; }
+.pl-part__track { grid-column: 1 / -1; height: 3px; border-radius: 2px; background: var(--surface-alt); overflow: hidden; }
+.pl-part__track > i { display: block; height: 100%; background: var(--text-sub); }
+.pl-part__why { grid-column: 1 / -1; color: var(--text-faint); font-size: var(--text-xs); }
+.pl-rules { display: flex; gap: var(--space-2); font-size: var(--text-md); color: var(--positive); }
+.pl-rules[data-passed="false"] { color: var(--negative); }
+.pl-rules ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--text-sub); font-size: var(--text-sm); }

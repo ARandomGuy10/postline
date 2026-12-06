@@ -19,19 +19,23 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 ## Layout
 - `packages/shared`: stage machine, rules schema, score weights and `computeScore`, ULIDs. Used by the Worker and the web app.
 - `apps/api`: Cloudflare Worker (Hono). `/api/*` for Surya (Access login), `/agent/*` for routines (Access service token), hourly cron. D1 migrations in `apps/api/migrations/`.
-- `apps/web` (milestone 2): React 19 + Vite, served by the same Worker as static assets.
+- `apps/web`: React 19 + Vite + React Router + TanStack Query, served by the same Worker as static assets (`assets` in `wrangler.jsonc`). Screens in `src/screens`, the UI kit in `src/components/ui` (import from its `index.ts`), app-specific composites in `src/components`.
 - `routines/`: prompts pasted into claude.ai/code/routines.
 
 ## Commands
 - `npm install` (`.npmrc` sets legacy-peer-deps, needed for vitest's peers)
 - `npm run check`: lint + typecheck + tests. Must pass before every push.
-- `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`. Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
+- `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`, then `npm run db:seed:local` for demo posts. Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
+- `npm run dev:web`: the dashboard on :5173, proxying `/api` to the Worker on :8787 (it sends `x-dev-actor: me` in dev builds only).
 
-## UI rules (from Surya's WatchlistLabs and NetWorthTrackr rules; check every screen before showing it)
-- Show Surya mockups before building UI; the Review screen look is picked from two mockups.
+## UI rules (check every screen before showing it)
+- Look: "Lightbox" (mockup round 3, plus the round 2 learning loop in Studio). Each screen has one answer in big type, one primary action, a short list of what needs Surya, and the rest folded (`FoldRow`) one tap away.
+- Show Surya mockups before a UI change. Every design round is a NEW artifact; never overwrite an earlier round.
+- No native browser controls in screens: `button`, `input`, `select`, `textarea`, `dialog` etc. only exist inside `src/components`. Screens compose the kit, so swapping one component changes it everywhere (ESLint enforces it for `src/screens`).
+- Colours and font families live only in `src/styles/themes.css` as `[data-theme]` blocks; spacing, radii, type sizes and motion in `tokens.css`. `scripts/check-css.mjs` and ESLint block raw colours and font names elsewhere. To add a theme, copy a block in `themes.css` and add it to `src/lib/theme.ts`.
+- Icons only through `components/ui/Icon.tsx` (one file to swap the set).
 - One title per page, no subtitle restating it. One primary button per screen; the rest in a "..." menu.
-- One typeface, Hanken Grotesk (@fontsource). Sentence case. Tabular numbers. No all-caps, no italics, no decorative glyphs (lucide icons), no periods in labels or buttons.
-- All colours, radii, spacing, shadows, durations are tokens in `tokens.css`; light and dark from the same names. Never a raw hex in a component (ESLint blocks it, plus native `<select>` and date inputs).
+- One typeface per theme via `--font-sans` (Instrument Sans now, self-hosted with @fontsource). Sentence case. Tabular numbers. No all-caps, no italics, no decorative glyphs (lucide icons), no periods in labels or buttons.
 - Skeletons for loading, never a blank screen or layout jump. Every list has search + pager (10/25/50). Empty states say what to do next.
 - Menus, selects, popovers in a portal; close on outside press and Escape; flip up when no room.
 - Status is coloured text or icon + text, never a bordered pill. Pills only for tappable filters and project chips. Never a card inside a card.
