@@ -1,0 +1,94 @@
+import type { Env } from "../env";
+import { getSetting, putSetting, deleteSetting, settingsFor } from "../db/settings";
+import { decryptSetting, encryptSetting } from "./secrets";
+
+// Per-workspace configuration: which scheduler and AI engine the workspace uses
+// and their keys. Lives in the settings table so buyers set it up in the app;
+// Worker secrets/vars are only a fallback for installs set up the old way.
+
+export const SCHEDULERS = ["buffer", "postiz", "none"] as const;
+export type SchedulerProvider = (typeof SCHEDULERS)[number];
+export const AI_ENGINES = ["anthropic", "routines"] as const;
+export type AiEngine = (typeof AI_ENGINES)[number];
+export const ROUTINE_KINDS = ["create", "rescore", "weekly"] as const;
+export type RoutineKind = (typeof ROUTINE_KINDS)[number];
+
+export const K = {
+  schedulerProvider: "scheduler.provider",
+  schedulerUrl: "scheduler.url",
+  schedulerKey: "scheduler.apiKey",
+  aiEngine: "ai.engine",
+  aiModel: "ai.model",
+  aiKey: "ai.apiKey",
+  routineId: (k: RoutineKind) => `routines.${k}.id`,
+  routineToken: (k: RoutineKind) => `routines.${k}.token`,
+} as const;
+
+/** What the browser may see: choices and whether each key is set, never the keys. */
+export async function publicConfig(env: Env, ws: string) {
+  const s = await settingsFor(env.DB, ws);
+  const has = (k: string) => k in s;
+  const provider = (s[K.schedulerProvider] ?? (env.SCHEDULER_API_KEY ? env.SCHEDULER : null)) as SchedulerProvider | null;
+  const engine = (s[K.aiEngine] ?? null) as AiEngine | null;
+  return {
+    scheduler: {
+      provider,
+      url: s[K.schedulerUrl] ?? env.SCHEDULER_URL ?? "",
+      hasKey: has(K.schedulerKey) || !!env.SCHEDULER_API_KEY,
+    },
+    ai: {
+      engine,
+      model: s[K.aiModel] ?? null,
+      hasKey: has(K.aiKey),
+      routines: Object.fromEntries(
+        ROUTINE_KINDS.map((k) => [
+          k,
+          { id: s[K.routineId(k)] ?? envRoutine(env, k).id ?? "", hasToken: has(K.routineToken(k)) || !!envRoutine(env, k).token },
+        ]),
+      ) as Record<RoutineKind, { id: string; hasToken: boolean }>,
+    },
+  };
+}
+
+export type PublicConfig = Awaited<ReturnType<typeof publicConfig>>;
+
+export function schedulerReady(c: PublicConfig): boolean {
+  if (!c.scheduler.provider) return false;
+  if (c.scheduler.provider === "none") return true;
+  if (c.scheduler.provider === "postiz" && !c.scheduler.url) return false;
+  return c.scheduler.hasKey;
+}
+
+export function aiReady(c: PublicConfig): boolean {
+  if (c.ai.engine === "anthropic") return c.ai.hasKey;
+  if (c.ai.engine === "routines") return !!c.ai.routines.create.id && c.ai.routines.create.hasToken;
+  return false;
+}
+
+export async function putSecret(env: Env, ws: string, key: string, value: string): Promise<void> {
+  await putSetting(env.DB, ws, key, await encryptSetting(env, ws, key, value), true);
+}
+
+export async function getSecret(env: Env, ws: string, key: string): Promise<string | null> {
+  const stored = await getSetting(env.DB, ws, key);
+  return stored === null ? null : decryptSetting(env, ws, key, stored);
+}
+
+export { putSetting, deleteSetting };
+
+function envRoutine(env: Env, kind: RoutineKind): { id?: string; token?: string } {
+  const map = {
+    create: { id: env.ROUTINE_CREATE_ID, token: env.ROUTINE_CREATE_TOKEN },
+    rescore: { id: env.ROUTINE_RESCORE_ID, token: env.ROUTINE_RESCORE_TOKEN },
+    weekly: { id: env.ROUTINE_WEEKLY_ID, token: env.ROUTINE_WEEKLY_TOKEN },
+  };
+  return map[kind];
+}
+
+/** Routine credentials: the workspace's own first, then the old Worker secrets. */
+export async function routineCredentials(env: Env, ws: string, kind: RoutineKind): Promise<{ id?: string; token?: string }> {
+  const id = (await getSetting(env.DB, ws, K.routineId(kind))) ?? undefined;
+  const token = (await getSecret(env, ws, K.routineToken(kind))) ?? undefined;
+  const fallback = envRoutine(env, kind);
+  return { id: id ?? fallback.id, token: token ?? fallback.token };
+}

@@ -12,6 +12,7 @@ export default defineConfig(async () => {
             TEST_MIGRATIONS: migrations,
             ENVIRONMENT: "development",
             DEV_AUTH: "1",
+            SETTINGS_KEY: "RHpshFoyeTUqDoFUz3zrBvH0FTUTst6/RETjXumsqvc=",
           },
         },
       }),
