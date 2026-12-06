@@ -28,14 +28,13 @@ const queryClient = new QueryClient({
 
 const router = createBrowserRouter([
   { path: "/", element: <Navigate to="/p/all/today" replace /> },
-  // Review is a focused session, so it sits outside the shell: no rail, no tabs.
-  { path: "/p/:slug/review", element: <Review /> },
   {
     path: "/p/:slug",
     element: <Shell />,
     children: [
       { index: true, element: <Navigate to="today" replace /> },
       { path: "today", element: <Today /> },
+      { path: "review", element: <Review /> },
       { path: "board", element: <Board /> },
       { path: "studio", element: <Studio /> },
       { path: "calendar", element: <Placeholder title="Calendar" milestone={5} what="A week view of what's scheduled and posted, with your scheduler's free slots." /> },

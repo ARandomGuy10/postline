@@ -1,49 +1,86 @@
-import type { CSSProperties, ReactNode } from "react";
-import { AccentPicker, EmptyState, Icon, Segmented, Switch, WallpaperPicker, type IconName } from "../components/ui";
-import { ACCENTS, GLASS, MODES, setAppearance, STYLES, useAppearance, WALLPAPERS } from "../lib/theme";
+import { AccentPicker, EmptyState, Icon, SceneTiles, Segmented, SettingGroup } from "../components/ui";
+import { ACCENTS, GRADIENTS, MODES, PALETTES, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
-function Row({ icon, tone, title, detail, control, children }: { icon: IconName; tone: number; title: string; detail: string; control?: ReactNode; children?: ReactNode }) {
+const SURFACE_HINT: Record<Appearance["surface"], string> = {
+  clear: "More of the background shows through",
+  frosted: "Soft frost, easy to read",
+  solid: "Opaque panels, no frost",
+};
+
+const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
+
+/** A live, decorative miniature of Today in the chosen look. Uses the real tokens, so it is always exact. */
+function LookPreview({ a }: { a: Appearance }) {
   return (
-    <div className="pl-set__row">
-      <span className="pl-set__ico" style={{ "--tile": `var(--project-${tone})` } as CSSProperties}><Icon name={icon} size={16} /></span>
-      <div className="pl-set__text">
-        <b>{title}</b>
-        <span>{detail}</span>
+    <figure className="pl-look__fig">
+      <div className="pl-look__stage" data-grad={a.gradient} aria-hidden="true">
+        <span className="pl-look__rail">
+          <i data-on="true" /><i /><i /><i />
+        </span>
+        <span className="pl-look__body">
+          <span className="pl-look__hero">Covered until Thursday</span>
+          <span className="pl-look__tiles">
+            <span className="pl-look__tile"><b>4</b><small>To review</small></span>
+            <span className="pl-look__tile"><b>12</b><small>Scheduled</small></span>
+            <span className="pl-look__tile"><b data-tone="accent">2</b><small>Empty slots</small></span>
+          </span>
+          <span className="pl-look__post">
+            <span className="pl-look__line" />
+            <span className="pl-look__line pl-look__line--short" />
+            <span className="pl-look__cta"><Icon name="inbox" size={14} />Review 4 posts</span>
+          </span>
+        </span>
       </div>
-      {control && <div className="pl-set__ctl">{control}</div>}
-      {children && <div className="pl-set__wide">{children}</div>}
-    </div>
+      <figcaption className="pl-look__cap">
+        {a.style === "glass"
+          ? `${nameOf(PALETTES, a.palette)}, ${nameOf(GRADIENTS, a.gradient).toLowerCase()} background, ${nameOf(ACCENTS, a.accent).toLowerCase()} accent`
+          : "Lightbox, flat panels with posts on lit paper"}
+      </figcaption>
+    </figure>
   );
 }
 
 export function Settings() {
   const a = useAppearance();
   const glass = a.style === "glass";
-  const label = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
   return (
     <div className="pl-page pl-settings">
       <h1>Settings</h1>
 
-      <section className="pl-set" aria-labelledby="set-appearance">
-        <div className="pl-set__head">
-          <h2 id="set-appearance">Appearance</h2>
-          <p>The whole app re-tints through its glass</p>
+      <section className="pl-look" aria-labelledby="set-look">
+        <div className="pl-look__side">
+          <h2 id="set-look">Appearance</h2>
+          <LookPreview a={a} />
         </div>
-        <Row icon="contrast" tone={2} title="Theme" detail="Auto follows your system" control={<Segmented label="Theme" value={a.mode} options={[...MODES]} onChange={(mode) => setAppearance({ mode })} />} />
-        <Row icon="studio" tone={3} title="Style" detail={glass ? "Frosted panels over a wallpaper" : "Flat panels, posts on lit paper"} control={<Segmented label="Style" value={a.style} options={[...STYLES]} onChange={(style) => setAppearance({ style })} />} />
-        {glass && (
-          <>
-            <Row icon="image" tone={1} title="Wallpaper" detail={label(WALLPAPERS, a.wallpaper)}>
-              <WallpaperPicker label="Wallpaper" value={a.wallpaper} options={WALLPAPERS} onChange={(wallpaper) => setAppearance({ wallpaper })} />
-            </Row>
-            <Row icon="palette" tone={5} title="Accent" detail={label(ACCENTS, a.accent)}>
-              <AccentPicker label="Accent" value={a.accent} options={ACCENTS} onChange={(accent) => setAppearance({ accent })} />
-            </Row>
-            <Row icon="layers" tone={2} title="Glass" detail="Clear shows more of the wallpaper" control={<Segmented label="Glass" value={a.glass} options={[...GLASS]} onChange={(g) => setAppearance({ glass: g })} />} />
-            <Row icon="droplet" tone={4} title="Reduce transparency" detail="Solid surfaces, no frost" control={<Switch label="Reduce transparency" checked={a.solid} onChange={(solid) => setAppearance({ solid })} />} />
-          </>
-        )}
+        <div className="pl-look__controls">
+          <div className="pl-look__pair">
+            <SettingGroup title="Mode" hint={a.mode === "auto" ? "Follows your system" : undefined}>
+              <Segmented label="Mode" value={a.mode} options={[...MODES]} onChange={(mode) => setAppearance({ mode })} />
+            </SettingGroup>
+            <SettingGroup title="Style">
+              <Segmented label="Style" value={a.style} options={[...STYLES]} onChange={(style) => setAppearance({ style })} />
+            </SettingGroup>
+          </div>
+          {glass ? (
+            <>
+              <SettingGroup title="Palette" hint="Background and surfaces">
+                <SceneTiles kind="palette" label="Palette" value={a.palette} options={PALETTES} onChange={(palette) => setAppearance({ palette })} />
+              </SettingGroup>
+              <SettingGroup title="Background" hint="How the colours spread">
+                <SceneTiles kind="gradient" label="Background" value={a.gradient} options={GRADIENTS} onChange={(gradient) => setAppearance({ gradient })} />
+              </SettingGroup>
+              <SettingGroup title="Accent" hint={nameOf(ACCENTS, a.accent)}>
+                <AccentPicker label="Accent" value={a.accent} options={ACCENTS} onChange={(accent) => setAppearance({ accent })} />
+              </SettingGroup>
+              <SettingGroup title="Surface" hint={SURFACE_HINT[a.surface]}>
+                <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
+              </SettingGroup>
+            </>
+          ) : (
+            <p className="pl-look__note">Palette, background and accent belong to the Glass style. Switch to Glass to change them.</p>
+          )}
+        </div>
       </section>
 
       <EmptyState title="Projects and scheduler">Project rules, channels, your scheduler connection and run history arrive here with milestone 5.</EmptyState>

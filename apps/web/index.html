@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="glass-dark" data-wallpaper="ash" data-accent="coral" data-glass="tinted" data-solid="false">
+<html lang="en" data-theme="glass-dark" data-palette="graphite" data-gradient="mesh" data-accent="coral" data-glass="tinted" data-solid="false">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -13,10 +13,13 @@
         if (a) {
           var dark = a.mode === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : a.mode !== "light";
           d.theme = (a.style === "lightbox" ? "lightbox" : "glass") + (dark ? "-dark" : "-light");
-          if (a.wallpaper) d.wallpaper = a.wallpaper;
+          var old = { ash: "graphite", sand: "dune", sage: "forest", tide: "ocean", dusk: "plum", ember: "ember" };
+          var surface = a.surface || (a.solid ? "solid" : a.glass === "clear" ? "clear" : "frosted");
+          d.palette = a.palette || old[a.wallpaper] || "graphite";
+          d.gradient = a.gradient || "mesh";
           if (a.accent) d.accent = a.accent;
-          if (a.glass) d.glass = a.glass;
-          d.solid = String(a.solid === true);
+          d.glass = surface === "clear" ? "clear" : "tinted";
+          d.solid = String(surface === "solid");
         }
       } catch (e) {}
     </script>
