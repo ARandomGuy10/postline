@@ -13,10 +13,10 @@ describe("/api", () => {
     expect(res.status).toBe(403);
   });
 
-  it("lists the seeded projects with parsed rules", async () => {
+  it("lists the projects with parsed rules", async () => {
     const res = await call("/api/projects");
     const body = (await res.json()) as { projects: { slug: string; rules: { persona: { name: string } } }[] };
-    expect(body.projects.map((p) => p.slug)).toEqual(["nwt", "wll"]);
+    expect(body.projects.map((p) => p.slug)).toEqual(["nwt"]);
     expect(body.projects[0]!.rules.persona.name).toBe("Emma");
   });
 

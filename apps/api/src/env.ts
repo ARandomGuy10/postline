@@ -23,4 +23,7 @@ export interface Env {
 
 export type RequestActor = "me" | "routine";
 
-export type AppEnv = { Bindings: Env; Variables: { actor: RequestActor } };
+/** The workspace every query is scoped to. Self-hosted installs have one. */
+export const DEFAULT_WORKSPACE = "default";
+
+export type AppEnv = { Bindings: Env; Variables: { actor: RequestActor; workspaceId: string } };

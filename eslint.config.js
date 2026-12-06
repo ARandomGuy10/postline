@@ -16,6 +16,18 @@ export default tseslint.config(
       "@typescript-eslint/no-unused-vars": ["error", { argsIgnorePattern: "^_", varsIgnorePattern: "^_" }],
     },
   },
+  {
+    // SQL lives only in apps/api/src/db (docs/PRODUCT.md): routes and the cron call repository functions.
+    // views.ts is exempt until its queries move into db/ after the UI thread's PR lands.
+    files: ["apps/api/src/**/*.ts"],
+    ignores: ["apps/api/src/db/**", "apps/api/src/routes/views.ts"],
+    rules: {
+      "no-restricted-syntax": [
+        "error",
+        { selector: "MemberExpression[property.name='DB'][parent.type='MemberExpression'][parent.property.name=/^(prepare|batch|exec)$/]", message: "Database access belongs in apps/api/src/db." },
+      ],
+    },
+  },
   { files: ["scripts/**/*.mjs"], languageOptions: { globals: { console: "readonly", process: "readonly" } } },
   {
     files: ["apps/web/src/**/*.{ts,tsx}"],

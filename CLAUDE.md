@@ -26,7 +26,7 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 ## Commands
 - `npm install` (`.npmrc` sets legacy-peer-deps, needed for vitest's peers)
 - `npm run check`: lint + typecheck + tests. Must pass before every push.
-- `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`, then `npm run db:seed:local` for demo posts. Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
+- `npm run dev:api`: local Worker; copy `apps/api/.dev.vars.example` to `.dev.vars` first and run `npm run db:migrate:local`, then `npm run db:seed:local` for Surya's two projects and demo posts (fresh installs start empty; `seed/projects.sql` is not a migration). Locally, send `x-dev-actor: me` or `routine` instead of an Access JWT.
 - `npm run dev:web`: the dashboard on :5173, proxying `/api` to the Worker on :8787 (it sends `x-dev-actor: me` in dev builds only).
 
 ## UI rules (check every screen before showing it)

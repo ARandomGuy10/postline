@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import { startRun } from "../src/db/runs";
 import { RoutineClient } from "../src/lib/routine-client";
-import { NWT, call } from "./helpers";
+import { NWT, WS, call } from "./helpers";
 
 const configured = { ...env, ROUTINE_CREATE_ID: "trig_1", ROUTINE_CREATE_TOKEN: "sk-ant-oat01-x" };
 
@@ -22,7 +22,7 @@ describe("startRun + RoutineClient", () => {
 
   it("creates the run row, fires once with the run id, saves the session url", async () => {
     const { f, calls } = fakeFetch(200, { type: "routine_fire", claude_code_session_id: "s1", claude_code_session_url: "https://claude.ai/code/s1" });
-    const run = await startRun(configured, { projectId: NWT, kind: "create", requestedBy: "me", payload: { count: 6 } }, new RoutineClient(configured, f));
+    const run = await startRun(configured, { workspaceId: WS, projectId: NWT, kind: "create", requestedBy: "me", payload: { count: 6 } }, new RoutineClient(configured, f));
     expect(run).toMatchObject({ status: "requested", session_url: "https://claude.ai/code/s1" });
     expect(calls).toHaveLength(1);
     expect(calls[0]!.url).toBe("https://api.anthropic.com/v1/claude_code/routines/trig_1/fire");
@@ -34,13 +34,13 @@ describe("startRun + RoutineClient", () => {
   it("refuses a second run while one is active", async () => {
     const { f } = fakeFetch(200, { claude_code_session_id: "s", claude_code_session_url: "u" });
     const client = new RoutineClient(configured, f);
-    await startRun(configured, { projectId: NWT, kind: "create", requestedBy: "me", payload: {} }, client);
-    await expect(startRun(configured, { projectId: NWT, kind: "create", requestedBy: "me", payload: {} }, client)).rejects.toMatchObject({ status: 409 });
+    await startRun(configured, { workspaceId: WS, projectId: NWT, kind: "create", requestedBy: "me", payload: {} }, client);
+    await expect(startRun(configured, { workspaceId: WS, projectId: NWT, kind: "create", requestedBy: "me", payload: {} }, client)).rejects.toMatchObject({ status: 409 });
   });
 
   it("turns a 429 into a friendly message and marks the run failed", async () => {
     const { f } = fakeFetch(429, { type: "error" }, { "retry-after": "300" });
-    await expect(startRun(configured, { projectId: NWT, kind: "create", requestedBy: "me", payload: {} }, new RoutineClient(configured, f))).rejects.toMatchObject({
+    await expect(startRun(configured, { workspaceId: WS, projectId: NWT, kind: "create", requestedBy: "me", payload: {} }, new RoutineClient(configured, f))).rejects.toMatchObject({
       status: 429,
       message: "Claude is busy, try again in 5 minutes",
     });

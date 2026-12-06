@@ -26,6 +26,7 @@ export interface PostRow {
 }
 
 export interface TransitionInput {
+  workspaceId: string;
   postId: string;
   to: Stage;
   actor: Actor;
@@ -50,7 +51,7 @@ const STATUS: Record<string, 400 | 403 | 409> = {
  * and we answer 409.
  */
 export async function transition(db: D1Database, input: TransitionInput): Promise<PostRow> {
-  const post = await db.prepare("SELECT * FROM posts WHERE id = ?").bind(input.postId).first<PostRow>();
+  const post = await getPost(db, input.workspaceId, input.postId);
   if (!post) throw notFound("Post");
   if (input.version !== undefined && input.version !== post.version) {
     throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");
@@ -87,6 +88,7 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
 }
 
 export interface NewPost {
+  workspaceId: string;
   projectId: string;
   accountId?: string | null;
   stage: "research" | "draft";
@@ -108,16 +110,16 @@ export async function createPost(db: D1Database, input: NewPost, actor: Actor): 
   await db.batch([
     db
       .prepare(
-        `INSERT INTO posts (id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, run_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, run_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
-      .bind(id, input.projectId, input.accountId ?? null, input.stage, input.format, input.hook, input.body,
+      .bind(id, input.workspaceId, input.projectId, input.accountId ?? null, input.stage, input.format, input.hook, input.body,
         input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.runId ?? null, now, now),
     db
       .prepare("INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at) VALUES (?, ?, NULL, ?, ?, NULL, ?)")
       .bind(ulid(), id, input.stage, actor, now),
   ]);
-  return (await db.prepare("SELECT * FROM posts WHERE id = ?").bind(id).first<PostRow>())!;
+  return (await getPost(db, input.workspaceId, id))!;
 }
 
 export interface PostEdit {
@@ -139,20 +141,77 @@ const EDIT_COLUMNS: Record<keyof PostEdit, string> = {
 };
 
 /** Edits content fields (never the stage). Optimistic lock on version. */
-export async function editPost(db: D1Database, postId: string, version: number, edit: PostEdit): Promise<PostRow> {
+export async function editPost(db: D1Database, ws: string, postId: string, version: number, edit: PostEdit): Promise<PostRow> {
   const fields = (Object.keys(edit) as (keyof PostEdit)[]).filter((k) => edit[k] !== undefined);
   const now = new Date().toISOString();
   const res = await db
     .prepare(
       `UPDATE posts SET ${fields.map((k) => `${EDIT_COLUMNS[k]} = ?, `).join("")}version = version + 1, updated_at = ?
-       WHERE id = ? AND version = ?`,
+       WHERE workspace_id = ? AND id = ? AND version = ?`,
     )
-    .bind(...fields.map((k) => edit[k] ?? null), now, postId, version)
+    .bind(...fields.map((k) => edit[k] ?? null), now, ws, postId, version)
     .run();
   if (!res.meta.changes) {
-    const exists = await db.prepare("SELECT 1 FROM posts WHERE id = ?").bind(postId).first();
-    if (!exists) throw notFound("Post");
+    if (!(await getPost(db, ws, postId))) throw notFound("Post");
     throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");
   }
-  return (await db.prepare("SELECT * FROM posts WHERE id = ?").bind(postId).first<PostRow>())!;
+  return (await getPost(db, ws, postId))!;
+}
+
+export async function getPost(db: D1Database, ws: string, postId: string): Promise<PostRow | null> {
+  return db.prepare("SELECT * FROM posts WHERE workspace_id = ? AND id = ?").bind(ws, postId).first<PostRow>();
+}
+
+/** A post with its audit history and media, for the drawer. */
+export async function postDetail(db: D1Database, ws: string, postId: string) {
+  const [post, events, media] = await db.batch([
+    db.prepare("SELECT * FROM posts WHERE workspace_id = ? AND id = ?").bind(ws, postId),
+    db.prepare("SELECT e.* FROM post_events e JOIN posts p ON p.id = e.post_id WHERE p.workspace_id = ? AND e.post_id = ? ORDER BY e.at, e.id").bind(ws, postId),
+    db.prepare("SELECT m.* FROM media m JOIN posts p ON p.id = m.post_id WHERE p.workspace_id = ? AND m.post_id = ? ORDER BY m.created_at").bind(ws, postId),
+  ]);
+  const row = post!.results[0];
+  if (!row) return null;
+  return { post: row, events: events!.results, media: media!.results };
+}
+
+export interface PostListQuery {
+  project?: string;
+  stages?: Stage[];
+  q?: string;
+  page: number;
+  pageSize: number;
+}
+
+export async function listPosts(db: D1Database, ws: string, q: PostListQuery) {
+  const where = ["p.workspace_id = ?"];
+  const args: unknown[] = [ws];
+  if (q.project) {
+    where.push("p.project_id = (SELECT id FROM projects WHERE workspace_id = ? AND (id = ? OR slug = ?))");
+    args.push(ws, q.project, q.project);
+  }
+  if (q.stages?.length) {
+    where.push(`p.stage IN (${q.stages.map(() => "?").join(",")})`);
+    args.push(...q.stages);
+  }
+  if (q.q) {
+    where.push("(p.hook LIKE ? OR p.body LIKE ?)");
+    args.push(`%${q.q}%`, `%${q.q}%`);
+  }
+  const w = `WHERE ${where.join(" AND ")}`;
+  const [rows, count] = await db.batch<PostRow | { n: number }>([
+    db.prepare(`SELECT p.* FROM posts p ${w} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`).bind(...args, q.pageSize, (q.page - 1) * q.pageSize),
+    db.prepare(`SELECT COUNT(*) AS n FROM posts p ${w}`).bind(...args),
+  ]);
+  return { posts: rows!.results as PostRow[], total: (count!.results[0] as { n: number } | undefined)?.n ?? 0 };
+}
+
+/** Updates the score of a post without moving its stage (rescore after an edit). */
+export async function setScore(db: D1Database, ws: string, post: PostRow, score: number, scoreJson: string): Promise<PostRow> {
+  const now = new Date().toISOString();
+  const res = await db
+    .prepare("UPDATE posts SET score = ?, score_json = ?, version = version + 1, updated_at = ? WHERE workspace_id = ? AND id = ? AND version = ?")
+    .bind(score, scoreJson, now, ws, post.id, post.version)
+    .run();
+  if (!res.meta.changes) throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");
+  return { ...post, score, score_json: scoreJson, version: post.version + 1, updated_at: now };
 }

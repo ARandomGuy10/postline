@@ -21,9 +21,10 @@ Licence: sold through a private GitHub repo invite, honour system. Install targe
 ## Sell-ready checklist (self-hosted)
 
 - [ ] **First-run setup screen.** Settings stored in D1 (keys encrypted with a Worker secret), not entered through `wrangler secret put`.
-- [ ] **No personal data in migrations.** Move the NWT / WLL projects out of `0002_seed.sql` into a dev seed; a fresh install starts empty and lands on setup.
+- [x] **No personal data in migrations.** The NWT / WLL projects moved to `apps/api/seed/projects.sql`; a fresh install starts empty. (Landing on setup comes with the setup screen.)
 - [ ] **Owner by setup, not by secret.** The first person through Access during setup becomes the owner; `OWNER_EMAIL` stays as an override.
-- [ ] **Workspace column.** Every table carries `workspace_id`; self-hosted has exactly one workspace (see below).
+- [x] **Workspace column.** `projects`, `social_accounts`, `runs`, `posts` and `learnings` carry `workspace_id` (migration 0003); `media`, `metrics` and `post_events` reach it through their post. Self-hosted has one workspace, `default`. Left: `routes/views.ts` still queries without it (moves into `db/` after the UI PR lands), and `projects.slug` is unique across all workspaces (fix when moving to Postgres).
+- [x] **Settings table** per workspace (`settings`, `db/settings.ts`); encryption of secret values comes with the setup screen.
 - [ ] **One-command install and update**, migrations applied on deploy, tagged releases with a changelog.
 - [ ] **Name and branding** from `APP_NAME` only; neutral default theme; no Surya-specific copy.
 - [ ] **Licence** (commercial, single install), docs site, setup video.
