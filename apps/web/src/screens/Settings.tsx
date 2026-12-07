@@ -1,6 +1,6 @@
 import { useEffect } from "react";
-import { useLocation } from "react-router";
-import { AccentPicker, Icon, SceneTiles, Segmented, SettingGroup } from "../components/ui";
+import { useLocation, useSearchParams } from "react-router";
+import { AccentPicker, AngleDial, Icon, SceneTiles, Segmented, SettingGroup, Tabs, tabPanelProps, type Tab } from "../components/ui";
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { ACCENTS, GRADIENTS, MODES, PALETTES, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
@@ -11,6 +11,15 @@ const SURFACE_HINT: Record<Appearance["surface"], string> = {
   frosted: "Soft frost, easy to read",
   solid: "Opaque panels, no frost",
 };
+
+type TabId = "appearance" | "projects" | "connections";
+const TABS: readonly Tab<TabId>[] = [
+  { id: "appearance", label: "Appearance", icon: "palette" },
+  { id: "projects", label: "Projects", icon: "layers" },
+  { id: "connections", label: "Scheduler and AI", icon: "plug" },
+];
+// Old links point at a section (#scheduler, #ai, #projects); each lives on one tab.
+const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects" };
 
 const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
 
@@ -39,66 +48,82 @@ function LookPreview({ a }: { a: Appearance }) {
       <figcaption className="pl-look__cap">
         {a.style === "glass"
           ? `${nameOf(PALETTES, a.palette)}, ${nameOf(GRADIENTS, a.gradient).toLowerCase()} background, ${nameOf(ACCENTS, a.accent).toLowerCase()} accent`
-          : "Lightbox, flat panels with posts on lit paper"}
+          : `Lightbox in ${nameOf(PALETTES, a.palette).toLowerCase()}, ${nameOf(ACCENTS, a.accent).toLowerCase()} accent, posts on lit paper`}
       </figcaption>
     </figure>
+  );
+}
+
+function AppearanceTab({ a }: { a: Appearance }) {
+  const glass = a.style === "glass";
+  return (
+    <section className="pl-look" aria-label="Appearance">
+      <div className="pl-look__side">
+        <LookPreview a={a} />
+      </div>
+      <div className="pl-look__controls">
+        <div className="pl-look__pair">
+          <SettingGroup title="Mode" hint={a.mode === "auto" ? "Follows your system" : undefined}>
+            <Segmented label="Mode" value={a.mode} options={[...MODES]} onChange={(mode) => setAppearance({ mode })} />
+          </SettingGroup>
+          <SettingGroup title="Style">
+            <Segmented label="Style" value={a.style} options={[...STYLES]} onChange={(style) => setAppearance({ style })} />
+          </SettingGroup>
+        </div>
+        <SettingGroup title="Palette" hint={glass ? "Background and surfaces" : "Background and panels"}>
+          <SceneTiles kind="palette" label="Palette" value={a.palette} options={PALETTES} onChange={(palette) => setAppearance({ palette })} />
+        </SettingGroup>
+        {glass && (
+          <SettingGroup title="Background" hint="How the colours spread">
+            <SceneTiles kind="gradient" label="Background" value={a.gradient} options={GRADIENTS} onChange={(gradient) => setAppearance({ gradient })} />
+          </SettingGroup>
+        )}
+        {glass && a.gradient !== "solid" && (
+          <SettingGroup title="Direction" hint="Where the light comes from">
+            <AngleDial label="Background direction" value={a.angle} onChange={(angle) => setAppearance({ angle })} />
+          </SettingGroup>
+        )}
+        <SettingGroup title="Accent" hint={nameOf(ACCENTS, a.accent)}>
+          <AccentPicker label="Accent" value={a.accent} options={ACCENTS} onChange={(accent) => setAppearance({ accent })} />
+        </SettingGroup>
+        {glass && (
+          <SettingGroup title="Surface" hint={SURFACE_HINT[a.surface]}>
+            <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
+          </SettingGroup>
+        )}
+      </div>
+    </section>
   );
 }
 
 export function Settings() {
   const a = useAppearance();
   const { hash } = useLocation();
-  // Links from Today's to-dos point at a section (#scheduler, #ai).
+  const [params, setParams] = useSearchParams();
+  const fromHash = TAB_OF_HASH[hash.slice(1)];
+  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : fromHash ?? "appearance";
+  const pick = (id: TabId) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
+
+  // Links from Today's to-dos point at a section (#scheduler, #ai): open its tab, then scroll to it.
   useEffect(() => {
     if (!hash) return;
-    // After the Shell's own scroll-to-top on navigation.
     const t = window.setTimeout(() => document.getElementById(hash.slice(1))?.scrollIntoView({ block: "start" }), 50);
     return () => window.clearTimeout(t);
   }, [hash]);
-  const glass = a.style === "glass";
+
   return (
     <div className="pl-page pl-settings">
       <h1>Settings</h1>
-
-      <section className="pl-look" aria-labelledby="set-look">
-        <div className="pl-look__side">
-          <h2 id="set-look">Appearance</h2>
-          <LookPreview a={a} />
-        </div>
-        <div className="pl-look__controls">
-          <div className="pl-look__pair">
-            <SettingGroup title="Mode" hint={a.mode === "auto" ? "Follows your system" : undefined}>
-              <Segmented label="Mode" value={a.mode} options={[...MODES]} onChange={(mode) => setAppearance({ mode })} />
-            </SettingGroup>
-            <SettingGroup title="Style">
-              <Segmented label="Style" value={a.style} options={[...STYLES]} onChange={(style) => setAppearance({ style })} />
-            </SettingGroup>
+      <Tabs label="Settings" tabs={TABS} value={tab} onChange={pick} />
+      <div className="pl-settings__panel" {...tabPanelProps(tab)}>
+        {tab === "appearance" && <AppearanceTab a={a} />}
+        {tab === "projects" && <ProjectsSection />}
+        {tab === "connections" && (
+          <div className="pl-setsec__pair">
+            <SchedulerSection />
+            <AiSection />
           </div>
-          {glass ? (
-            <>
-              <SettingGroup title="Palette" hint="Background and surfaces">
-                <SceneTiles kind="palette" label="Palette" value={a.palette} options={PALETTES} onChange={(palette) => setAppearance({ palette })} />
-              </SettingGroup>
-              <SettingGroup title="Background" hint="How the colours spread">
-                <SceneTiles kind="gradient" label="Background" value={a.gradient} options={GRADIENTS} onChange={(gradient) => setAppearance({ gradient })} />
-              </SettingGroup>
-              <SettingGroup title="Accent" hint={nameOf(ACCENTS, a.accent)}>
-                <AccentPicker label="Accent" value={a.accent} options={ACCENTS} onChange={(accent) => setAppearance({ accent })} />
-              </SettingGroup>
-              <SettingGroup title="Surface" hint={SURFACE_HINT[a.surface]}>
-                <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
-              </SettingGroup>
-            </>
-          ) : (
-            <p className="pl-look__note">Palette, background and accent belong to the Glass style. Switch to Glass to change them.</p>
-          )}
-        </div>
-      </section>
-
-      <ProjectsSection />
-      <div className="pl-setsec__pair">
-        <SchedulerSection />
-        <AiSection />
+        )}
       </div>
     </div>
   );

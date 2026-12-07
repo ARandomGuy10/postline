@@ -1,0 +1,10 @@
+.pl-tablist { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 4px; border-radius: var(--radius-control); background: var(--surface-alt); justify-self: start; }
+.pl-tablist__tab {
+  display: inline-flex; align-items: center; gap: var(--space-2); height: 36px; padding: 0 var(--space-4);
+  border: 0; border-radius: calc(var(--radius-control) - 2px); background: transparent; color: var(--text-sub);
+  font: inherit; font-weight: var(--weight-medium); cursor: pointer;
+  transition: background-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+}
+.pl-tablist__tab[aria-selected="true"] { background: var(--bg); color: var(--text); }
+@media (hover: hover) { .pl-tablist__tab[aria-selected="false"]:hover { color: var(--text); } }
+.pl-tablist__tab:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

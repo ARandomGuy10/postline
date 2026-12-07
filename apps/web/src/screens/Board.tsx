@@ -1,6 +1,6 @@
 import { useState, type DragEvent } from "react";
 import { BOARD_COLUMNS } from "@postline/shared";
-import { Button, Pager, SearchBox, SkLines, toast, type PageSize } from "../components/ui";
+import { Button, EmptyHero, Ghost, Pager, SearchBox, SkLines, toast, type PageSize } from "../components/ui";
 import { SendBackSheet } from "../components/SendBackSheet";
 import { PostCard } from "../components/PostCard";
 import type { Post } from "../lib/api";
@@ -52,7 +52,7 @@ function Column({ col, onDropPost }: { col: Col; onDropPost?: (id: string, col: 
           />
         ))
       )}
-      {!list.isLoading && total === 0 && <p className="pl-col__empty">{q ? "No matches" : "Nothing here"}</p>}
+      {!list.isLoading && total === 0 && q && <p className="pl-col__empty">No matches</p>}
       {total > 10 && <Pager page={page} pageSize={pageSize} total={total} onPage={setPage} onPageSize={(s) => { setPageSize(s); setPage(1); }} />}
     </section>
   );
@@ -60,7 +60,11 @@ function Column({ col, onDropPost }: { col: Col; onDropPost?: (id: string, col: 
 
 export function Board() {
   const { slug } = useProject();
-  const review = usePosts({ project: slug === "all" ? undefined : slug, stage: "review", pageSize: 50 });
+  const project = slug === "all" ? undefined : slug;
+  const review = usePosts({ project, stage: "review", pageSize: 50 });
+  // One count across every lane decides between the board and its empty state.
+  const all = usePosts({ project, stage: BOARD_COLUMNS.flatMap((c) => c.stages).join(","), pageSize: 10 });
+  const empty = !all.isLoading && (all.data?.total ?? 0) === 0;
   const move = useTransition();
   const [, openRun] = useOverlayParam("run");
   const [sendBack, setSendBack] = useState<Post | null>(null);
@@ -85,11 +89,31 @@ export function Board() {
     <div className="pl-page pl-board-wrap">
       <div className="pl-board-head">
         <h1>Board</h1>
-        <Button variant="primary" icon="studio" onClick={() => openRun("1")}>Run research</Button>
+        {!empty && <Button variant="primary" icon="studio" onClick={() => openRun("1")}>Run research</Button>}
       </div>
-      <div className="pl-board">
-        {BOARD_COLUMNS.map((c) => <Column key={c.key} col={c} onDropPost={onDropPost} />)}
-      </div>
+      {empty ? (
+        <EmptyHero
+          title="Your board fills itself"
+          action={<Button variant="primary" icon="studio" onClick={() => openRun("1")}>Run research</Button>}
+          ghost={
+            <div className="pl-board">
+              {BOARD_COLUMNS.map((c, i) => (
+                <section key={c.key} className="pl-col">
+                  <h2 className="pl-col__head">{c.label}</h2>
+                  {i < 3 && <Ghost h={72} />}
+                  {i < 2 && <Ghost h={48} />}
+                </section>
+              ))}
+            </div>
+          }
+        >
+          Run research and ideas land in the first lane. The writer drafts them, you review, and approved posts move on to the scheduler.
+        </EmptyHero>
+      ) : (
+        <div className="pl-board">
+          {BOARD_COLUMNS.map((c) => <Column key={c.key} col={c} onDropPost={onDropPost} />)}
+        </div>
+      )}
       <SendBackSheet open={!!sendBack} onClose={() => setSendBack(null)} onConfirm={confirm} />
     </div>
   );

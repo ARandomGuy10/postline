@@ -15,7 +15,8 @@ import { Today } from "./screens/Today";
 import { Review } from "./screens/Review";
 import { Board } from "./screens/Board";
 import { Studio } from "./screens/Studio";
-import { Placeholder } from "./screens/Placeholder";
+import { Calendar } from "./screens/Calendar";
+import { Results } from "./screens/Results";
 import { Settings } from "./screens/Settings";
 import { initAppearance } from "./lib/theme";
 import { Setup } from "./screens/Setup";
@@ -43,8 +44,8 @@ const router = createBrowserRouter([
       { path: "review", element: <Review /> },
       { path: "board", element: <Board /> },
       { path: "studio", element: <Studio /> },
-      { path: "calendar", element: <Placeholder title="Calendar" milestone={5} what="A week view of what's scheduled and posted, with your scheduler's free slots." /> },
-      { path: "results", element: <Placeholder title="Results" milestone={6} what="How each post did, weekly impressions per project, and the learnings behind them." /> },
+      { path: "calendar", element: <Calendar /> },
+      { path: "results", element: <Results /> },
       { path: "settings", element: <Settings /> },
     ],
   },

@@ -38,6 +38,13 @@
   --project-3: #c7a6ff;
   --project-4: #5bd49a;
   --project-5: #f2c14e;
+
+  --acc-coral: #ff6a3d;    --acc-coral-ink: #0e0f11;
+  --acc-blue: #7fb2ff;     --acc-blue-ink: #0e0f11;
+  --acc-violet: #c7a6ff;   --acc-violet-ink: #0e0f11;
+  --acc-pink: #ff7aa8;     --acc-pink-ink: #0e0f11;
+  --acc-green: #5bd49a;    --acc-green-ink: #0e0f11;
+  --acc-graphite: #d4d6db; --acc-graphite-ink: #0e0f11;
 }
 
 [data-theme="lightbox-light"] {
@@ -70,6 +77,12 @@
   --project-3: #7a4fd6;
   --project-4: #1f7a52;
   --project-5: #9a6b00;
+  --acc-coral: #d9461b;    --acc-coral-ink: #ffffff;
+  --acc-blue: #2f6fd6;     --acc-blue-ink: #ffffff;
+  --acc-violet: #7a4fd6;   --acc-violet-ink: #ffffff;
+  --acc-pink: #c23a74;     --acc-pink-ink: #ffffff;
+  --acc-green: #1f7a52;    --acc-green-ink: #ffffff;
+  --acc-graphite: #2a2c31; --acc-graphite-ink: #ffffff;
 }
 
 /* ---------------------------------------------------------------------------
@@ -155,7 +168,7 @@
   --accent-ink: var(--acc-coral-ink);
 
   --glass-tint: rgba(255, 255, 255, 0.055);
-  --pop-tint: color-mix(in srgb, var(--surface) 94%, transparent);
+  --pop-tint: color-mix(in srgb, var(--surface) 97%, transparent);
   --glass-sheen:
     radial-gradient(120% 70% at 85% -10%, rgba(255, 255, 255, 0.09), transparent 55%),
     linear-gradient(165deg, rgba(255, 255, 255, 0.06), transparent 40%);
@@ -176,9 +189,6 @@
   --island-ink: #f3f4f6;
   --island-sub: #a9acb4;
 
-  --radius-control: 12px;
-  --radius-card: 22px;
-  --rail-w: 88px;
 }
 
 [data-theme="glass-light"] {
@@ -246,6 +256,10 @@
   --island-ink: #f3f4f6;
   --island-sub: #a9acb4;
 
+}
+
+/* Glass sizes. :root[...] so they win over the defaults in tokens.css, which loads later. */
+:root[data-theme^="glass"] {
   --radius-control: 12px;
   --radius-card: 22px;
   --rail-w: 88px;
@@ -303,7 +317,46 @@
   --w1: #f7bba1; --w2: #f7d79c; --w3: #efb5c0;
 }
 
+/* Lightbox palettes: the same rooms, flat. Only the background, surfaces and border change. */
+[data-theme="lightbox-dark"][data-palette="graphite"], [data-theme="lightbox-dark"] [data-pal="graphite"] {
+  --bg: #0e0f11; --surface: #15171a; --surface-alt: #1d2024; --border: #2a2d32; --stage-glow: #1b1d21;
+}
+[data-theme="lightbox-light"][data-palette="graphite"], [data-theme="lightbox-light"] [data-pal="graphite"] {
+  --bg: #f3f2ee; --surface: #ffffff; --surface-alt: #ebe9e3; --border: #dad8d1; --stage-glow: #e9e7e1;
+}
+[data-theme="lightbox-dark"][data-palette="ocean"], [data-theme="lightbox-dark"] [data-pal="ocean"] {
+  --bg: #0a1219; --surface: #101c25; --surface-alt: #17262f; --border: #22343f; --stage-glow: #13212b;
+}
+[data-theme="lightbox-light"][data-palette="ocean"], [data-theme="lightbox-light"] [data-pal="ocean"] {
+  --bg: #e9f0f4; --surface: #ffffff; --surface-alt: #dde8ee; --border: #c9d8e1; --stage-glow: #dbe6ec;
+}
+[data-theme="lightbox-dark"][data-palette="plum"], [data-theme="lightbox-dark"] [data-pal="plum"] {
+  --bg: #110d17; --surface: #191422; --surface-alt: #221b2c; --border: #30283c; --stage-glow: #1d1727;
+}
+[data-theme="lightbox-light"][data-palette="plum"], [data-theme="lightbox-light"] [data-pal="plum"] {
+  --bg: #f1edf5; --surface: #ffffff; --surface-alt: #e7e0ee; --border: #d6cde0; --stage-glow: #e4dcec;
+}
+[data-theme="lightbox-dark"][data-palette="forest"], [data-theme="lightbox-dark"] [data-pal="forest"] {
+  --bg: #0b130f; --surface: #111d18; --surface-alt: #182720; --border: #24352d; --stage-glow: #15221c;
+}
+[data-theme="lightbox-light"][data-palette="forest"], [data-theme="lightbox-light"] [data-pal="forest"] {
+  --bg: #ebf1ed; --surface: #ffffff; --surface-alt: #dfe9e3; --border: #cbdad1; --stage-glow: #dce7e0;
+}
+[data-theme="lightbox-dark"][data-palette="dune"], [data-theme="lightbox-dark"] [data-pal="dune"] {
+  --bg: #15110d; --surface: #1e1914; --surface-alt: #28221b; --border: #372f26; --stage-glow: #221c16;
+}
+[data-theme="lightbox-light"][data-palette="dune"], [data-theme="lightbox-light"] [data-pal="dune"] {
+  --bg: #f5f0e8; --surface: #ffffff; --surface-alt: #ece4d8; --border: #ddd2c1; --stage-glow: #e9e0d2;
+}
+[data-theme="lightbox-dark"][data-palette="ember"], [data-theme="lightbox-dark"] [data-pal="ember"] {
+  --bg: #160e0c; --surface: #201512; --surface-alt: #2a1c18; --border: #3a2823; --stage-glow: #24171a;
+}
+[data-theme="lightbox-light"][data-palette="ember"], [data-theme="lightbox-light"] [data-pal="ember"] {
+  --bg: #f6ece8; --surface: #ffffff; --surface-alt: #efe0d9; --border: #e2cbc2; --stage-glow: #ecdcd5;
+}
+
 /* Accent: one colour for the primary button, brand mark and signals. */
+[data-accent="coral"] { --accent: var(--acc-coral); --accent-ink: var(--acc-coral-ink); }
 [data-accent="blue"] { --accent: var(--acc-blue); --accent-ink: var(--acc-blue-ink); }
 [data-accent="violet"] { --accent: var(--acc-violet); --accent-ink: var(--acc-violet-ink); }
 [data-accent="pink"] { --accent: var(--acc-pink); --accent-ink: var(--acc-pink-ink); }
