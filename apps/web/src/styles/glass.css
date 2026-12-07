@@ -117,9 +117,9 @@
 [data-theme^="glass"] .pl-strip__acts .pl-iconbtn { border-radius: 50%; }
 [data-theme^="glass"] .pl-stat { border-radius: 18px; }
 
-/* Menus, sheets, drawers and the floating bars sit over busy content, so they are nearly opaque
-   frosted glass; the page must never show through their text. */
-html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer, .pl-tabs, .pl-abar, .pl-ehero__card) { background: var(--glass-sheen), var(--pop-tint); }
+/* A solid base prevents text underneath menus and dialogs from showing through. */
+html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer) { background: var(--glass-sheen), var(--surface); }
+html[data-theme^="glass"] :is(.pl-tabs, .pl-abar, .pl-ehero__card) { background: var(--glass-sheen), var(--pop-tint); }
 
 
 /* Setup controls: option cards, tiles and steppers sit pressed into the glass; the selected one lifts. */
