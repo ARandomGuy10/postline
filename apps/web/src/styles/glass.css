@@ -127,3 +127,6 @@ html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer, .pl-tabs, .pl-abar
 [data-theme^="glass"] :is(.pl-opt, .pl-tile)[aria-checked="true"] { background: var(--lift); box-shadow: var(--lift-shadow), inset 0 0 0 1.5px var(--accent); }
 [data-theme^="glass"] .pl-stepper button { background: var(--lift); box-shadow: var(--lift-shadow); }
 [data-theme^="glass"] .pl-accts__ico { background: var(--lift); box-shadow: var(--lift-shadow); }
+
+/* Inside a menu the hovered row is a flat tint, not a raised lozenge, so it never reads as a panel in a panel. */
+[data-theme^="glass"] .pl-pop .pl-item[data-active="true"] { background: color-mix(in srgb, var(--text) 9%, transparent); box-shadow: none; }
