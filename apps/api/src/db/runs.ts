@@ -40,12 +40,14 @@ export async function startRun(
     .bind(input.workspaceId, input.kind, input.projectId, since)
     .first();
   if (active) throw new ApiError(409, "run_active", "A run like this is already going. Wait for it to finish");
-  const engine = (await getSetting(env.DB, input.workspaceId, K.aiEngine)) === "anthropic";
-  if (engine && input.kind === "weekly") throw new ApiError(400, "not_supported", "Weekly learnings run on Claude Code routines for now");
+  const engineName = await getSetting(env.DB, input.workspaceId, K.aiEngine);
+  const engine = engineName === "anthropic";
+  const local = engineName === "local";
+  if ((engine || local) && input.kind === "weekly") throw new ApiError(400, "not_supported", "Weekly learnings run on Claude Code routines for now");
 
   const id = ulid();
   const now = new Date().toISOString();
-  const payload = { ...input.payload, kind: input.kind, projectId: input.projectId, runId: id };
+  const payload = { ...input.payload, kind: input.kind, projectId: input.projectId, runId: id, ...(local ? { engine: "local" } : {}) };
   await env.DB.prepare(
     `INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, ?, 'requested', ?, ?, ?)`,
   )
@@ -53,6 +55,8 @@ export async function startRun(
     .run();
 
   if (engine) return runWithEngine(env, id, input, payload, complete);
+  // Claude Code on the owner's computer: the run waits as "requested" until the runner claims it.
+  if (local) return (await getRun(env.DB, input.workspaceId, id))!;
 
   try {
     const fired = await client.fire(input.workspaceId, input.kind, payload);
@@ -105,11 +109,27 @@ export async function updateRun(
   return (await getRun(db, ws, id))!;
 }
 
+/**
+ * The runner on the owner's computer asks for the oldest queued run. Claiming
+ * is one UPDATE, so two runners can never take the same run.
+ */
+export async function claimLocalRun(db: D1Database, ws: string): Promise<RunRow | null> {
+  return db
+    .prepare(
+      `UPDATE runs SET status = 'running' WHERE id = (
+         SELECT id FROM runs WHERE workspace_id = ? AND status = 'requested' AND json_extract(input_json, '$.engine') = 'local'
+         ORDER BY started_at LIMIT 1
+       ) AND status = 'requested' RETURNING *`,
+    )
+    .bind(ws)
+    .first<RunRow>();
+}
+
 /** Cron: a run still "requested" after 2 hours never started properly. Runs across all workspaces. */
 export async function timeOutStaleRuns(db: D1Database, now = Date.now()): Promise<number> {
   const cutoff = new Date(now - 2 * 60 * 60 * 1000).toISOString();
   const res = await db
-    .prepare("UPDATE runs SET status = 'failed', error = 'No response from the routine within 2 hours', finished_at = ? WHERE status = 'requested' AND started_at < ?")
+    .prepare("UPDATE runs SET status = 'failed', error = 'Nothing picked this run up within 2 hours', finished_at = ? WHERE status = 'requested' AND started_at < ?")
     .bind(new Date(now).toISOString(), cutoff)
     .run();
   return res.meta.changes ?? 0;

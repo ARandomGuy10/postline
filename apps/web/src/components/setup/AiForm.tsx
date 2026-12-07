@@ -7,12 +7,21 @@ import "./setup.css";
 const OPTIONS = [
   { value: "anthropic" as const, label: "Anthropic API key", tag: "Recommended", detail: "Pay per use on your own key. Drafting a day of posts usually costs a few cents." },
   { value: "routines" as const, label: "Claude Code routines", detail: "Runs on your Claude plan instead. Needs three routines set up in claude.ai." },
+  { value: "local" as const, label: "Claude Code on your computer", detail: "Runs on your Claude plan with the Postline runner. Runs wait until your computer is on." },
 ];
 const KINDS: { kind: RoutineKind; label: string }[] = [
   { kind: "create", label: "Research and draft" },
   { kind: "rescore", label: "Rescore" },
   { kind: "weekly", label: "Weekly learnings" },
 ];
+
+function seenLabel(iso: string | null): string {
+  if (!iso) return "The runner hasn't checked in yet";
+  const mins = Math.round((Date.now() - Date.parse(iso)) / 60000);
+  if (mins < 2) return "Runner is on";
+  if (mins < 90) return `Runner last checked in ${mins} minutes ago`;
+  return `Runner last checked in ${new Date(iso).toLocaleString()}`;
+}
 
 export function AiForm({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: () => void; secondary?: React.ReactNode }) {
   const config = useConfig();
@@ -29,7 +38,8 @@ function AiFields({ submitLabel, onSaved, secondary }: { submitLabel: string; on
   const [error, setError] = useState<string | null>(null);
   const save = useSetupMutation(api.saveAi);
   const ready =
-    engine === "anthropic"
+    engine === "local" ? true
+    : engine === "anthropic"
       ? !!ai?.hasKey || key.trim().length >= 8
       : !!ids.create.trim() && (!!ai?.routines.create.hasToken || tokens.create.trim().length >= 8);
 
@@ -50,7 +60,12 @@ function AiFields({ submitLabel, onSaved, secondary }: { submitLabel: string; on
   return (
     <form className="pl-setupform" onSubmit={(e) => { e.preventDefault(); if (ready) submit(); }}>
       <OptionCards label="How Claude runs" value={engine} options={OPTIONS} onChange={setEngine} />
-      {engine === "anthropic" ? (
+      {engine === "local" ? (
+        <div className="pl-setupform__note">
+          <p>Start the runner on your computer and leave it open. It picks up runs from here and drafts them with Claude Code. Setup steps are in <code>runner/README.md</code>.</p>
+          <p className={ai?.localSeen && Date.now() - Date.parse(ai.localSeen) < 120_000 ? "is-ok" : undefined}>{seenLabel(ai?.localSeen ?? null)}</p>
+        </div>
+      ) : engine === "anthropic" ? (
         <SecretField
           label="API key"
           value={key}

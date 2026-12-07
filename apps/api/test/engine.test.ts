@@ -80,3 +80,36 @@ describe("drafting with the Anthropic API engine", () => {
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM runs").first<{ n: number }>())!.n).toBe(0);
   });
 });
+
+describe("runs for Claude Code on the owner's computer", () => {
+  beforeEach(async () => {
+    await env.DB.batch([env.DB.prepare("DELETE FROM post_events"), env.DB.prepare("DELETE FROM posts"), env.DB.prepare("DELETE FROM runs"), env.DB.prepare("DELETE FROM settings")]);
+    await putSetting(env.DB, WS, "ai.engine", "local");
+  });
+
+  it("queues the run without firing anything, then the runner claims it once", async () => {
+    const res = await call("/api/runs", { method: "POST", body: JSON.stringify({ kind: "create", projectId: NWT, count: 3 }) });
+    expect(res.status).toBe(201);
+    const { run } = (await res.json()) as { run: { id: string; status: string; session_url: string | null } };
+    expect(run).toMatchObject({ status: "requested", session_url: null });
+
+    const claim = await call("/agent/runs/claim", { method: "POST", actor: "routine" });
+    const body = (await claim.json()) as { run: { id: string; kind: string; projectId: string; payload: Record<string, unknown> } };
+    expect(body.run).toMatchObject({ id: run.id, kind: "create", projectId: NWT, payload: { count: 3, runId: run.id, engine: "local" } });
+    expect(await env.DB.prepare("SELECT status FROM runs WHERE id = ?").bind(run.id).first("status")).toBe("running");
+
+    const again = (await (await call("/agent/runs/claim", { method: "POST", actor: "routine" })).json()) as { run: unknown };
+    expect(again.run).toBeNull();
+    const cfg = (await (await call("/api/settings")).json()) as { ai: { localSeen: string | null } };
+    expect(cfg.ai.localSeen).toBeTruthy();
+  });
+
+  it("never hands a routine-fired run to the runner, and is closed to the browser", async () => {
+    await env.DB.prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES ('r1', 'default', ?, 'create', 'requested', 'me', '{}', ?)")
+      .bind(NWT, new Date().toISOString())
+      .run();
+    const body = (await (await call("/agent/runs/claim", { method: "POST", actor: "routine" })).json()) as { run: unknown };
+    expect(body.run).toBeNull();
+    expect((await call("/agent/runs/claim", { method: "POST" })).status).toBe(403);
+  });
+});

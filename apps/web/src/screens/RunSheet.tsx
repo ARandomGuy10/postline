@@ -25,6 +25,7 @@ export function RunSheet() {
           close();
           setFocus("");
           if (run.status === "done") toast(run.summary?.split(". ")[0] ?? "Drafts ready");
+          else if (!run.session_url && run.status === "requested") toast("Queued for your computer");
           else toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
         },
         onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? "A research run is already going for this project" : e.message, { error: true }),
