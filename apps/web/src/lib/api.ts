@@ -63,6 +63,13 @@ export interface Run {
   error: string | null;
 }
 
+export interface RunEvent {
+  seq: number;
+  at: string;
+  type: "note" | "search" | "fetch" | "api" | "tool" | "error" | "result";
+  text: string;
+}
+
 export interface Channel {
   accountId: string;
   projectId: string;
@@ -141,6 +148,7 @@ export const api = {
   activity: (project?: string) => request<Activity>(`/api/activity${qs({ project })}`),
   studio: (project: string) => request<Studio>(`/api/studio${qs({ project })}`),
   runs: (project?: string) => request<{ runs: Run[] }>(`/api/runs${qs({ project })}`),
+  run: (id: string) => request<{ run: Run; events: RunEvent[]; postCount: number }>(`/api/runs/${id}`),
   setup: () => request<SetupState>("/api/setup"),
   renameWorkspace: (name: string) => request<{ workspace: { name: string } }>("/api/workspace", { method: "PATCH", body: JSON.stringify({ name }) }),
   completeSetup: () => request<{ completed: true }>("/api/setup/complete", { method: "POST" }),

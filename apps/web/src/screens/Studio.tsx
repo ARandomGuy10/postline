@@ -12,11 +12,12 @@ const RUN_LABEL: Record<Run["kind"], string> = { create: "Research and drafts", 
 const STATUS: Record<Run["status"], string> = { requested: "Starting", running: "Running", done: "Done", failed: "Failed" };
 
 function RunRow({ run }: { run: Run }) {
+  const [, openLog] = useOverlayParam("runlog");
   return (
     <div className="pl-run">
       <time dateTime={run.started_at}>{fmtAgo(run.started_at)}</time>
       <span className="pl-run__what"><b>{RUN_LABEL[run.kind]}, {STATUS[run.status].toLowerCase()}</b>{run.summary ?? run.error ?? ""}</span>
-      {run.session_url ? <a href={run.session_url} target="_blank" rel="noreferrer noopener">Open<Icon name="external" size={14} /></a> : <span />}
+      <Button variant="ghost" size="sm" onClick={() => openLog(run.id)}>Steps</Button>
     </div>
   );
 }

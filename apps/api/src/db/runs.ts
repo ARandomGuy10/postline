@@ -125,6 +125,44 @@ export async function claimLocalRun(db: D1Database, ws: string): Promise<RunRow 
     .first<RunRow>();
 }
 
+export type RunEventType = "note" | "search" | "fetch" | "api" | "tool" | "error" | "result";
+export interface RunEvent { seq: number; at: string; type: RunEventType; text: string }
+
+/** Per run, so one chatty run can't fill the database. */
+export const MAX_RUN_EVENTS = 400;
+
+/**
+ * Appends events to a run's log, numbering them after the last one. Events past
+ * MAX_RUN_EVENTS are dropped; the return value says how many were kept.
+ */
+export async function addRunEvents(
+  db: D1Database,
+  ws: string,
+  runId: string,
+  events: { at: string; type: RunEventType; text: string }[],
+): Promise<number> {
+  if (!(await getRun(db, ws, runId))) throw new ApiError(404, "not_found", "Run not found");
+  const last = await db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM run_events WHERE run_id = ?").bind(runId).first<{ n: number }>();
+  const room = Math.max(0, MAX_RUN_EVENTS - (last?.n ?? 0));
+  const kept = events.slice(0, room);
+  if (!kept.length) return 0;
+  const insert = db.prepare("INSERT INTO run_events (run_id, seq, workspace_id, at, type, text) VALUES (?, ?, ?, ?, ?, ?)");
+  await db.batch(kept.map((e, i) => insert.bind(runId, (last?.n ?? 0) + i + 1, ws, e.at, e.type, e.text)));
+  return kept.length;
+}
+
+export async function listRunEvents(db: D1Database, ws: string, runId: string): Promise<RunEvent[]> {
+  return (
+    await db.prepare("SELECT seq, at, type, text FROM run_events WHERE workspace_id = ? AND run_id = ? ORDER BY seq").bind(ws, runId).all<RunEvent>()
+  ).results;
+}
+
+/** How many posts a run created, so a "done" run with nothing to show stands out. */
+export async function countRunPosts(db: D1Database, ws: string, runId: string): Promise<number> {
+  const row = await db.prepare("SELECT COUNT(*) AS n FROM posts WHERE workspace_id = ? AND run_id = ?").bind(ws, runId).first<{ n: number }>();
+  return row?.n ?? 0;
+}
+
 /** Cron: a run still "requested" after 2 hours never started properly. Runs across all workspaces. */
 export async function timeOutStaleRuns(db: D1Database, now = Date.now()): Promise<number> {
   const cutoff = new Date(now - 2 * 60 * 60 * 1000).toISOString();

@@ -12,7 +12,7 @@
   "scripts": {
     "lint": "eslint . && node scripts/check-css.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
-    "test": "npm run test --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present && node --test runner/runner.test.mjs",
     "check": "npm run lint && npm run typecheck && npm run build && npm test",
     "dev:api": "npm run dev -w @postline/api",
     "db:migrate:local": "npm run db:migrate:local -w @postline/api",

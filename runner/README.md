@@ -14,7 +14,7 @@ through the cloud routines (see `routines/README.md`).
    - Cloudflare dashboard > Zero Trust > Access > Service auth > Create service token. Copy the Client ID and Client Secret (the secret is shown once).
    - Zero Trust > Access > Applications > your Postline app > Policies > Add a policy with action **Service Auth** and include **Service Token** = the token you made.
    - Set the Worker variable `ROUTINE_ACCESS_CLIENT_ID` to the Client ID (Workers > postline > Settings > Variables, or `vars` in `apps/api/wrangler.live.jsonc`). Postline accepts only that token on `/agent`.
-4. In this repo: `cp runner/.env.example runner/.env` and fill in `POSTLINE_API`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. `runner/.env` is git-ignored.
+4. In this repo: `cp runner/.env.example runner/.env` and fill in `POSTLINE_API`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. `runner/.env` is git-ignored. `POSTLINE_PERMISSION_MODE` is `auto` (recommended) or `strict`.
 
 ## Run it
 
@@ -26,7 +26,16 @@ It checks for work every 20 seconds and logs each run. Ctrl+C stops it after the
 
 ## What Claude can do
 
-Each run starts `claude -p` in an empty temporary folder with `--permission-mode dontAsk`, allowing only `curl` (to call Postline's `/agent` API), web search and web fetch. It uses the same prompts as the cloud routines (`routines/create.md`, `routines/rescore.md`), so it can only write ideas, drafts and scores; Postline refuses anything else. A run is stopped after 30 minutes (`POSTLINE_RUN_MINUTES`).
+Each run starts `claude -p` in an empty temporary folder with only the Bash, web search and web fetch tools, the same prompts as the cloud routines (`routines/create.md`, `routines/rescore.md`), and your own Claude Code settings and hooks switched off (`--setting-sources project`), so a personal hook can't change what the run does.
+
+- **auto** (default, recommended): `--permission-mode auto`. Claude Code's safety check approves ordinary commands (curl, jq, a short script) and blocks risky ones.
+- **strict**: `--permission-mode dontAsk` with only `curl`, web search and web fetch allowed. Anything else is refused.
+
+Either way Postline itself only lets the runner write ideas, drafts, scores and run status; it can never approve, schedule or post. A run is stopped after 30 minutes (`POSTLINE_RUN_MINUTES`).
+
+## The run log
+
+The runner streams what Claude does (searches, pages read, Postline calls, notes, errors, the final result) to Postline as it happens. Open Studio, then a run's **Steps**, to watch it live or see why a run failed. The service token is removed from every line before it is sent. If Claude ends without reporting back to Postline, the run is marked failed with Claude's last output, instead of "done".
 
 ## Keep it running (optional, macOS)
 

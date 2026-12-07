@@ -1,0 +1,18 @@
+.pl-runlog { display: grid; gap: var(--space-3); }
+.pl-runlog__verdict { font-size: var(--text-lg); font-weight: var(--weight-medium); }
+.pl-runlog__verdict--negative { color: var(--negative); }
+.pl-runlog__verdict--positive { color: var(--positive); }
+.pl-runlog__meta { color: var(--text-faint); font-size: var(--text-sm); }
+.pl-runlog__error { color: var(--negative); font-size: var(--text-sm); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-runlog__summary { color: var(--text-sub); font-size: var(--text-sm); }
+.pl-runlog__link { display: inline-flex; align-items: center; gap: 4px; color: var(--text-sub); font-size: var(--text-sm); }
+.pl-runlog__steps { display: grid; list-style: none; margin: var(--space-2) 0 0; padding: 0; }
+.pl-runlog__step {
+  display: grid; grid-template-columns: 16px 64px minmax(0, 1fr); gap: 10px; align-items: start;
+  padding: 8px 0; border-top: 1px solid var(--border); font-size: var(--text-sm); color: var(--text-sub);
+}
+.pl-runlog__step svg { margin-top: 2px; color: var(--text-faint); }
+.pl-runlog__step time { color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.pl-runlog__step span { overflow-wrap: anywhere; white-space: pre-wrap; }
+.pl-runlog__step--error, .pl-runlog__step--error svg { color: var(--negative); }
+.pl-runlog__step--result span { color: var(--text); }

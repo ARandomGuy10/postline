@@ -5,7 +5,7 @@ import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
 import { accountInProject, listProjects, projectBy } from "../db/projects";
-import { getRun, listRuns, startRun } from "../db/runs";
+import { countRunPosts, getRun, listRunEvents, listRuns, startRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 
@@ -124,5 +124,7 @@ api.get("/runs", async (c) => {
 api.get("/runs/:id", async (c) => {
   const run = await getRun(c.env.DB, c.get("workspaceId"), c.req.param("id"));
   if (!run) throw notFound("Run");
-  return c.json({ run });
+  const ws = c.get("workspaceId");
+  const [events, postCount] = await Promise.all([listRunEvents(c.env.DB, ws, run.id), countRunPosts(c.env.DB, ws, run.id)]);
+  return c.json({ run, events, postCount });
 });
