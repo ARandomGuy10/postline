@@ -9,5 +9,11 @@ export default defineConfig({
     port: 5173,
     proxy: { "/api": "http://127.0.0.1:8787", "/health": "http://127.0.0.1:8787" },
   },
-  build: { outDir: "dist", sourcemap: true, chunkSizeWarningLimit: 700 },
+  build: {
+    outDir: "dist",
+    sourcemap: true,
+    chunkSizeWarningLimit: 700,
+    // Preserve both backdrop-filter spellings in the minified production stylesheet.
+    cssTarget: ["safari16.4", "chrome111", "firefox114"],
+  },
 });
