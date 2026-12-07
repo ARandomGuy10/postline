@@ -24,3 +24,7 @@
 .pl-chmatch__state { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-faint); flex: none; }
 .pl-chmatch__state.is-ok { color: var(--positive); }
 .pl-chmatch__note { margin: 0; color: var(--text-sub); font-size: var(--text-sm); line-height: 1.5; }
+
+.pl-setupform__note { display: grid; gap: var(--space-2); color: var(--text-sub); font-size: var(--text-sm); line-height: 1.5; }
+.pl-setupform__note p { margin: 0; }
+.pl-setupform__note .is-ok { color: var(--positive); }

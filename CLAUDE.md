@@ -22,6 +22,7 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - `apps/api`: Cloudflare Worker (Hono). `/api/*` for Surya (Access login), `/agent/*` for routines (Access service token), hourly cron. D1 migrations in `apps/api/migrations/`.
 - `apps/web`: React 19 + Vite + React Router + TanStack Query, served by the same Worker as static assets (`assets` in `wrangler.jsonc`). Screens in `src/screens`, the UI kit in `src/components/ui` (import from its `index.ts`), app-specific composites in `src/components`.
 - `routines/`: prompts pasted into claude.ai/code/routines.
+- `runner/`: `postline-runner.mjs`, which runs those prompts with Claude Code on the owner's computer for the "local" AI engine (claims queued runs from `POST /agent/runs/claim`).
 
 ## Commands
 - `npm install` (`.npmrc` sets legacy-peer-deps, needed for vitest's peers)

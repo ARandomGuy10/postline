@@ -5,7 +5,9 @@ import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
-import { createScheduledRun, updateRun } from "../db/runs";
+import { claimLocalRun, createScheduledRun, updateRun } from "../db/runs";
+import { putSetting } from "../db/settings";
+import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 import { applyScore } from "../lib/scoring";
@@ -145,6 +147,15 @@ agent.post("/runs", async (c) => {
   const ws = c.get("workspaceId");
   const projectId = body.projectId ? (await projectBy(c.env.DB, ws, body.projectId)).id : null;
   return c.json({ run: await createScheduledRun(c.env.DB, ws, body.kind, projectId) }, 201);
+});
+
+// The runner on the owner's computer (runner/postline-runner.mjs) polls this.
+// Each call also records that the runner is alive, for Settings > Claude.
+agent.post("/runs/claim", async (c) => {
+  const ws = c.get("workspaceId");
+  await putSetting(c.env.DB, ws, K.localSeen, new Date().toISOString());
+  const run = await claimLocalRun(c.env.DB, ws);
+  return c.json({ run: run ? { id: run.id, kind: run.kind, projectId: run.project_id, payload: JSON.parse(run.input_json ?? "{}") } : null });
 });
 
 agent.patch("/runs/:id", async (c) => {

@@ -8,11 +8,11 @@ export interface SetupState {
 }
 
 export type SchedulerProvider = "buffer" | "postiz" | "none";
-export type AiEngine = "anthropic" | "routines";
+export type AiEngine = "anthropic" | "routines" | "local";
 export type RoutineKind = "create" | "rescore" | "weekly";
 export interface WorkspaceConfig {
   scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean };
-  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
+  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
 export interface Project {

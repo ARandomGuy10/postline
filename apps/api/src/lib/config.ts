@@ -8,7 +8,7 @@ import { decryptSetting, encryptSetting } from "./secrets";
 
 export const SCHEDULERS = ["buffer", "postiz", "none"] as const;
 export type SchedulerProvider = (typeof SCHEDULERS)[number];
-export const AI_ENGINES = ["anthropic", "routines"] as const;
+export const AI_ENGINES = ["anthropic", "routines", "local"] as const;
 export type AiEngine = (typeof AI_ENGINES)[number];
 export const ROUTINE_KINDS = ["create", "rescore", "weekly"] as const;
 export type RoutineKind = (typeof ROUTINE_KINDS)[number];
@@ -22,6 +22,8 @@ export const K = {
   aiKey: "ai.apiKey",
   routineId: (k: RoutineKind) => `routines.${k}.id`,
   routineToken: (k: RoutineKind) => `routines.${k}.token`,
+  /** When the runner on the owner's computer last asked for work (ISO). */
+  localSeen: "local.lastSeen",
 } as const;
 
 /** What the browser may see: choices and whether each key is set, never the keys. */
@@ -40,6 +42,7 @@ export async function publicConfig(env: Env, ws: string) {
       engine,
       model: s[K.aiModel] ?? null,
       hasKey: has(K.aiKey),
+      localSeen: s[K.localSeen] ?? null,
       routines: Object.fromEntries(
         ROUTINE_KINDS.map((k) => [
           k,
@@ -61,6 +64,7 @@ export function schedulerReady(c: PublicConfig): boolean {
 
 export function aiReady(c: PublicConfig): boolean {
   if (c.ai.engine === "anthropic") return c.ai.hasKey;
+  if (c.ai.engine === "local") return true;
   if (c.ai.engine === "routines") return !!c.ai.routines.create.id && c.ai.routines.create.hasToken;
   return false;
 }
