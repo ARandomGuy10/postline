@@ -1,4 +1,5 @@
-.pl-setup { min-height: 100dvh; display: grid; place-items: start center; padding: clamp(var(--space-4), 8vh, 96px) var(--space-4) var(--space-7); }
+/* The card sits in the middle of the screen; a tall step grows from there and the page scrolls. */
+.pl-setup { min-height: 100dvh; display: grid; place-items: center; padding: var(--space-6) var(--space-4); }
 .pl-setup__card { width: min(100%, 480px); padding: var(--space-5) var(--space-5) var(--space-5); }
 .pl-setup__body { display: grid; gap: var(--space-4); animation: pl-setup-in var(--dur-med) var(--ease-out); }
 .pl-setup__top { display: flex; align-items: center; justify-content: space-between; margin-bottom: var(--space-3); }
@@ -11,6 +12,14 @@
 .pl-setup__checks [data-tone="todo"] { color: var(--caution); display: inline-flex; }
 .pl-setup__checkname { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .pl-setup__checkdetail { color: var(--text-faint); font-size: var(--text-sm); }
+
+/* Welcome */
+.pl-welcome__how { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3); }
+.pl-welcome__how li { display: flex; align-items: center; gap: var(--space-3); }
+.pl-welcome__how b { display: block; font-weight: var(--weight-bold); }
+.pl-welcome__how small { display: block; color: var(--text-sub); font-size: var(--text-sm); }
+.pl-welcome__ico { flex: none; width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; color: var(--accent); background: var(--lift); box-shadow: var(--lift-shadow); }
+.pl-welcome__time { align-self: center; color: var(--text-faint); font-size: var(--text-sm); }
 
 @keyframes pl-setup-in { from { opacity: 0; transform: translateY(6px); } }
 @media (max-width: 560px) { .pl-setup__card { padding: var(--space-4); } .pl-setup h1 { font-size: 24px; } }
