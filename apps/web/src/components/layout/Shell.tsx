@@ -80,7 +80,7 @@ export function Shell({ children }: { children?: ReactNode }) {
   const focus = pathname.startsWith(`${base}/review`);
   return (
     <div className="pl-shell" data-focus={focus || undefined}>
-      <nav className="pl-rail" aria-label="Main">
+      <nav className="pl-rail" aria-label="Main" data-menu-anchor>
         <BrandMark />
         <div className="pl-rail__proj"><ProjectSwitcher compact /></div>
         {NAV.map((n) => <IconLink key={n.to} to={`${base}/${n.to}`} icon={n.icon} label={n.label} />)}

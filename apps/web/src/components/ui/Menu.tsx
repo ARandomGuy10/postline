@@ -1,7 +1,7 @@
 import { cloneElement, useRef, useState, type ReactElement } from "react";
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, shift, useClick, useDismiss, useFloating, useInteractions,
-  useListNavigation, useRole, useTypeahead, type Placement,
+  useListNavigation, useRole, useTypeahead, type OffsetOptions, type Placement,
 } from "@floating-ui/react";
 import { Icon, type IconName } from "./Icon";
 import "./Floating.css";
@@ -11,6 +11,20 @@ export type MenuItem =
   | "separator";
 
 /** Overflow and action menus. Renders in a portal, flips up when there's no room, closes on outside press and Escape. */
+/**
+ * Gap between trigger and menu. A trigger inside a [data-menu-anchor] panel (the rail) opens beside the
+ * panel's outer edge, not beside the button, so the menu never sits on top of the panel.
+ */
+const clearAnchor: OffsetOptions = ({ elements, placement }) => {
+  const ref = elements.reference;
+  const anchor = ref instanceof Element ? ref.closest("[data-menu-anchor]") : null;
+  if (!anchor || !(ref instanceof Element)) return 6;
+  const a = anchor.getBoundingClientRect(), r = ref.getBoundingClientRect();
+  const side = placement.split("-")[0];
+  if (side !== "right" && side !== "left") return 6;
+  return Math.max(6, (side === "right" ? a.right - r.right : r.left - a.left) + 10);
+};
+
 export function Menu({ trigger, items, placement = "bottom-end" }: { trigger: ReactElement<Record<string, unknown>>; items: MenuItem[]; placement?: Placement }) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState<number | null>(null);
@@ -18,7 +32,7 @@ export function Menu({ trigger, items, placement = "bottom-end" }: { trigger: Re
   const labels = items.map((i) => (i === "separator" ? null : i.label));
   const { refs, floatingStyles, context } = useFloating({
     open, onOpenChange: setOpen, placement, whileElementsMounted: autoUpdate,
-    middleware: [offset(6), flip({ padding: 8 }), shift({ padding: 8 })],
+    middleware: [offset(clearAnchor), flip({ padding: 8 }), shift({ padding: 8 })],
   });
   const { getReferenceProps, getFloatingProps, getItemProps } = useInteractions([
     useClick(context), useDismiss(context), useRole(context, { role: "menu" }),
