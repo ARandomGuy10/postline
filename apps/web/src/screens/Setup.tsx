@@ -85,11 +85,12 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
         <div className="pl-setup__body">
           <Head step={step} />
           <h1>What are you posting about?</h1>
-          <p className="pl-setup__lead">One project per product or brand. You can add more later.</p>
+          <p className="pl-setup__lead">One project per product or brand. Tone, topics and posting rules can be set in Settings any time.</p>
           {current && setup.steps.project ? (
             <ProjectForm
               key={current.id}
               project={current}
+              quick
               submitLabel="Continue"
               secondary={back(1)}
               onSubmit={async (d) => {
@@ -100,6 +101,7 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
             />
           ) : (
             <ProjectForm
+              quick
               submitLabel="Create project"
               secondary={back(1)}
               onSubmit={async (d) => {

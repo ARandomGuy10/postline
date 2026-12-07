@@ -13,11 +13,13 @@ export interface ProjectDraft {
 const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 
 /**
- * The project questions from setup step 2. Creates a project when `project` is absent,
- * otherwise edits it. Only the first few questions show; the rest are folded.
+ * The project questions. Creates a project when `project` is absent, otherwise edits it.
+ * `quick` (setup) asks only for the name and website; everything else keeps its defaults
+ * and is edited later in Settings, where the first questions show and the rest are folded.
  */
-export function ProjectForm({ project, submitLabel, onSubmit, secondary }: {
+export function ProjectForm({ project, submitLabel, onSubmit, secondary, quick }: {
   project?: Project;
+  quick?: boolean;
   submitLabel: string;
   onSubmit: (d: ProjectDraft) => Promise<unknown>;
   secondary?: React.ReactNode;
@@ -61,26 +63,32 @@ export function ProjectForm({ project, submitLabel, onSubmit, secondary }: {
   return (
     <form className="pl-setupform" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <TextField label="Name" value={name} onChange={setName} placeholder="Your product or brand" max={60} />
-      <TextField label="What it is" value={about} onChange={setAbout} multiline rows={2} placeholder="One or two lines Claude can build every post on" max={500} />
-      <Field label="Tone">
-        <Segmented<Tone | "custom">
-          label="Tone"
-          value={tone}
-          options={[...TONES.map((t) => ({ value: t.value as Tone | "custom", label: t.label })), ...(tone === "custom" ? [{ value: "custom" as const, label: "Custom" }] : [])]}
-          onChange={setTone}
-        />
-      </Field>
-      <Field label="Posts per day">
-        <NumberStepper label="Posts per day" value={perDay} onChange={setPerDay} min={0} max={20} />
-      </Field>
-      <FoldRow label="More rules" value="Audience, topics, words to avoid, link">
-        <div className="pl-setupform__more">
-          <TextField label="Who it's for" value={audience} onChange={setAudience} placeholder="Freelancers in Europe juggling two currencies" max={500} />
-          <TextField label="Topics, one per line" value={themes} onChange={setThemes} multiline rows={3} />
-          <TextField label="Never say, one per line" value={banned} onChange={setBanned} multiline rows={3} />
-          <TextField label="Website" value={site} onChange={setSite} placeholder="https://" />
-        </div>
-      </FoldRow>
+      {quick ? (
+        <TextField label="Website" value={site} onChange={setSite} placeholder="https://" />
+      ) : (
+        <>
+          <TextField label="What it is" value={about} onChange={setAbout} multiline rows={2} placeholder="One or two lines Claude can build every post on" max={500} />
+          <Field label="Tone">
+            <Segmented<Tone | "custom">
+              label="Tone"
+              value={tone}
+              options={[...TONES.map((t) => ({ value: t.value as Tone | "custom", label: t.label })), ...(tone === "custom" ? [{ value: "custom" as const, label: "Custom" }] : [])]}
+              onChange={setTone}
+            />
+          </Field>
+          <Field label="Posts per day">
+            <NumberStepper label="Posts per day" value={perDay} onChange={setPerDay} min={0} max={20} />
+          </Field>
+          <FoldRow label="More rules" value="Audience, topics, words to avoid, link">
+            <div className="pl-setupform__more">
+              <TextField label="Who it's for" value={audience} onChange={setAudience} placeholder="The people you want to reach" max={500} />
+              <TextField label="Topics, one per line" value={themes} onChange={setThemes} multiline rows={3} />
+              <TextField label="Never say, one per line" value={banned} onChange={setBanned} multiline rows={3} />
+              <TextField label="Website" value={site} onChange={setSite} placeholder="https://" />
+            </div>
+          </FoldRow>
+        </>
+      )}
       {error && <p className="pl-setupform__error" role="alert">{error}</p>}
       <div className="pl-setupform__actions">
         {secondary ?? <span />}
