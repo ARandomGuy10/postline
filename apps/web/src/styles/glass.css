@@ -121,9 +121,6 @@
    frosted glass; the page must never show through their text. */
 html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer, .pl-tabs, .pl-abar, .pl-ehero__card) { background: var(--glass-sheen), var(--pop-tint); }
 
-/* Behind a sheet or dialog the page blurs, so the sheet reads as the only thing in front. */
-[data-theme^="glass"] .pl-scrim { backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
-[data-theme^="glass"][data-solid="true"] .pl-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Setup controls: option cards, tiles and steppers sit pressed into the glass; the selected one lifts. */
 [data-theme^="glass"] :is(.pl-opt, .pl-tile, .pl-stepper) { background: var(--well); box-shadow: var(--well-shadow); }
