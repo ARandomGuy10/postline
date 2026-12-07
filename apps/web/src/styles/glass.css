@@ -2,21 +2,22 @@
    Only layout-free properties change here (background, shadow, radius, blur); no
    element moves or changes order. Colours come from themes.css roles. */
 
-/* The wallpaper: the palette's three colours (themes.css) laid out by data-gradient.
+/* The wallpaper: the palette's three colours (themes.css) laid out by data-gradient and
+   pointed by the --wall-* variables that lib/theme.ts sets from the chosen angle.
    Declared on body and on Settings previews ([data-pal], [data-grad]) so each one
    resolves its own palette. */
 [data-theme^="glass"] :is(body, [data-pal], [data-grad]) {
   --wallpaper:
-    radial-gradient(60% 55% at 6% 0%, var(--w1), transparent 72%),
-    radial-gradient(55% 50% at 100% 18%, var(--w2), transparent 72%),
-    radial-gradient(70% 60% at 55% 108%, var(--w3), transparent 74%),
+    radial-gradient(60% 55% at var(--wall-x1, 6%) var(--wall-y1, 0%), var(--w1), transparent 72%),
+    radial-gradient(55% 50% at var(--wall-x2, 100%) var(--wall-y2, 18%), var(--w2), transparent 72%),
+    radial-gradient(70% 60% at var(--wall-x3, 55%) var(--wall-y3, 108%), var(--w3), transparent 74%),
     var(--bg);
 }
 [data-theme^="glass"][data-gradient="linear"] :is(body, [data-pal]), [data-theme^="glass"] [data-grad="linear"] {
-  --wallpaper: linear-gradient(150deg, var(--w1) 0%, var(--w2) 38%, var(--w3) 70%, var(--bg) 100%);
+  --wallpaper: linear-gradient(var(--wall-angle, 150deg), var(--w1) 0%, var(--w2) 38%, var(--w3) 70%, var(--bg) 100%);
 }
 [data-theme^="glass"][data-gradient="radial"] :is(body, [data-pal]), [data-theme^="glass"] [data-grad="radial"] {
-  --wallpaper: radial-gradient(120% 95% at 50% -12%, var(--w1) 0%, var(--w2) 32%, var(--w3) 58%, var(--bg) 88%);
+  --wallpaper: radial-gradient(120% 95% at var(--wall-rx, 50%) var(--wall-ry, -12%), var(--w1) 0%, var(--w2) 32%, var(--w3) 58%, var(--bg) 88%);
 }
 [data-theme^="glass"][data-gradient="solid"] :is(body, [data-pal]), [data-theme^="glass"] [data-grad="solid"] {
   --wallpaper: var(--bg);
@@ -27,16 +28,16 @@
 }
 
 /* Frosted panel: tint + sheen + lit rim + soft shadow. */
-[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar) {
+[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post) {
   background: var(--glass-sheen), var(--glass-tint);
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-color: transparent;
 }
-[data-theme^="glass"] :is(.pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar) { position: relative; }
+[data-theme^="glass"] :is(.pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar, .pl-week__post) { position: relative; }
 @media (min-width: 761px) { [data-theme^="glass"] .pl-abar { position: relative; } }
-[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar)::before {
+[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post)::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: var(--glass-rim);
   -webkit-mask: linear-gradient(var(--mask-solid) 0 0) content-box, linear-gradient(var(--mask-solid) 0 0);
@@ -58,7 +59,7 @@
 [data-theme^="glass"] .pl-rail .pl-projbtn--icon { width: 44px; height: 44px; border-radius: 22px; }
 
 /* Raised selection: the lit lozenge from the reference. */
-[data-theme^="glass"] :is(.pl-iconbtn[aria-current="page"], .pl-iconbtn[aria-pressed="true"], .pl-item[data-active="true"], .pl-seg__opt[aria-checked="true"], .pl-agent[aria-pressed="true"]) {
+[data-theme^="glass"] :is(.pl-iconbtn[aria-current="page"], .pl-iconbtn[aria-pressed="true"], .pl-item[data-active="true"], .pl-seg__opt[aria-checked="true"], .pl-tablist__tab[aria-selected="true"], .pl-agent[aria-pressed="true"]) {
   background: var(--lift); box-shadow: var(--lift-shadow); color: var(--text);
 }
 @media (hover: hover) {
@@ -86,6 +87,8 @@
 /* Wells: inputs, selects, segmented tracks sit pressed into the glass. */
 [data-theme^="glass"] :is(.pl-input, .pl-textarea, .pl-select, .pl-seg) { background: var(--well); box-shadow: var(--well-shadow); }
 [data-theme^="glass"] .pl-seg { border-radius: var(--radius-pill); padding: 4px; }
+[data-theme^="glass"] .pl-tablist { border-radius: var(--radius-pill); background: var(--glass-sheen), var(--glass-tint); box-shadow: var(--glass-shadow); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+[data-theme^="glass"] .pl-tablist__tab { border-radius: var(--radius-pill); }
 [data-theme^="glass"] .pl-seg__opt { border-radius: var(--radius-pill); padding: 6px var(--space-4); }
 
 /* Studio agents: glass nodes. */
@@ -108,7 +111,7 @@
 }
 
 /* Solid surfaces: panels go opaque, the wallpaper stays. */
-[data-solid="true"] :is(.pl-rail, .pl-look__controls, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-sess__bar) { background: var(--glass-tint); }
+[data-solid="true"] :is(.pl-rail, .pl-look__controls, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-sess__bar, .pl-ehero__card, .pl-week__post) { background: var(--glass-tint); }
 
 /* Search and new ideas sit in one glass pill; their buttons are round. */
 [data-theme^="glass"] .pl-strip__acts .pl-iconbtn { border-radius: 50%; }
@@ -116,10 +119,10 @@
 
 /* Menus, sheets, drawers and the floating bars sit over busy content, so they are nearly opaque
    frosted glass; the page must never show through their text. */
-html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer, .pl-tabs, .pl-abar) { background: var(--glass-sheen), var(--pop-tint); }
+html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer, .pl-tabs, .pl-abar, .pl-ehero__card) { background: var(--glass-sheen), var(--pop-tint); }
 
 /* Behind a sheet or dialog the page blurs, so the sheet reads as the only thing in front. */
-[data-theme^="glass"] .pl-scrim { backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); }
+[data-theme^="glass"] .pl-scrim { backdrop-filter: blur(16px) saturate(140%); -webkit-backdrop-filter: blur(16px) saturate(140%); }
 [data-theme^="glass"][data-solid="true"] .pl-scrim { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Setup controls: option cards, tiles and steppers sit pressed into the glass; the selected one lifts. */

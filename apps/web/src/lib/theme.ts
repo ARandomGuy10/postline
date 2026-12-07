@@ -54,9 +54,11 @@ export interface Appearance {
   gradient: Gradient;
   accent: Accent;
   surface: Surface;
+  /** Direction of the background gradient in degrees (0 = towards the top, clockwise). */
+  angle: number;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", palette: "graphite", gradient: "mesh", accent: "coral", surface: "frosted" };
+export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", palette: "graphite", gradient: "mesh", accent: "coral", surface: "frosted", angle: 150 };
 const KEY = "pl-appearance";
 const EVENT = "pl-appearance";
 
@@ -83,12 +85,41 @@ export function loadAppearance(): Appearance {
         gradient: oneOf(a.gradient, GRADIENTS, d.gradient),
         accent: oneOf(a.accent, ACCENTS, d.accent),
         surface: oneOf(a.surface ?? oldSurface, SURFACES, d.surface),
+        angle: normAngle(a.angle),
       };
     }
     const old = localStorage.getItem("pl-theme");
     if (old === "lightbox-light") return { ...d, style: "lightbox", mode: "light" };
   } catch { /* private mode or bad JSON */ }
   return d;
+}
+
+/** Whole degrees in 0..359; anything else falls back to the default. */
+export function normAngle(v: unknown): number {
+  return typeof v === "number" && Number.isFinite(v) ? ((Math.round(v) % 360) + 360) % 360 : DEFAULT_APPEARANCE.angle;
+}
+
+/**
+ * CSS variables that point the background along `angle`: the linear gradient's direction, the radial
+ * gradient's centre (where the light comes from) and the three mesh colour spots, turned around the middle.
+ * index.html has a copy of this for the first paint; keep them in step.
+ */
+export function angleVars(angle: number): Record<string, string> {
+  const r = (angle * Math.PI) / 180;
+  const d = ((angle - 150) * Math.PI) / 180;
+  const spot = (x: number, y: number): [number, number] => [50 + x * Math.cos(d) - y * Math.sin(d), 50 + x * Math.sin(d) + y * Math.cos(d)];
+  const pct = (n: number) => `${n.toFixed(1)}%`;
+  const vars: Record<string, string> = {
+    "--wall-angle": `${angle}deg`,
+    "--wall-rx": pct(50 - 56 * Math.sin(r)),
+    "--wall-ry": pct(50 + 56 * Math.cos(r)),
+  };
+  ([[-44, -50], [50, -32], [5, 58]] as const).forEach(([x, y], i) => {
+    const [px, py] = spot(x, y);
+    vars[`--wall-x${i + 1}`] = pct(px);
+    vars[`--wall-y${i + 1}`] = pct(py);
+  });
+  return vars;
 }
 
 const darkQuery = () => (typeof matchMedia === "function" ? matchMedia("(prefers-color-scheme: dark)") : null);
@@ -107,6 +138,8 @@ export function applyAppearance(a: Appearance) {
   el.accent = a.accent;
   el.glass = a.surface === "clear" ? "clear" : "tinted";
   el.solid = String(a.surface === "solid");
+  const style = document.documentElement.style;
+  for (const [k, v] of Object.entries(angleVars(a.angle))) style.setProperty(k, v);
 }
 
 let current: Appearance | null = null;

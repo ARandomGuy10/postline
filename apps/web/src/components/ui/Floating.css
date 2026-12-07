@@ -5,7 +5,8 @@
   animation: pl-pop-in var(--dur-fast) var(--ease-out);
   transform-origin: var(--pl-origin, top left);
 }
-@keyframes pl-pop-in { from { opacity: 0; transform: scale(0.97); } }
+/* Fade only: a scale here changes the size Floating UI measures, and the menu jumps once it settles. */
+@keyframes pl-pop-in { from { opacity: 0; } }
 .pl-item {
   display: flex; align-items: center; gap: var(--space-2); width: 100%; min-height: 36px; padding: 0 var(--space-3);
   border: 0; border-radius: 6px; background: transparent; color: var(--text); font: inherit; text-align: left; cursor: pointer;

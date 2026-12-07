@@ -1,0 +1,6 @@
+.pl-cal { max-width: none; display: flex; flex-direction: column; min-height: calc(100dvh - 92px); }
+.pl-cal__head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-5); }
+.pl-cal__head h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); }
+.pl-cal__nav { display: inline-flex; align-items: center; gap: var(--space-1); }
+.pl-cal__range { min-width: 150px; text-align: center; color: var(--text-sub); font-variant-numeric: tabular-nums; }
+@media (max-width: 760px) { .pl-cal { min-height: calc(100dvh - 140px); } }

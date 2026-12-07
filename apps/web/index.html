@@ -20,6 +20,16 @@
           if (a.accent) d.accent = a.accent;
           d.glass = surface === "clear" ? "clear" : "tinted";
           d.solid = String(surface === "solid");
+          // Same as angleVars() in src/lib/theme.ts.
+          var ang = typeof a.angle === "number" ? a.angle : 150, st = document.documentElement.style;
+          var r = ang * Math.PI / 180, dl = (ang - 150) * Math.PI / 180, pc = function (n) { return n.toFixed(1) + "%"; };
+          st.setProperty("--wall-angle", ang + "deg");
+          st.setProperty("--wall-rx", pc(50 - 56 * Math.sin(r)));
+          st.setProperty("--wall-ry", pc(50 + 56 * Math.cos(r)));
+          [[-44, -50], [50, -32], [5, 58]].forEach(function (p, i) {
+            st.setProperty("--wall-x" + (i + 1), pc(50 + p[0] * Math.cos(dl) - p[1] * Math.sin(dl)));
+            st.setProperty("--wall-y" + (i + 1), pc(50 + p[0] * Math.sin(dl) + p[1] * Math.cos(dl)));
+          });
         }
       } catch (e) {}
     </script>
