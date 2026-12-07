@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, useNavigate } from "react-router";
-import { BrandMark, Button, Icon, Sk, StepBars } from "../components/ui";
+import { APP_NAME } from "@postline/shared";
+import { BrandMark, Button, Icon, Sk, StepBars, type IconName } from "../components/ui";
 import { WorkspaceForm } from "../components/setup/WorkspaceForm";
 import { ProjectForm } from "../components/setup/ProjectForm";
 import { AccountsEditor } from "../components/setup/AccountsEditor";
@@ -11,11 +12,11 @@ import { api, type SetupState } from "../lib/api";
 import { useAccounts, useConfig, useProjects, useSetup, useSetupMutation } from "../lib/queries";
 import "./Setup.css";
 
-type Step = 1 | 2 | 3 | 4 | 5 | 6;
+type Step = 0 | 1 | 2 | 3 | 4 | 5 | 6;
 const TOTAL = 5;
 
-/** Where to pick up: the first step that isn't done yet. */
-const firstOpen = (s: SetupState): Step => (!s.steps.project ? (s.workspace.name === "Default" ? 1 : 2) : !s.steps.accounts ? 3 : !s.steps.scheduler ? 4 : !s.steps.ai ? 5 : 6);
+/** Where to pick up: the first step that isn't done yet. A fresh install starts at the welcome (0). */
+const firstOpen = (s: SetupState): Step => (!s.steps.project ? (s.workspace.name === "Default" ? 0 : 2) : !s.steps.accounts ? 3 : !s.steps.scheduler ? 4 : !s.steps.ai ? 5 : 6);
 
 /** First-run setup. Shown instead of the app until it is finished; skipped steps become to-dos on Today. */
 export function Setup() {
@@ -50,7 +51,7 @@ function Head({ step }: { step: Step }) {
   return (
     <div className="pl-setup__top">
       <BrandMark />
-      {step <= TOTAL && <StepBars step={step} total={TOTAL} />}
+      {step >= 1 && step <= TOTAL && <StepBars step={step} total={TOTAL} />}
     </div>
   );
 }
@@ -68,13 +69,15 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
   const done = () => finish.mutate(undefined, { onSuccess: () => setStep(6) });
 
   switch (step) {
+    case 0:
+      return <Welcome onStart={() => setStep(1)} />;
     case 1:
       return (
         <div className="pl-setup__body">
           <Head step={step} />
-          <h1>Let's set up your social desk</h1>
-          <p className="pl-setup__lead">Claude researches and drafts posts for each of your projects. You approve them, and your scheduler posts them. Setup takes about five minutes.</p>
-<WorkspaceForm initial={setup.workspace.name === "Default" ? "" : setup.workspace.name} busy={rename.isPending} onSubmit={(n) => rename.mutate(n, { onSuccess: () => setStep(2) })} />
+          <h1>Name your workspace</h1>
+          <p className="pl-setup__lead">It appears at the top of the app. Usually your company or your own name.</p>
+          <WorkspaceForm initial={setup.workspace.name === "Default" ? "" : setup.workspace.name} busy={rename.isPending} onSubmit={(n) => rename.mutate(n, { onSuccess: () => setStep(2) })} />
         </div>
       );
     case 2:
@@ -153,6 +156,35 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
     case 6:
       return <Done onGo={() => nav("/p/all/today", { replace: true })} />;
   }
+}
+
+const HOW: { icon: IconName; title: string; detail: string }[] = [
+  { icon: "studio", title: "Claude drafts", detail: "Researches your topics and writes posts for each account" },
+  { icon: "inbox", title: "You approve", detail: "Every post waits for you; edit, send back or reject" },
+  { icon: "calendar", title: "Your scheduler posts", detail: "Approved posts fill your open slots automatically" },
+];
+
+/** First screen of a fresh install: what the app does, then one button into setup. */
+function Welcome({ onStart }: { onStart: () => void }) {
+  return (
+    <div className="pl-setup__body pl-welcome">
+      <BrandMark />
+      <h1>Welcome to {APP_NAME}</h1>
+      <p className="pl-setup__lead">Your social desk, run by Claude and approved by you.</p>
+      <ol className="pl-welcome__how">
+        {HOW.map((h) => (
+          <li key={h.title}>
+            <span className="pl-welcome__ico"><Icon name={h.icon} size={18} /></span>
+            <span><b>{h.title}</b><small>{h.detail}</small></span>
+          </li>
+        ))}
+      </ol>
+      <div className="pl-setupform__actions">
+        <span className="pl-welcome__time">About five minutes</span>
+        <Button variant="primary" icon="arrow-right" onClick={onStart}>Get started</Button>
+      </div>
+    </div>
+  );
 }
 
 /** Accounts step footer: Continue needs at least one account, or the person can skip. */
