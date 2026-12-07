@@ -6,6 +6,7 @@ import { ProjectForm } from "../components/setup/ProjectForm";
 import { AccountsEditor } from "../components/setup/AccountsEditor";
 import { SchedulerForm } from "../components/setup/SchedulerForm";
 import { AiForm } from "../components/setup/AiForm";
+import { ChannelMatcher } from "../components/setup/ChannelMatcher";
 import { api, type SetupState } from "../lib/api";
 import { useAccounts, useConfig, useProjects, useSetup, useSetupMutation } from "../lib/queries";
 import "./Setup.css";
@@ -58,6 +59,7 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
   const nav = useNavigate();
   const projects = useProjects();
   const [projectId, setProjectId] = useState<string | null>(null);
+  const [matching, setMatching] = useState(false);
   const current = projectId ? projects.data?.find((p) => p.id === projectId) : projects.data?.at(-1);
   const rename = useSetupMutation(api.renameWorkspace);
   const create = useSetupMutation(api.createProject);
@@ -117,12 +119,26 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
         </div>
       );
     case 4:
+      if (matching) {
+        return (
+          <div className="pl-setup__body">
+            <Head step={step} />
+            <h1>Match your accounts</h1>
+            <p className="pl-setup__lead">We matched these by handle. Change any that are wrong.</p>
+            <ChannelMatcher />
+            <div className="pl-setupform__actions">
+              <Button variant="ghost" onClick={() => setMatching(false)}>Back</Button>
+              <Button variant="primary" onClick={() => setStep(5)}>Continue</Button>
+            </div>
+          </div>
+        );
+      }
       return (
         <div className="pl-setup__body">
           <Head step={step} />
           <h1>Connect your scheduler</h1>
           <p className="pl-setup__lead">Approved posts go to your scheduler, and it posts them. Nothing is posted without your approval.</p>
-          <SchedulerForm submitLabel="Continue" onSaved={() => setStep(5)} secondary={<Button variant="ghost" onClick={() => setStep(5)}>Skip for now</Button>} />
+          <SchedulerForm submitLabel="Continue" onSaved={(p) => (p === "none" ? setStep(5) : setMatching(true))} secondary={<Button variant="ghost" onClick={() => setStep(5)}>Skip for now</Button>} />
         </div>
       );
     case 5:

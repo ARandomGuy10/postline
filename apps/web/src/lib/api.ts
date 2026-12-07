@@ -46,6 +46,7 @@ export interface Post {
   updated_at: string;
 }
 
+export interface SchedulerChannel { id: string; platform: string; name: string; connected: boolean }
 export interface Account { id: string; project_id: string; platform: Platform; handle: string; scheduler_channel_id: string | null }
 export interface PostEvent { id: string; from_stage: Stage | null; to_stage: Stage; actor: "me" | "routine" | "system"; note: string | null; at: string }
 export interface Media { id: string; public_url: string; mime: string; width: number | null; height: number | null }
@@ -151,6 +152,11 @@ export const api = {
   addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>
     request<{ account: Account }>(`/api/projects/${projectId}/accounts`, { method: "POST", body: JSON.stringify(body) }),
   removeAccount: (id: string) => request<void>(`/api/accounts/${id}`, { method: "DELETE" }),
+  linkAccount: (id: string, schedulerChannelId: string | null) =>
+    request<{ account: Account }>(`/api/accounts/${id}`, { method: "PATCH", body: JSON.stringify({ schedulerChannelId }) }),
+  schedulerChannels: () => request<{ provider: SchedulerProvider; channels: SchedulerChannel[] }>("/api/scheduler/channels"),
+  matchChannels: () =>
+    request<{ provider: SchedulerProvider; channels: SchedulerChannel[]; matched: number; accounts: Account[] }>("/api/scheduler/match", { method: "POST" }),
   config: () => request<WorkspaceConfig>("/api/settings"),
   saveScheduler: (body: { provider: SchedulerProvider; url?: string; apiKey?: string }) =>
     request<WorkspaceConfig>("/api/settings/scheduler", { method: "PUT", body: JSON.stringify(body) }),

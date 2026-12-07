@@ -19,6 +19,7 @@ import {
 } from "../db/projects";
 import { AI_ENGINES, K, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
 import { ApiError } from "../lib/errors";
+import { matchByHandle, schedulerFor } from "../scheduler";
 import { parse, plainText } from "../lib/text";
 
 // First-run setup and everything it creates: the workspace name, projects,
@@ -156,6 +157,30 @@ setup.patch("/accounts/:id", async (c) => {
 setup.delete("/accounts/:id", async (c) => {
   await removeAccount(c.env.DB, c.get("workspaceId"), c.req.param("id"));
   return c.body(null, 204);
+});
+
+// Scheduler channels: what the connected scheduler can post to, and linking
+// accounts to them. Read live from the scheduler each time; nothing is cached.
+
+async function requireScheduler(c: { env: AppEnv["Bindings"]; get: (k: "workspaceId") => string }) {
+  const scheduler = await schedulerFor(c.env, c.get("workspaceId"));
+  if (!scheduler) throw new ApiError(409, "scheduler_not_configured", "Connect a scheduler first in Settings > Scheduler");
+  return scheduler;
+}
+
+setup.get("/scheduler/channels", async (c) => {
+  const scheduler = await requireScheduler(c);
+  return c.json({ provider: scheduler.name, channels: await scheduler.channels() });
+});
+
+/** Links every unlinked account whose handle matches a channel name on the same platform. */
+setup.post("/scheduler/match", async (c) => {
+  const ws = c.get("workspaceId");
+  const scheduler = await requireScheduler(c);
+  const [channels, accounts] = await Promise.all([scheduler.channels(), listAccounts(c.env.DB, ws)]);
+  const pairs = matchByHandle(accounts, channels);
+  for (const p of pairs) await updateAccount(c.env.DB, ws, p.accountId, { schedulerChannelId: p.channelId });
+  return c.json({ provider: scheduler.name, channels, matched: pairs.length, accounts: await listAccounts(c.env.DB, ws) });
 });
 
 // Scheduler and AI settings. Keys are write-only: GET says whether one is set.

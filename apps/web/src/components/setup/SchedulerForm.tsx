@@ -16,13 +16,13 @@ const KEY_HELP: Record<Exclude<SchedulerProvider, "none">, string> = {
   postiz: "In Postiz: Settings, then Public API.",
 };
 
-export function SchedulerForm({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: () => void; secondary?: React.ReactNode }) {
+export function SchedulerForm({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: (provider: SchedulerProvider) => void; secondary?: React.ReactNode }) {
   const config = useConfig();
   if (config.isPending) return <Sk h={220} />;
   return <SchedulerFields key={config.data?.scheduler.provider ?? "new"} submitLabel={submitLabel} onSaved={onSaved} secondary={secondary} />;
 }
 
-function SchedulerFields({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: () => void; secondary?: React.ReactNode }) {
+function SchedulerFields({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: (provider: SchedulerProvider) => void; secondary?: React.ReactNode }) {
   const config = useConfig().data;
   const [provider, setProvider] = useState<SchedulerProvider>(config?.scheduler.provider ?? "buffer");
   const [url, setUrl] = useState(config?.scheduler.url ?? "");
@@ -37,7 +37,7 @@ function SchedulerFields({ submitLabel, onSaved, secondary }: { submitLabel: str
     setError(null);
     save.mutate(
       { provider, ...(provider === "postiz" ? { url: url.trim() } : {}), ...(key.trim() ? { apiKey: key.trim() } : {}) },
-      { onSuccess: () => { setKey(""); onSaved?.(); }, onError: (e) => setError(e instanceof ApiError ? e.message : "Couldn't save. Try again") },
+      { onSuccess: () => { setKey(""); onSaved?.(provider); }, onError: (e) => setError(e instanceof ApiError ? e.message : "Couldn't save. Try again") },
     );
   };
 

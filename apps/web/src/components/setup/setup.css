@@ -18,3 +18,9 @@
 @media (max-width: 560px) {
   .pl-setupform__pair { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Channel matching */
+.pl-chmatch { display: grid; gap: var(--space-3); }
+.pl-chmatch__state { display: inline-flex; align-items: center; gap: var(--space-2); color: var(--text-faint); flex: none; }
+.pl-chmatch__state.is-ok { color: var(--positive); }
+.pl-chmatch__note { margin: 0; color: var(--text-sub); font-size: var(--text-sm); line-height: 1.5; }

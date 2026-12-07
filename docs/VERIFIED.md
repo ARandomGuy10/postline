@@ -42,3 +42,14 @@ Source: https://developers.cloudflare.com/cloudflare-one/access-controls/applica
 - Cloudflare now steers new projects to Workers with static assets rather than Pages. **Change from the spec:** one Worker serves both the dashboard (static assets, from milestone 2) and the API on one hostname. One deploy, one Access application, no CORS. Pages is not used.
 - npm 10 crashes resolving vitest's optional peers in this workspace; `.npmrc` sets `legacy-peer-deps=true`.
 - Free-tier figures (Workers 100k requests/day, 10 ms CPU; D1 5 GB and daily row caps; R2 10 GB) are taken from the spec. Re-check on the plans page during setup.
+
+## 2026-12-07
+
+### Scheduler adapters (`apps/api/src/scheduler/`)
+- Buffer: `account { organizations { id } }`, then `channels(input: { organizationId })` with `id name displayName service isDisconnected`; `createPost` input `channelId`, `text`, `schedulingType: automatic`, `mode: addToQueue | customScheduled` (+ `dueAt`), `assets: [{ image: { url } } | { video: { url } }]` (field shapes from the Buffer MCP tool schema, which mirrors the API). Still open: `post(input: { id })` and `deletePost(input: { id })` input names; check with a real key before the cron uses them.
+- Postiz (https://docs.postiz.com/public-api/introduction): base `https://api.postiz.com/public/v1` hosted, `https://<domain>/api/public/v1` self-hosted; `Authorization: <key>` with no Bearer; `GET /integrations` (`id name identifier profile disabled`); `POST /posts` returns `[{ postId, integration }]`; 30 requests an hour. Still open: `DELETE /posts/:id` and the list-posts state fields used by `status()`.
+- Account to channel matching: same platform and channel name equal to the handle (no @, any case), never two accounts on one channel.
+
+### AI engine (`apps/api/src/lib/ai-engine.ts`)
+- `@anthropic-ai/sdk` 1.17.0 runs in the Worker (adds ~365 KiB gzip to the bundle). Default model `claude-opus-5-5` (override with the `ai.model` setting), effort `medium`, structured output via `betaZodOutputFormat`, server-side refusal fallback (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) on models that accept it.
+- The engine runs inside the `/api/runs` request, not `waitUntil`, which stops 30 seconds after the response. Weekly learnings stay routine-only for now; no web research in the API engine yet.

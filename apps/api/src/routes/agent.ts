@@ -1,13 +1,14 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { computeScore, FORMATS, passesThreshold, scoreInputSchema } from "@postline/shared";
+import { FORMATS, scoreInputSchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
-import { createPost, editPost, getPost, setScore, transition, type PostRow } from "../db/posts";
+import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
 import { createScheduledRun, updateRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
+import { applyScore } from "../lib/scoring";
 
 // Routes for Claude routines (Access service token). A routine can create and
 // edit posts in research/draft, score them, and report run status. It can never
@@ -129,31 +130,7 @@ agent.patch("/posts/:id", async (c) => {
 
 agent.post("/posts/:id/score", async (c) => {
   const input = parse(scoreInputSchema, await c.req.json().catch(() => ({})));
-  const db = c.env.DB;
-  const ws = c.get("workspaceId");
-  const id = c.req.param("id");
-  const post = await getPost(db, ws, id);
-  if (!post) throw notFound("Post");
-  const project = await projectBy(db, ws, post.project_id);
-  const result = computeScore(input);
-  const set = { score: result.total, score_json: JSON.stringify(result) };
-
-  let updated: PostRow;
-  if (post.stage === "draft") {
-    updated = await transition(db, { workspaceId: ws, postId: id, to: "scored", actor: "routine", set });
-  } else if (post.stage === "scored" || post.stage === "review") {
-    // Rescore after an edit: update the score without moving the stage.
-    updated = await setScore(db, ws, post, set.score, set.score_json);
-  } else {
-    throw new ApiError(409, "invalid_transition", `Cannot score a post in ${post.stage}`);
-  }
-
-  let promoted = false;
-  if (updated.stage === "scored" && passesThreshold(result, project.score_threshold)) {
-    updated = await transition(db, { workspaceId: ws, postId: id, to: "review", actor: "system", note: `Score ${result.total} >= ${project.score_threshold}` });
-    promoted = true;
-  }
-  return c.json({ post: updated, score: result, promoted });
+  return c.json(await applyScore(c.env.DB, c.get("workspaceId"), c.req.param("id"), input));
 });
 
 const runPatch = z.object({

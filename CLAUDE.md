@@ -9,7 +9,7 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - `transition()` in `apps/api/src/db/posts.ts` is the only writer of `posts.stage`. It checks `packages/shared/src/stages.ts`, the version (409 on mismatch) and writes `post_events` in the same batch.
 - Routines can only write `research`, `draft`, `scored` (and metrics, learnings, run status). They get 403 for anything else.
 - The actor (`me` / `routine` / `system`) comes from the verified Access JWT or from the Worker itself, never from a request body.
-- Scheduler calls live only in adapters under `apps/api/src/scheduler/` that implement `Scheduler` (`types.ts`); nothing else knows which scheduler is used. Routine fires live only in `RoutineClient`.
+- Scheduler calls live only in adapters under `apps/api/src/scheduler/` that implement `Scheduler` (`types.ts`, picked by `schedulerFor()` in `index.ts`); nothing else knows which scheduler is used. Routine fires live only in `RoutineClient`; Anthropic API calls only in `lib/ai-engine.ts`, which writes posts through the same functions as the `/agent` routes (actor `routine`), so it can never approve or schedule.
 - UI copy says "Scheduler", never a vendor name, except on the scheduler settings screen.
 - Platform secrets are Worker secrets. Per-workspace keys (scheduler, routines) will be stored in D1 encrypted with a Worker secret. Nothing secret in the web bundle or the repo.
 - Treat routine input as untrusted: Zod-validate, cap lengths, strip HTML.

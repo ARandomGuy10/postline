@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Button, Field, Segmented, Select, Sheet, TextArea, toast } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useOverlayParam, useProject } from "../lib/project";
-import { useStartRun } from "../lib/queries";
+import { useConfig, useStartRun } from "../lib/queries";
 
 /** Ask Claude for a new batch of ideas and drafts, optionally with a focus. */
 export function RunSheet() {
@@ -12,6 +12,8 @@ export function RunSheet() {
   const [count, setCount] = useState(6);
   const [focus, setFocus] = useState("");
   const start = useStartRun();
+  // With an API key Claude writes inside the request, so Start waits for the drafts.
+  const direct = useConfig().data?.ai.engine === "anthropic";
   const pid = projectId || project?.id || projects[0]?.id || "";
   const close = () => setOpen(null);
 
@@ -22,7 +24,8 @@ export function RunSheet() {
         onSuccess: ({ run }) => {
           close();
           setFocus("");
-          toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
+          if (run.status === "done") toast(run.summary?.split(". ")[0] ?? "Drafts ready");
+          else toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
         },
         onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? "A research run is already going for this project" : e.message, { error: true }),
       },
@@ -33,7 +36,7 @@ export function RunSheet() {
       open={open === "1"}
       onClose={close}
       title="Run research"
-      footer={<><Button variant="ghost" onClick={close}>Cancel</Button><Button variant="primary" disabled={!pid || start.isPending} onClick={submit}>{start.isPending ? "Starting" : "Start"}</Button></>}
+      footer={<><Button variant="ghost" onClick={close}>Cancel</Button><Button variant="primary" disabled={!pid || start.isPending} onClick={submit}>{start.isPending ? (direct ? "Writing drafts" : "Starting") : "Start"}</Button></>}
     >
       <div style={{ display: "grid", gap: "var(--space-5)" }}>
         {projects.length > 1 && (
