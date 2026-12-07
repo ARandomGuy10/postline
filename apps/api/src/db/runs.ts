@@ -2,6 +2,9 @@ import { ulid } from "@postline/shared";
 import type { Env } from "../env";
 import { ApiError } from "../lib/errors";
 import { RoutineClient, type RoutineKind } from "../lib/routine-client";
+import { K } from "../lib/config";
+import { getSetting } from "./settings";
+import { completeFor, draftWithEngine, rescoreWithEngine, type Complete } from "../lib/ai-engine";
 
 export interface RunRow {
   id: string;
@@ -28,6 +31,7 @@ export async function startRun(
   env: Env,
   input: { workspaceId: string; projectId: string | null; kind: RoutineKind; requestedBy: string; payload: Record<string, unknown> },
   client = new RoutineClient(env),
+  complete?: Complete,
 ): Promise<RunRow> {
   const since = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
   const active = await env.DB.prepare(
@@ -36,6 +40,8 @@ export async function startRun(
     .bind(input.workspaceId, input.kind, input.projectId, since)
     .first();
   if (active) throw new ApiError(409, "run_active", "A run like this is already going. Wait for it to finish");
+  const engine = (await getSetting(env.DB, input.workspaceId, K.aiEngine)) === "anthropic";
+  if (engine && input.kind === "weekly") throw new ApiError(400, "not_supported", "Weekly learnings run on Claude Code routines for now");
 
   const id = ulid();
   const now = new Date().toISOString();
@@ -45,6 +51,8 @@ export async function startRun(
   )
     .bind(id, input.workspaceId, input.projectId, input.kind, input.requestedBy, JSON.stringify(payload), now)
     .run();
+
+  if (engine) return runWithEngine(env, id, input, payload, complete);
 
   try {
     const fired = await client.fire(input.workspaceId, input.kind, payload);
@@ -105,4 +113,42 @@ export async function timeOutStaleRuns(db: D1Database, now = Date.now()): Promis
     .bind(new Date(now).toISOString(), cutoff)
     .run();
   return res.meta.changes ?? 0;
+}
+
+/**
+ * The Anthropic API engine runs inside the request: the person waits while
+ * Claude writes (usually under a minute), then sees the result. waitUntil is
+ * capped at 30 seconds after the response, too short for a batch of drafts.
+ */
+async function runWithEngine(
+  env: Env,
+  id: string,
+  input: { workspaceId: string; projectId: string | null; kind: RoutineKind },
+  payload: Record<string, unknown>,
+  complete?: Complete,
+): Promise<RunRow> {
+  const ws = input.workspaceId;
+  try {
+    await env.DB.prepare("UPDATE runs SET status = 'running' WHERE id = ?").bind(id).run();
+    const llm = complete ?? (await completeFor(env, ws));
+    let summary: string;
+    if (input.kind === "create") {
+      const r = await draftWithEngine(
+        env,
+        ws,
+        { projectId: input.projectId!, runId: id, count: Number(payload.count ?? 6), focus: (payload.focus as string | null) ?? null },
+        llm,
+      );
+      summary = `${r.drafted} drafted${r.rewritten ? `, ${r.rewritten} rewritten` : ""}, ${r.passed} sent to review. ${r.summary}`.slice(0, 1000);
+    } else {
+      const r = await rescoreWithEngine(env, ws, String(payload.postId), llm);
+      summary = `Scored ${r.total}${r.promoted ? ", sent to review" : ""}`;
+    }
+    await env.DB.prepare("UPDATE runs SET status = 'done', summary = ?, finished_at = ? WHERE id = ?").bind(summary, new Date().toISOString(), id).run();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : "Unknown error";
+    await env.DB.prepare("UPDATE runs SET status = 'failed', error = ?, finished_at = ? WHERE id = ?").bind(message, new Date().toISOString(), id).run();
+    throw err;
+  }
+  return (await getRun(env.DB, ws, id))!;
 }
