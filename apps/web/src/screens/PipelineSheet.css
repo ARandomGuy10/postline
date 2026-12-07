@@ -1,0 +1,18 @@
+.pl-pipe { display: grid; gap: var(--space-5); }
+/* The fixed sequence, drawn as a lit track so the owner sees what a run does. */
+.pl-pipe__flow { display: flex; list-style: none; margin: 0; padding: 0; gap: 0; font-size: var(--text-xs); color: var(--text-sub); }
+.pl-pipe__flow li { flex: 1; position: relative; padding-top: 14px; text-align: center; }
+.pl-pipe__flow li::before {
+  content: ""; position: absolute; top: 3px; left: 50%; width: 8px; height: 8px; margin-left: -4px; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent), 0 0 12px color-mix(in srgb, var(--accent) 60%, transparent);
+}
+.pl-pipe__flow li + li::after {
+  content: ""; position: absolute; top: 6px; right: calc(50% + 8px); width: calc(100% - 16px); height: 2px; border-radius: 2px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--accent) 15%, transparent), color-mix(in srgb, var(--accent) 70%, transparent));
+}
+.pl-pipe__row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.pl-pipe__row b { display: block; font-weight: var(--weight-medium); }
+.pl-pipe__row small { color: var(--text-sub); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pl-pipe__days { display: flex; flex-wrap: wrap; gap: 6px; }
+.pl-pipe__pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-4); }
+.pl-pipe__note { color: var(--text-sub); font-size: var(--text-sm); margin-top: calc(-1 * var(--space-2)); }

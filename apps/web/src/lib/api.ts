@@ -1,4 +1,4 @@
-import type { Platform, ProjectRules, Stage } from "@postline/shared";
+import type { Pipeline, Platform, ProjectRules, Stage } from "@postline/shared";
 
 export interface SetupState {
   workspace: { name: string };
@@ -22,6 +22,7 @@ export interface Project {
   accent: string;
   score_threshold: number;
   rules: ProjectRules;
+  pipeline: Pipeline;
 }
 
 export interface Post {
@@ -156,6 +157,8 @@ export const api = {
     request<{ project: Project }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   updateProject: (id: string, body: { name?: string; rules?: ProjectRules; scoreThreshold?: number; accent?: string }) =>
     request<{ project: Project }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  savePipeline: (id: string, body: Pipeline & { scoreThreshold: number }) =>
+    request<{ pipeline: Pipeline; scoreThreshold: number }>(`/api/projects/${id}/pipeline`, { method: "PUT", body: JSON.stringify(body) }),
   archiveProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>
     request<{ account: Account }>(`/api/projects/${projectId}/accounts`, { method: "POST", body: JSON.stringify(body) }),

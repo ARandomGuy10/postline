@@ -89,6 +89,20 @@ export function useStartRun() {
   });
 }
 
+export function useSavePipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: Parameters<typeof api.savePipeline>[1] & { id: string }) => {
+      const { id, ...body } = v;
+      return api.savePipeline(id, body);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.projects });
+      void qc.invalidateQueries({ queryKey: ["studio"] });
+    },
+  });
+}
+
 export const useSetup = () => useQuery({ queryKey: ["setup"], queryFn: api.setup, staleTime: 60_000 });
 export const useConfig = () => useQuery({ queryKey: ["config"], queryFn: api.config, staleTime: 60_000 });
 
