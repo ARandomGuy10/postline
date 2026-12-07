@@ -31,8 +31,8 @@
 [data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post) {
   background: var(--glass-sheen), var(--glass-tint);
   box-shadow: var(--glass-shadow);
-  backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
   border-color: transparent;
 }
 [data-theme^="glass"] :is(.pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar, .pl-week__post) { position: relative; }
@@ -87,7 +87,7 @@
 /* Wells: inputs, selects, segmented tracks sit pressed into the glass. */
 [data-theme^="glass"] :is(.pl-input, .pl-textarea, .pl-select, .pl-seg) { background: var(--well); box-shadow: var(--well-shadow); }
 [data-theme^="glass"] .pl-seg { border-radius: var(--radius-pill); padding: 4px; }
-[data-theme^="glass"] .pl-tablist { border-radius: var(--radius-pill); background: var(--glass-sheen), var(--glass-tint); box-shadow: var(--glass-shadow); backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur); }
+[data-theme^="glass"] .pl-tablist { border-radius: var(--radius-pill); background: var(--glass-sheen), var(--glass-tint); box-shadow: var(--glass-shadow); -webkit-backdrop-filter: var(--glass-blur); backdrop-filter: var(--glass-blur); }
 [data-theme^="glass"] .pl-tablist__tab { border-radius: var(--radius-pill); }
 [data-theme^="glass"] .pl-seg__opt { border-radius: var(--radius-pill); padding: 6px var(--space-4); }
 
@@ -117,9 +117,16 @@
 [data-theme^="glass"] .pl-strip__acts .pl-iconbtn { border-radius: 50%; }
 [data-theme^="glass"] .pl-stat { border-radius: 18px; }
 
-/* A solid base prevents text underneath menus and dialogs from showing through. */
-html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer) { background: var(--glass-sheen), var(--surface); }
+/* Keep the foreground crisp while wallpaper colours blend through the overlay. */
 html[data-theme^="glass"] :is(.pl-tabs, .pl-abar, .pl-ehero__card) { background: var(--glass-sheen), var(--pop-tint); }
+html[data-theme^="glass"] :is(.pl-pop, .pl-sheet, .pl-drawer) {
+  background: var(--glass-sheen), var(--surface);
+}
+@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  html[data-theme^="glass"]:not([data-solid="true"]) :is(.pl-pop, .pl-sheet, .pl-drawer) {
+    background: var(--glass-sheen), color-mix(in srgb, var(--surface) 68%, transparent);
+  }
+}
 
 
 /* Setup controls: option cards, tiles and steppers sit pressed into the glass; the selected one lifts. */
