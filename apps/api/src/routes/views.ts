@@ -1,7 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
-import { computeCoverage } from "@postline/shared";
+import { computeCoverage, pipelineProblems, projectRulesSchema, readPipeline } from "@postline/shared";
 import { notFound } from "../lib/errors";
 import { aiReady, publicConfig, schedulerReady } from "../lib/config";
 
@@ -12,13 +12,13 @@ views.use("*", requireActor("me"));
 const DAY = 86_400_000;
 export const HORIZON_DAYS = 14;
 
-interface ProjectRow { id: string; name: string; slug: string; accent: string; rules_json: string }
+interface ProjectRow { id: string; name: string; slug: string; accent: string; rules_json: string; pipeline_json: string | null }
 
 async function projectsFor(db: D1Database, project: string | undefined): Promise<ProjectRow[]> {
   if (!project || project === "all") {
-    return (await db.prepare("SELECT id, name, slug, accent, rules_json FROM projects WHERE archived_at IS NULL ORDER BY created_at").all<ProjectRow>()).results;
+    return (await db.prepare("SELECT id, name, slug, accent, rules_json, pipeline_json FROM projects WHERE archived_at IS NULL ORDER BY created_at").all<ProjectRow>()).results;
   }
-  const row = await db.prepare("SELECT id, name, slug, accent, rules_json FROM projects WHERE (id = ? OR slug = ?) AND archived_at IS NULL").bind(project, project).first<ProjectRow>();
+  const row = await db.prepare("SELECT id, name, slug, accent, rules_json, pipeline_json FROM projects WHERE (id = ? OR slug = ?) AND archived_at IS NULL").bind(project, project).first<ProjectRow>();
   if (!row) throw notFound("Project");
   return [row];
 }
@@ -50,7 +50,7 @@ views.get("/today", async (c) => {
   const marks = ids.map(() => "?").join(",");
   const now = Date.now();
   const today = dateKey(now, c.env.DISPLAY_TZ);
-  const [accounts, queued, counts, review, failed, learning, next, totals] = await c.env.DB.batch([
+  const [accounts, queued, counts, review, failed, learning, next, totals, everRun] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT id, project_id, platform, handle, scheduler_channel_id FROM social_accounts WHERE active = 1 AND project_id IN (${marks}) ORDER BY created_at`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
@@ -63,6 +63,7 @@ views.get("/today", async (c) => {
     c.env.DB.prepare(
       `SELECT SUM(CASE WHEN stage = 'scheduled' THEN 1 ELSE 0 END) AS scheduled, ROUND(AVG(CASE WHEN stage = 'review' THEN score END)) AS avg_review FROM posts WHERE project_id IN (${marks})`,
     ).bind(...ids),
+    c.env.DB.prepare(`SELECT DISTINCT project_id FROM runs WHERE kind = 'create' AND project_id IN (${marks})`).bind(...ids),
   ]);
   const byProject = new Map(projects.map((p) => [p.id, p]));
   const n = (acc: string, stage: string) =>
@@ -101,6 +102,26 @@ views.get("/today", async (c) => {
 
   // Setup steps that were skipped stay here until they are done.
   const config = await publicConfig(c.env, c.get("workspaceId"));
+
+  // A new project's path to its first drafts: finish the pipeline, then try it once.
+  const ran = new Set((everRun!.results as { project_id: string }[]).map((r) => r.project_id));
+  for (const p of projects) {
+    const rules = projectRulesSchema.safeParse(JSON.parse(p.rules_json));
+    if (!rules.success) continue;
+    const problem = pipelineProblems(readPipeline(p.pipeline_json), rules.data)[0];
+    if (problem) {
+      const settings = problem.message.includes("project settings");
+      needs.push({
+        kind: "pipeline_not_ready", title: `${p.name}'s pipeline isn't ready`, detail: problem.message,
+        href: `/p/${p.slug}/studio?tab=${settings ? "project" : "pipeline"}`, action: settings ? "Add" : "Fix",
+      });
+    } else if (!ran.has(p.id) && aiReady(config)) {
+      needs.push({
+        kind: "first_run", title: `Try ${p.name}'s pipeline`, detail: "A test run writes one draft, so you see what Claude makes before it runs for real",
+        href: `/p/${p.slug}/studio?tab=pipeline`, action: "Open",
+      });
+    }
+  }
   if (!schedulerReady(config)) {
     needs.unshift({ kind: "setup_scheduler", title: "Connect your scheduler", detail: "Approved posts wait here until a scheduler can post them", href: "/p/all/settings#scheduler", action: "Connect" });
   }

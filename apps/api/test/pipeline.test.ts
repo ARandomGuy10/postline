@@ -76,3 +76,17 @@ describe("pipeline", () => {
     expect(await startScheduledRuns(local, new Date(MONDAY_0830_AMS.getTime() + 60 * 60 * 1000))).toBe(0);
   });
 });
+
+describe("today, for a new project", () => {
+  it("asks for what blocks the pipeline, then suggests a first test run", async () => {
+    await env.DB.prepare("DELETE FROM runs").run();
+    const rules = (await env.DB.prepare("SELECT rules_json FROM projects WHERE id = ?").bind(NWT).first<{ rules_json: string }>())!.rules_json;
+    const empty = JSON.stringify({ ...JSON.parse(rules), themes: [] });
+    await env.DB.prepare("UPDATE projects SET rules_json = ?, pipeline_json = NULL WHERE id = ?").bind(empty, NWT).run();
+    type Need = { kind: string; href: string };
+    const needs = async () => ((await (await call(`/api/today?project=${NWT}`)).json()) as { needs: Need[] }).needs;
+    expect((await needs()).find((n) => n.kind === "pipeline_not_ready")?.href).toContain("tab=project");
+    await env.DB.prepare("UPDATE projects SET rules_json = ? WHERE id = ?").bind(rules, NWT).run();
+    expect((await needs()).some((n) => n.kind === "pipeline_not_ready")).toBe(false);
+  });
+});

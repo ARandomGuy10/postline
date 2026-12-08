@@ -5,7 +5,7 @@ import { useOverlayParam, useProject } from "../lib/project";
 import { useToday } from "../lib/queries";
 import "./Today.css";
 
-const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "alert", sent_back: "back" };
+const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "alert", sent_back: "back", pipeline_not_ready: "flow", first_run: "play" };
 
 export function Today() {
   const { slug, project, projects } = useProject();
