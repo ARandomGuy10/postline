@@ -11,7 +11,7 @@ export type SchedulerProvider = "buffer" | "postiz" | "none";
 export type AiEngine = "anthropic" | "routines" | "local";
 export type RoutineKind = "create" | "rescore" | "weekly";
 export interface WorkspaceConfig {
-  scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean };
+  scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean; autoSend: boolean };
   ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
@@ -89,7 +89,7 @@ export interface Channel {
   days: { date: string; slots: number; scheduled: number; approved: number }[];
   coveredUntil: string | null;
 }
-export interface Need { kind: "unconnected" | "run_failed" | "sent_back" | "setup_scheduler" | "setup_ai" | "pipeline_not_ready" | "first_run"; title: string; detail: string; href: string; action: string }
+export interface Need { kind: "unconnected" | "run_failed" | "sent_back" | "setup_scheduler" | "setup_ai" | "pipeline_not_ready" | "first_run" | "auto_send_off"; title: string; detail: string; href: string; action: string }
 export interface UpNext { id: string; project_id: string; account_id: string | null; format: Post["format"]; hook: string; scheduled_at: string }
 export interface Today {
   today: string;
@@ -179,6 +179,7 @@ export const api = {
   config: () => request<WorkspaceConfig>("/api/settings"),
   saveScheduler: (body: { provider: SchedulerProvider; url?: string; apiKey?: string }) =>
     request<WorkspaceConfig>("/api/settings/scheduler", { method: "PUT", body: JSON.stringify(body) }),
+  saveAutoSend: (on: boolean) => request<WorkspaceConfig>("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on }) }),
   saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
   startRun: (body: { kind: "create"; projectId: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>

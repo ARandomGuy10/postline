@@ -42,3 +42,9 @@ export async function settingsFor(db: D1Database, ws: string): Promise<Record<st
 export async function deleteSetting(db: D1Database, ws: string, key: string): Promise<void> {
   await db.prepare("DELETE FROM settings WHERE workspace_id = ? AND key = ?").bind(ws, key).run();
 }
+
+/** Workspaces where a setting has this value, for the cron. */
+export async function workspacesWith(db: D1Database, key: string, value: string): Promise<string[]> {
+  const { results } = await db.prepare("SELECT workspace_id FROM settings WHERE key = ? AND value = ?").bind(key, value).all<{ workspace_id: string }>();
+  return results.map((r) => r.workspace_id);
+}

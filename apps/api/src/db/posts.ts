@@ -215,3 +215,41 @@ export async function setScore(db: D1Database, ws: string, post: PostRow, score:
   if (!res.meta.changes) throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");
   return { ...post, score, score_json: scoreJson, version: post.version + 1, updated_at: now };
 }
+
+export interface Sendable {
+  id: string;
+  version: number;
+  format: string;
+  body: string;
+  channel_id: string;
+  media: string | null;
+}
+
+/**
+ * Approved posts that can go to the scheduler now: their account is matched to
+ * a scheduler channel, and an image or video post has its media attached.
+ * Threads wait until the scheduler adapters can post them.
+ */
+export async function sendablePosts(db: D1Database, ws: string, limit = 20): Promise<Sendable[]> {
+  const { results } = await db
+    .prepare(
+      `SELECT p.id, p.version, p.format, p.body, a.scheduler_channel_id AS channel_id,
+              (SELECT GROUP_CONCAT(m.public_url, ' ') FROM media m WHERE m.post_id = p.id) AS media
+       FROM posts p JOIN social_accounts a ON a.id = p.account_id
+       WHERE p.workspace_id = ? AND p.stage = 'approved' AND a.active = 1 AND a.scheduler_channel_id IS NOT NULL
+         AND p.format <> 'thread'
+       ORDER BY p.updated_at LIMIT ?`,
+    )
+    .bind(ws, limit)
+    .all<Sendable>();
+  return results.filter((r) => r.format === "text" || !!r.media);
+}
+
+/** Posts sitting in the scheduler, to check whether they went out. */
+export async function postsInScheduler(db: D1Database, ws: string, limit = 50): Promise<{ id: string; version: number; scheduler_post_id: string }[]> {
+  const { results } = await db
+    .prepare("SELECT id, version, scheduler_post_id FROM posts WHERE workspace_id = ? AND stage = 'scheduled' AND scheduler_post_id IS NOT NULL ORDER BY scheduled_at LIMIT ?")
+    .bind(ws, limit)
+    .all<{ id: string; version: number; scheduler_post_id: string }>();
+  return results;
+}

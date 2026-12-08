@@ -189,6 +189,14 @@ const secret = z.string().trim().min(8).max(500);
 
 setup.get("/settings", async (c) => c.json(await publicConfig(c.env, c.get("workspaceId"))));
 
+// Sending approved posts to the scheduler is off until the owner switches it on.
+setup.put("/settings/auto-send", async (c) => {
+  const body = parse(z.object({ on: z.boolean() }), await json(c));
+  const ws = c.get("workspaceId");
+  await putSetting(c.env.DB, ws, K.autoSend, body.on ? "on" : "off");
+  return c.json(await publicConfig(c.env, ws));
+});
+
 setup.put("/settings/scheduler", async (c) => {
   const body = parse(
     z.object({
