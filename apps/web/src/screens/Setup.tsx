@@ -85,7 +85,7 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
         <div className="pl-setup__body">
           <Head step={step} />
           <h1>What are you posting about?</h1>
-          <p className="pl-setup__lead">One project per product or brand. Tone, topics and posting rules can be set in Settings any time.</p>
+          <p className="pl-setup__lead">One project per product or brand. Claude researches the themes you give here. Voice and rules can be changed in Studio any time.</p>
           {current && setup.steps.project ? (
             <ProjectForm
               key={current.id}
@@ -205,6 +205,9 @@ function Done({ onGo }: { onGo: () => void }) {
   const setup = useSetup().data;
   const config = useConfig().data;
   const projects = useProjects().data ?? [];
+  const nav = useNavigate();
+  // The pipeline is worth opening only when Claude is connected and there's a project to run.
+  const first = setup?.steps.ai && projects.length === 1 ? projects[0]! : null;
   const rows = [
     { label: projects.length === 1 ? projects[0]!.name : `${projects.length} projects`, ok: !!setup?.steps.project, detail: `${setup?.counts.accounts ?? 0} ${setup?.counts.accounts === 1 ? "account" : "accounts"}` },
     { label: "Scheduler", ok: !!setup?.steps.scheduler, detail: setup?.steps.scheduler ? (config?.scheduler.provider === "none" ? "Later" : "Connected") : "Not yet" },
@@ -214,7 +217,7 @@ function Done({ onGo }: { onGo: () => void }) {
     <div className="pl-setup__body">
       <div className="pl-setup__top"><BrandMark /></div>
       <h1>You're set up</h1>
-      <p className="pl-setup__lead">Anything you skipped waits for you at the top of Today, and everything here can be changed in Settings.</p>
+      <p className="pl-setup__lead">{first ? `${first.name} starts with the basic steps: research, angles, drafts, checks, then you. Try it once with a single draft to see what Claude makes.` : "Anything you skipped waits for you at the top of Today."}</p>
       <ul className="pl-setup__checks">
         {rows.map((r) => (
           <li key={r.label}>
@@ -225,8 +228,12 @@ function Done({ onGo }: { onGo: () => void }) {
         ))}
       </ul>
       <div className="pl-setupform__actions">
-        <span />
-        <Button variant="primary" icon="arrow-right" onClick={onGo}>Go to Today</Button>
+        {first ? <Button variant="ghost" onClick={onGo}>Go to Today</Button> : <span />}
+        {first ? (
+          <Button variant="primary" icon="flow" onClick={() => nav(`/p/${first.slug}/studio?tab=pipeline`, { replace: true })}>Open your pipeline</Button>
+        ) : (
+          <Button variant="primary" icon="arrow-right" onClick={onGo}>Go to Today</Button>
+        )}
       </div>
     </div>
   );

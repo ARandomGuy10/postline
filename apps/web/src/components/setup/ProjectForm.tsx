@@ -1,6 +1,6 @@
 import { useState } from "react";
 import type { ProjectRules } from "@postline/shared";
-import { Button, Field, FoldRow, NumberStepper, Segmented, TextField } from "../ui";
+import { Button, Field, FoldRow, NumberStepper, Segmented, TagInput, TextField } from "../ui";
 import { TONES, toneOf, type Tone } from "../../lib/platforms";
 import { ApiError, type Project } from "../../lib/api";
 import "./setup.css";
@@ -14,8 +14,8 @@ const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 
 /**
  * The project questions. Creates a project when `project` is absent, otherwise edits it.
- * `quick` (setup) asks only for the name and website; everything else keeps its defaults
- * and is edited later in Settings, where the first questions show and the rest are folded.
+ * `quick` (setup) asks for the name, what it is, its themes and the website: enough for the
+ * first research run. Everything else keeps its defaults and is edited later in Studio.
  */
 export function ProjectForm({ project, submitLabel, onSubmit, secondary, quick }: {
   project?: Project;
@@ -64,7 +64,13 @@ export function ProjectForm({ project, submitLabel, onSubmit, secondary, quick }
     <form className="pl-setupform" onSubmit={(e) => { e.preventDefault(); void submit(); }}>
       <TextField label="Name" value={name} onChange={setName} placeholder="Your product or brand" max={60} />
       {quick ? (
-        <TextField label="Website" value={site} onChange={setSite} placeholder="https://" />
+        <>
+          <TextField label="What it is" value={about} onChange={setAbout} multiline rows={2} placeholder="One or two lines, like: a budgeting app for people paid in two currencies" max={500} />
+          <Field label="Themes to post about">
+            <TagInput label="Themes to post about" value={lines(themes)} onChange={(v) => setThemes(v.join("\n"))} placeholder="Type a theme and press Enter" max={30} />
+          </Field>
+          <TextField label="Website" value={site} onChange={setSite} placeholder="https://" />
+        </>
       ) : (
         <>
           <TextField label="What it is" value={about} onChange={setAbout} multiline rows={2} placeholder="One or two lines Claude can build every post on" max={500} />
