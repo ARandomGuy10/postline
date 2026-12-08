@@ -2,6 +2,7 @@
 // which pipeline stage it is in, what each stage has done so far, and a readable feed.
 // The runner only knows tool calls, so stages are inferred from them: web searches and
 // page reads are Research, POST /agent/posts is Write, /score is Score, the end is Review.
+import { STEP_INFO, type StepKind, type StepType } from "@postline/shared";
 import type { Run, RunEvent, RunPost } from "./api";
 
 export const RUN_STAGES = [
@@ -24,11 +25,19 @@ export interface LiveItem {
   pass?: boolean;
   /** Which search, draft or score this is (0-based, per kind), so a visual can give each its own slot. */
   index?: number;
+  /** The run step this belongs to, when Claude reported it; the feed groups by it. */
+  head?: string;
 }
 export interface StageView {
   state: "done" | "now" | "todo";
   status: string;
   secs: number | null;
+}
+/** One row of the live rail when the run carries its pipeline: Connect, the run's own steps, then Review. */
+export interface RailStep extends StageView {
+  key: string;
+  label: string;
+  kind: StepKind | "connect";
 }
 export interface RunView {
   stage: number;
@@ -37,6 +46,10 @@ export interface RunView {
   failed: boolean;
   elapsed: number;
   stages: StageView[];
+  /** What the run is doing now, in a few words: the reported step's name, or the stage's verb. */
+  nowLabel: string;
+  /** The run's own pipeline steps, or null for runs started before pipelines (the rail then shows the five stages). */
+  rail: RailStep[] | null;
   counts: { searches: number; pages: number; drafts: number; scored: number; passed: number; target: number };
   items: LiveItem[];
   sources: string[];
@@ -145,6 +158,8 @@ export function deriveRun(run: Run, events: RunEvent[], posts: RunPost[], o: { t
     const secs = !from ? null : state === "done" ? (to ? secsBetween(from, to) : null) : i === 4 ? null : secsBetween(from, end);
     return { state, status: state === "todo" ? NEXT[i]! : status[i]!, secs };
   });
+  const rail = buildRail(run, events, items, { stage, going, failed, end, status, stages });
+
   const frac = [run.status === "requested" ? 0.1 : 0.5, Math.min(1, (searches + pages) / 8), drafts / Math.max(1, target), scored / Math.max(1, drafts), 1][stage]!;
 
   return {
@@ -154,11 +169,78 @@ export function deriveRun(run: Run, events: RunEvent[], posts: RunPost[], o: { t
     failed,
     elapsed: secsBetween(run.started_at, end),
     stages,
+    rail,
+    nowLabel: (rail?.some((r) => r.key !== "connect" && r.key !== "review" && r.state === "now" && r.secs != null && events.some((e) => e.step === r.key)) && rail.find((r) => r.state === "now")?.label) || RUN_STAGES[stage]!.verb,
     counts: { searches, pages, drafts, scored, passed, target },
     items,
     sources: items.filter((i) => i.kind === "search").map((i) => i.text),
     drafts: written.map((p) => ({ hook: p.hook, score: p.score, pass: p.score == null ? null : p.score >= o.threshold })),
   };
+}
+
+// Which coarse stage a step's work shows up in. Ideas happen before the first draft is posted, so they count as research.
+const COARSE: Record<StepKind, number> = { research: 1, ideas: 1, create: 2, check: 3, you: 4, publish: 4 };
+
+function runStepsOf(run: Run): { id: string; type: StepType; name: string }[] | null {
+  try {
+    const steps = run.input_json ? (JSON.parse(run.input_json) as { steps?: unknown }).steps : null;
+    return Array.isArray(steps) && steps.length ? (steps as { id: string; type: StepType; name: string }[]).filter((x) => x.type in STEP_INFO) : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * The rail for a run that carries its pipeline. When Claude reports steps, the rail follows the
+ * reports exactly; otherwise each step lights up with the coarse stage its kind belongs to.
+ */
+function buildRail(
+  run: Run,
+  events: RunEvent[],
+  items: LiveItem[],
+  c: { stage: number; going: boolean; failed: boolean; end: number; status: string[]; stages: StageView[] },
+): RailStep[] | null {
+  const steps = runStepsOf(run);
+  if (!steps) return null;
+  const firstAt = new Map<string, string>();
+  for (const e of events) if (e.step && !firstAt.has(e.step) && steps.some((s) => s.id === e.step)) firstAt.set(e.step, e.at);
+  const reported = firstAt.size > 0;
+  const lastReported = reported ? steps.reduce((acc, s, i) => (firstAt.has(s.id) ? i : acc), -1) : -1;
+
+  // Feed headings follow the reported step.
+  if (reported) {
+    const bySeq = new Map(events.map((e) => [e.seq, e.step]));
+    let cur: string | undefined;
+    for (const it of items) {
+      const st = bySeq.get(it.seq);
+      if (st) cur = steps.find((s) => s.id === st)?.name ?? cur;
+      if (cur && it.stage > 0 && it.stage < 4) it.head = cur;
+    }
+    // The heading already says which step started, so the "Starting ..." report itself is dropped.
+    for (let k = items.length - 1; k >= 0; k--) if (bySeq.get(items[k]!.seq) && /^Starting\b/.test(items[k]!.text)) items.splice(k, 1);
+  }
+
+  const finished = run.status === "done";
+  const body: RailStep[] = steps.map((s, i) => {
+    const kind = STEP_INFO[s.type].kind;
+    const coarse = COARSE[kind];
+    let state: StageView["state"];
+    if (finished) state = "done";
+    else if (reported) state = i < lastReported ? "done" : i === lastReported ? "now" : "todo";
+    else state = coarse < c.stage ? "done" : coarse === c.stage ? "now" : "todo";
+    const from = firstAt.get(s.id);
+    const next = steps.slice(i + 1).map((x) => firstAt.get(x.id)).find(Boolean);
+    const secs = from ? ((next ? new Date(next).getTime() : state === "now" ? c.end : new Date(from).getTime()) - new Date(from).getTime()) / 1000 : (c.stages[coarse]?.secs ?? null);
+    // Only research, writing and scoring have counts of their own; other steps say what they do.
+    const counted = kind === "research" || kind === "create" || kind === "check";
+    const status = state === "todo" || !counted ? STEP_INFO[s.type].desc : c.status[coarse] ?? "";
+    const time = state === "todo" ? null : reported ? (from ? Math.max(0, secs ?? 0) : null) : state === "now" ? secs : null;
+    return { key: s.id, label: s.name, kind, state, status, secs: time };
+  });
+  const connect: RailStep = { key: "connect", label: "Connect", kind: "connect", ...c.stages[0]! };
+  if (reported && connect.state === "now") connect.state = "done";
+  const review: RailStep = { key: "review", label: "Your review", kind: "you", ...c.stages[4]! };
+  return [connect, ...body, review];
 }
 
 /** "0:42", "12:05", "1:02:10" */

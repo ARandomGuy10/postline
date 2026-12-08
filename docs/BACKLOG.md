@@ -8,7 +8,6 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 
 - **Pipeline over MCP.** Tools for an owner's Claude session: get, validate and save a pipeline, update project settings, start a run, read a run. Own token, revocable in Settings; never approve, schedule or post.
 - **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
-- **Per-step progress.** Claude reports when each step starts and finishes, so the live rail lights up per step instead of guessing from tool calls.
 - **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
 - **Template picker for a new project** in setup, and "describe the pipeline in a sentence".
 - **Pipeline history.** Keep earlier saves so an agent's change can be undone.

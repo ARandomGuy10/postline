@@ -23,6 +23,14 @@ describe("run log", () => {
     expect((body as unknown as { posts: unknown[] }).posts).toEqual([]);
   });
 
+  it("keeps the step Claude reports, and refuses a malformed one", async () => {
+    const run = await createScheduledRun(env.DB, WS, "create", NWT);
+    expect((await post(run.id, [{ at, type: "note", text: "Starting Web research", step: "web-1" }])).status).toBe(200);
+    expect((await post(run.id, [{ at, type: "note", text: "x", step: "no spaces please" }])).status).toBe(400);
+    const body = (await (await call(`/api/runs/${run.id}`)).json()) as { events: { step: string | null }[] };
+    expect(body.events.map((e) => e.step)).toEqual(["web-1"]);
+  });
+
   it("caps a run's log and refuses unknown runs and the browser", async () => {
     const run = await createScheduledRun(env.DB, WS, "create", NWT);
     const many = Array.from({ length: 100 }, () => ({ at, type: "note", text: "x" }));
