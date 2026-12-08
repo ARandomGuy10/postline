@@ -16,6 +16,7 @@ export interface PostRow {
   score_json: string | null;
   review_note: string | null;
   scheduler_post_id: string | null;
+  send_error?: string | null;
   scheduled_at: string | null;
   posted_at: string | null;
   platform_url: string | null;
@@ -34,7 +35,7 @@ export interface TransitionInput {
   /** Optimistic lock. Required for me; the cron and routines may omit it. */
   version?: number;
   /** Extra columns to set in the same statement (e.g. scheduler_post_id when scheduling). */
-  set?: Partial<Pick<PostRow, "scheduler_post_id" | "scheduled_at" | "posted_at" | "platform_url" | "score" | "score_json">>;
+  set?: Partial<Pick<PostRow, "scheduler_post_id" | "scheduled_at" | "posted_at" | "platform_url" | "score" | "score_json" | "send_error">>;
 }
 
 const STATUS: Record<string, 400 | 403 | 409> = {
@@ -61,7 +62,7 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
 
   const now = new Date().toISOString();
   const note = input.note?.trim() || null;
-  const SETTABLE = ["scheduler_post_id", "scheduled_at", "posted_at", "platform_url", "score", "score_json"];
+  const SETTABLE = ["scheduler_post_id", "scheduled_at", "posted_at", "platform_url", "score", "score_json", "send_error"];
   const extra = Object.entries(input.set ?? {}).filter(([k]) => SETTABLE.includes(k));
   const sendBack = post.stage === "review" && input.to === "draft";
 
@@ -252,4 +253,9 @@ export async function postsInScheduler(db: D1Database, ws: string, limit = 50): 
     .bind(ws, limit)
     .all<{ id: string; version: number; scheduler_post_id: string }>();
   return results;
+}
+
+/** Records why the scheduler refused an approved post. Today shows it until a send works. */
+export async function setSendError(db: D1Database, ws: string, id: string, error: string): Promise<void> {
+  await db.prepare("UPDATE posts SET send_error = ? WHERE id = ? AND workspace_id = ? AND stage = 'approved'").bind(error.slice(0, 500), id, ws).run();
 }
