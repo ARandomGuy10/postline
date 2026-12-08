@@ -51,6 +51,8 @@ describe("drafting with the Anthropic API engine", () => {
       { stage: "review", hook: "Hook one", account_id: ACCOUNT, score: 85, run_id: run.id },
       { stage: "scored", hook: "Hook two", account_id: ACCOUNT, score: 49, run_id: run.id },
     ]);
+    const body = (await (await call(`/api/runs/${run.id}`)).json()) as { posts: { hook: string; score: number }[] };
+    expect(body.posts.map((p) => [p.hook, p.score]).sort()).toEqual([["Hook one", 85], ["Hook two", 49]]);
   });
 
   it("never writes more posts than asked for", async () => {

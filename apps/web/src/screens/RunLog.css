@@ -16,3 +16,17 @@
 .pl-runlog__step span { overflow-wrap: anywhere; white-space: pre-wrap; }
 .pl-runlog__step--error, .pl-runlog__step--error svg { color: var(--negative); }
 .pl-runlog__step--result span { color: var(--text); }
+
+/* the live view: the stage with its orbit, and the panel beside it */
+.pl-runlive { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-4); height: 100%; min-height: 0; }
+.pl-runlive__stage { min-height: 0; }
+.pl-runlive__side { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
+.pl-full .pl-ov__body:has(.pl-runlive) { overflow: hidden; }
+@media (max-width: 900px) {
+  .pl-runlive { grid-template-columns: minmax(0, 1fr); height: auto; }
+  .pl-runlive__stage { height: min(70vh, 560px); }
+  .pl-full .pl-ov__body:has(.pl-runlive) { overflow: auto; }
+  .pl-runlive .pl-rp__tlw { max-height: 360px; }
+}
+/* phones: the visual is picked in Settings > Appearance; the header has no room for it */
+@media (max-width: 640px) { .pl-runlive__pick { display: none; } }

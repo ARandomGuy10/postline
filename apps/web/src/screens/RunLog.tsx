@@ -1,8 +1,13 @@
-import { Drawer, EmptyState, Icon, SkLines, type IconName } from "../components/ui";
-import type { Run, RunEvent } from "../lib/api";
+import { useEffect, useMemo, useState } from "react";
+import { RunPanel } from "../components/run/RunPanel";
+import { RunStage } from "../components/run/RunStage";
+import { Drawer, EmptyState, FullView, Icon, Segmented, SkLines, type IconName } from "../components/ui";
+import type { Run, RunEvent, RunPost } from "../lib/api";
 import { fmtDayTime, fmtTime } from "../lib/format";
 import { useOverlayParam } from "../lib/project";
-import { useRun } from "../lib/queries";
+import { useProjects, useRun } from "../lib/queries";
+import { deriveRun } from "../lib/runView";
+import { RUN_VISUALS, setAppearance, useAppearance } from "../lib/theme";
 import "./RunLog.css";
 
 const KIND: Record<Run["kind"], string> = { create: "Research and drafts", rescore: "Score again", weekly: "Weekly results" };
@@ -16,11 +21,15 @@ const ICON: Record<RunEvent["type"], IconName> = {
   result: "done",
 };
 
-/** What happened inside one run, step by step. Opened from a run row (?runlog=<id>). */
+/**
+ * What happened inside one run, step by step. Opened from a run row or "Watch live" (?runlog=<id>).
+ * Research-and-drafts runs open the live view (a visual with the pipeline around it); the others a drawer.
+ */
 export function RunLog() {
   const [id, setId] = useOverlayParam("runlog");
   const q = useRun(id);
   const d = q.data;
+  if (d?.run.kind === "create") return <RunLive run={d.run} events={d.events} posts={d.posts ?? []} onClose={() => setId(null)} />;
   return (
     <Drawer open={!!id} onClose={() => setId(null)} title={d ? KIND[d.run.kind] : "Run"}>
       {q.isLoading && <SkLines n={8} h={18} />}
@@ -75,5 +84,50 @@ function Body({ run, events, postCount }: { run: Run; events: RunEvent[]; postCo
         </ol>
       )}
     </div>
+  );
+}
+
+function RunLive({ run, events, posts, onClose }: { run: Run; events: RunEvent[]; posts: RunPost[]; onClose: () => void }) {
+  const { runVisual } = useAppearance();
+  const project = useProjects().data?.find((p) => p.id === run.project_id);
+  const going = run.status === "requested" || run.status === "running";
+  // the elapsed clock ticks every second between polls
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!going) return;
+    const t = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(t);
+  }, [going]);
+  const view = useMemo(
+    () => deriveRun(run, events, posts, { threshold: project?.score_threshold ?? 70, target: project?.pipeline.draftsPerRun ?? 6, now }),
+    [run, events, posts, project, now],
+  );
+  return (
+    <FullView
+      open
+      onClose={onClose}
+      title={KIND[run.kind]}
+      headerExtra={
+        <div className="pl-runlive__pick">
+          <Segmented label="Run visual" value={runVisual} options={[...RUN_VISUALS]} onChange={(v) => setAppearance({ runVisual: v })} />
+        </div>
+      }
+    >
+      <div className="pl-runlive">
+        <div className="pl-runlive__stage">
+          <RunStage view={view} visual={runVisual} />
+        </div>
+        <aside className="pl-runlive__side">
+          <RunPanel view={view} meta={project?.name ?? ""} />
+          {(run.error || run.summary) && <p className={run.error ? "pl-runlog__error" : "pl-runlog__summary"}>{run.error ?? run.summary}</p>}
+          {run.session_url && (
+            <a className="pl-runlog__link" href={run.session_url} target="_blank" rel="noreferrer noopener">
+              Open the full session in Claude
+              <Icon name="external" size={14} />
+            </a>
+          )}
+        </aside>
+      </div>
+    </FullView>
   );
 }

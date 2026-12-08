@@ -18,7 +18,7 @@ function useModal(open: boolean, onClose: () => void) {
   return { refs, context, getFloatingProps };
 }
 
-function Frame({ kind, open, onClose, title, children, footer, headerExtra }: OverlayProps & { kind: "drawer" | "sheet" }) {
+function Frame({ kind, open, onClose, title, children, footer, headerExtra }: OverlayProps & { kind: "drawer" | "sheet" | "full" }) {
   const { refs, context, getFloatingProps } = useModal(open, onClose);
   if (!open) return null;
   return (
@@ -43,3 +43,5 @@ function Frame({ kind, open, onClose, title, children, footer, headerExtra }: Ov
 export const Drawer = (p: OverlayProps) => <Frame kind="drawer" {...p} />;
 /** Small task dialog. Centered on desktop, bottom sheet on phones. */
 export const Sheet = (p: OverlayProps) => <Frame kind="sheet" {...p} />;
+/** Nearly the whole window, for something to watch rather than edit (the live run). Full screen on phones. */
+export const FullView = (p: OverlayProps) => <Frame kind="full" {...p} />;

@@ -20,6 +20,7 @@ describe("run log", () => {
     expect(body.events.map((e) => [e.seq, e.type])).toEqual([[1, "search"], [2, "error"], [3, "result"]]);
     expect(body.events[0]!.text).toBe("Searched: FX");
     expect(body.postCount).toBe(0);
+    expect((body as unknown as { posts: unknown[] }).posts).toEqual([]);
   });
 
   it("caps a run's log and refuses unknown runs and the browser", async () => {
