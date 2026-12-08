@@ -81,11 +81,12 @@ export async function listRuns(db: D1Database, ws: string, projectId?: string): 
 }
 
 /** A run a routine started on its own schedule (no row was created for it). */
-export async function createScheduledRun(db: D1Database, ws: string, kind: RoutineKind, projectId: string | null): Promise<RunRow> {
+export async function createScheduledRun(db: D1Database, ws: string, kind: RoutineKind, projectId: string | null, payload: Record<string, unknown> | null = null): Promise<RunRow> {
   const id = ulid();
+  const input = payload ? JSON.stringify({ ...payload, kind, projectId, runId: id }) : null;
   await db
-    .prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, ?, 'running', 'schedule', NULL, ?)")
-    .bind(id, ws, projectId, kind, new Date().toISOString())
+    .prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, ?, 'running', 'schedule', ?, ?)")
+    .bind(id, ws, projectId, kind, input, new Date().toISOString())
     .run();
   return (await getRun(db, ws, id))!;
 }
@@ -206,7 +207,7 @@ async function runWithEngine(
       const r = await draftWithEngine(
         env,
         ws,
-        { projectId: input.projectId!, runId: id, count: Number(payload.count ?? 6), focus: (payload.focus as string | null) ?? null },
+        { projectId: input.projectId!, runId: id, count: Number(payload.count ?? 6), focus: (payload.focus as string | null) ?? null, plan: (payload.plan as string | null) ?? null },
         llm,
       );
       summary = `${r.drafted} drafted${r.rewritten ? `, ${r.rewritten} rewritten` : ""}, ${r.passed} sent to review. ${r.summary}`.slice(0, 1000);
@@ -221,4 +222,9 @@ async function runWithEngine(
     throw err;
   }
   return (await getRun(env.DB, ws, id))!;
+}
+
+/** True when the project had a research run started since `since`. */
+export async function createRunSince(db: D1Database, projectId: string, since: Date): Promise<boolean> {
+  return !!(await db.prepare("SELECT 1 FROM runs WHERE project_id = ? AND kind = 'create' AND started_at > ? LIMIT 1").bind(projectId, since.toISOString()).first());
 }

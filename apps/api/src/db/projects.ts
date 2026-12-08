@@ -143,13 +143,35 @@ export async function setPipeline(db: D1Database, ws: string, id: string, pipeli
   await db.prepare("UPDATE projects SET pipeline_json = ? WHERE workspace_id = ? AND id = ?").bind(pipelineJson, ws, id).run();
 }
 
-/** Every active project in every workspace with a schedule switched on, for the hourly cron. */
+/** Every active project in every workspace that can start on its own (a schedule, or keep N days covered), for the hourly cron. */
 export async function scheduledProjects(db: D1Database): Promise<{ id: string; workspace_id: string; pipeline_json: string }[]> {
   return (
     await db
-      .prepare("SELECT id, workspace_id, pipeline_json FROM projects WHERE archived_at IS NULL AND json_extract(pipeline_json, '$.schedule.enabled') = 1")
+      .prepare(
+        "SELECT id, workspace_id, pipeline_json FROM projects WHERE archived_at IS NULL AND (json_extract(pipeline_json, '$.schedule.enabled') = 1 OR json_extract(pipeline_json, '$.keepDays') > 0)",
+      )
       .all<{ id: string; workspace_id: string; pipeline_json: string }>()
   ).results;
+}
+
+/**
+ * About how many days of posts the project has lined up: posts waiting for
+ * review, approved, or scheduled from now on, divided by what its accounts
+ * post a day (the cadence). Rough on purpose: it only decides when to top up.
+ */
+export async function daysCovered(db: D1Database, ws: string, projectId: string, now: Date): Promise<number> {
+  const row = await db
+    .prepare(
+      `SELECT p.rules_json,
+        (SELECT COUNT(*) FROM social_accounts a WHERE a.project_id = p.id AND a.active = 1) AS accounts,
+        (SELECT COUNT(*) FROM posts x WHERE x.project_id = p.id AND (x.stage IN ('review','approved') OR (x.stage = 'scheduled' AND (x.scheduled_at IS NULL OR x.scheduled_at >= ?)))) AS lined_up
+       FROM projects p WHERE p.workspace_id = ? AND p.id = ?`,
+    )
+    .bind(now.toISOString(), ws, projectId)
+    .first<{ rules_json: string; accounts: number; lined_up: number }>();
+  if (!row) return 0;
+  const perDay = Math.max(1, Number((JSON.parse(row.rules_json) as { cadence?: { perDay?: number } }).cadence?.perDay ?? 1)) * Math.max(1, row.accounts);
+  return Math.floor(row.lined_up / perDay);
 }
 
 /** Archived projects drop out of every list; their posts and history stay. */

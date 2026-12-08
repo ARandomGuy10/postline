@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { draftsPerRun } from "@postline/shared";
 import { RunPanel } from "../components/run/RunPanel";
 import { RunStage } from "../components/run/RunStage";
 import { Drawer, EmptyState, FullView, Icon, Segmented, SkLines, type IconName } from "../components/ui";
@@ -99,7 +100,7 @@ function RunLive({ run, events, posts, onClose }: { run: Run; events: RunEvent[]
     return () => window.clearInterval(t);
   }, [going]);
   const view = useMemo(
-    () => deriveRun(run, events, posts, { threshold: project?.score_threshold ?? 70, target: project?.pipeline.draftsPerRun ?? 6, now }),
+    () => deriveRun(run, events, posts, { threshold: project?.score_threshold ?? 70, target: project ? draftsPerRun(project.pipeline) : 6, now }),
     [run, events, posts, project, now],
   );
   return (

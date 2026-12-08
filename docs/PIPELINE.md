@@ -1,0 +1,107 @@
+# Pipelines
+
+A project's pipeline is the list of steps a research run works through, plus
+when it starts on its own. Each step is a short prompt plus the tools Claude
+may use for it. A run turns the steps that are on into one numbered plan and a
+single Claude session follows it in order.
+
+This page is written for people and for agents. To have Claude build a
+pipeline for you, point it at this file (or at `GET /api/pipeline/schema`),
+describe what you want, and paste the JSON it gives you into
+Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
+
+## Where settings live
+
+- **Project settings** hold what more than one step reads, or what describes
+  the brand: what it is, audience, persona and voice, themes, accounts and their
+  limits, guardrails (banned claims, links, hashtags, currencies) and visual
+  style. Steps read these; they never copy them. In prompts they are named
+  `rules.about`, `rules.audience`, `rules.persona`, `rules.tone`,
+  `rules.themes`, `rules.banned`, `rules.links`, `rules.hashtags`,
+  `rules.currencies`, `rules.visuals`.
+- **A step** holds only what that step uses: searches and sites for Web
+  research, drafts per run and format mix for Write drafts, and so on.
+- **The score bar** is the project's `scoreThreshold`, edited on the Score step.
+
+## Rules Postline enforces
+
+- `review` (Your review) and `schedule` (Schedule) are always present and on,
+  and review comes before schedule. Nothing posts without the owner.
+- `review`, `schedule` and `score` appear at most once.
+- At most 20 steps; step ids are unique, lowercase letters, digits and dashes.
+- A run won't start while a step needs filling in: Web research or Trend scan
+  with no themes in project settings, Watch accounts with no handles, From a
+  link with no link, a Custom step with no instructions, or a format mix that
+  doesn't add up to the drafts per run.
+- Runs can only write research, drafts and scores. Approving, scheduling and
+  posting stay with the owner, whatever a step's prompt says.
+
+## Shape
+
+```json
+{
+  "name": "Research to post",
+  "template": "basic",
+  "schedule": { "enabled": true, "days": ["mon", "thu"], "hour": 8 },
+  "keepDays": 7,
+  "steps": [
+    { "id": "web", "type": "web", "name": "", "on": true, "instructions": "",
+      "cfg": { "searches": 6, "fresh": "30d", "prefer": ["reddit.com"], "avoid": [], "focus": "" } },
+    { "id": "angles", "type": "angles", "name": "", "on": true, "instructions": "", "cfg": { "count": 6 } },
+    { "id": "draft", "type": "draft", "name": "", "on": true, "instructions": "No emojis.",
+      "cfg": { "perRun": 6, "mix": { "text": 3, "image": 3, "video": 0 }, "hooks": ["number", "question"] } },
+    { "id": "score", "type": "score", "name": "", "on": true, "instructions": "", "cfg": { "below": "rewrite" } },
+    { "id": "rules", "type": "rules", "name": "", "on": true, "instructions": "", "cfg": {} },
+    { "id": "review", "type": "review", "name": "", "on": true, "instructions": "", "cfg": {} },
+    { "id": "schedule", "type": "schedule", "name": "", "on": true, "instructions": "", "cfg": { "spread": "gaps" } }
+  ]
+}
+```
+
+- `schedule`: days (`mon`..`sun`) and hour (0-23) in the workspace's time zone.
+- `keepDays`: also start a run when fewer than this many days of posts are
+  lined up (waiting for review, approved or scheduled). 0 turns it off. Such
+  top-ups run at most twice a day.
+- `name`: the step's own name; empty uses the type's name.
+- `instructions`: extra lines for Claude on top of the step's default prompt.
+  For `custom`, it is the whole prompt.
+
+## Step types
+
+| type | who | tools | settings (`cfg`) |
+|---|---|---|---|
+| `web` Web research | Claude | web search, read pages | `searches` 1-20, `fresh` 7d/30d/1y, `prefer` and `avoid` sites, `focus` |
+| `trends` Trend scan | Claude | web search, read pages | |
+| `watch` Watch accounts | Claude | web search, read pages | `handles` |
+| `source` From a link | Claude | read pages | `url` |
+| `angles` Pick angles | Claude | Postline data | `count` 1-20 |
+| `calendar` Fill the calendar | Claude | Postline data | |
+| `draft` Write drafts | Claude | Postline data | `perRun` 1-12, `mix` {text, image, video} adding up to perRun, `hooks` question/number/contrarian/story |
+| `repurpose` Repurpose | Claude | Postline data | |
+| `visual` Visual brief | Claude | none | |
+| `video` Video script | Claude | none | |
+| `score` Score | Claude | Postline data | `below` drop/rewrite/show |
+| `rules` Guardrail check | Claude | none | |
+| `facts` Fact check | Claude | web search, read pages | |
+| `critic` Second opinion | Claude | none | |
+| `review` Your review | You | | |
+| `schedule` Schedule | Postline | | `spread` next/daily/gaps |
+| `custom` Custom step | Claude | picked in `cfg.tools`: search, read, postline | `tools` |
+
+## Templates
+
+`basic` (Research to post), `trends` (Trend jacking), `repurpose` (Repurpose a
+link) and `evergreen` (Evergreen series). Every new project starts from
+`basic`. The full list with steps is in `GET /api/pipeline/schema`.
+
+## API
+
+- `GET /api/pipeline/schema`: JSON Schema, step types, templates.
+- `GET /api/projects`: each project with its `pipeline`.
+- `PUT /api/projects/{id}/pipeline` with `{ "pipeline": {...}, "scoreThreshold": 70 }`.
+  A 400 lists what's wrong.
+- `POST /api/runs` with `{ "kind": "create", "projectId": "...", "count": 1 }`
+  starts a test run with one draft; leave `count` out for the pipeline's own.
+
+These sit behind your Cloudflare Access login. Runs use a separate token that
+can't change pipelines.

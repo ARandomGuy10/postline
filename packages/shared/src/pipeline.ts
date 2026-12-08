@@ -1,41 +1,320 @@
 import { z } from "zod";
+import type { ProjectRules } from "./rules";
 
-// A project's pipeline: the fixed sequence research > draft > score > owner
-// review > scheduler, with what the owner can tune on it. The score bar lives
-// on the project (score_threshold); formats and cadence live in the rules.
+// A project's pipeline: an ordered list of steps the owner builds in Studio,
+// plus when it starts on its own. Every project starts from the basic steps.
+//
+// Settings that more than one step reads, or that describe the brand (themes,
+// voice, accounts, guardrails, visual style), live in the project's rules, not
+// here. A step only holds what that step alone uses. The score bar is the
+// project's score_threshold, edited on the Score step.
+//
+// Two rules can't be broken: "Your review" and "Schedule" are always there,
+// and review always comes before schedule, so nothing posts without the owner.
 
 export const WEEKDAYS = ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] as const;
 export type Weekday = (typeof WEEKDAYS)[number];
 
-export const pipelineSchema = z.object({
-  schedule: z.object({
-    /** Start research runs on their own at the times below. */
-    enabled: z.boolean(),
-    days: z.array(z.enum(WEEKDAYS)).max(7),
-    /** Hour of day in the workspace's display timezone, 0-23. */
-    hour: z.number().int().min(0).max(23),
-  }),
-  draftsPerRun: z.number().int().min(1).max(12),
-  /** A standing focus for scheduled runs; a run started by hand can override it. */
-  focus: z.string().trim().max(300),
-});
-export type Pipeline = z.infer<typeof pipelineSchema>;
+export const STEP_KINDS = ["research", "ideas", "create", "check", "you", "publish"] as const;
+export type StepKind = (typeof STEP_KINDS)[number];
 
-export const DEFAULT_PIPELINE: Pipeline = {
-  schedule: { enabled: false, days: ["mon", "thu"], hour: 8 },
-  draftsPerRun: 6,
-  focus: "",
+export const STEP_TYPES = [
+  "web", "trends", "watch", "source",
+  "angles", "calendar",
+  "draft", "repurpose", "visual", "video",
+  "score", "rules", "facts", "critic",
+  "review",
+  "schedule",
+  "custom",
+] as const;
+export type StepType = (typeof STEP_TYPES)[number];
+
+export interface StepInfo {
+  kind: StepKind;
+  name: string;
+  /** One line for the library. */
+  desc: string;
+  who: "claude" | "you" | "postline";
+  /** At most one of these per pipeline. */
+  unique?: boolean;
+  /** What Claude may use for this step. A custom step picks its own. */
+  tools: StepTool[];
+}
+
+export const STEP_TOOLS = ["search", "read", "postline"] as const;
+export type StepTool = (typeof STEP_TOOLS)[number];
+export const TOOL_NAME: Record<StepTool, string> = { search: "Web search", read: "Read pages", postline: "Your Postline data" };
+
+export const STEP_INFO: Record<StepType, StepInfo> = {
+  web: { kind: "research", name: "Web research", desc: "Searches the web for fresh angles on your themes", who: "claude", tools: ["search", "read"] },
+  trends: { kind: "research", name: "Trend scan", desc: "What's rising on X, Reddit and YouTube this week", who: "claude", tools: ["search", "read"] },
+  watch: { kind: "research", name: "Watch accounts", desc: "Reads what competitors and peers posted lately", who: "claude", tools: ["search", "read"] },
+  source: { kind: "research", name: "From a link", desc: "Starts from an article, video or thread you give it", who: "claude", tools: ["read"] },
+  angles: { kind: "ideas", name: "Pick angles", desc: "Turns research into distinct angles, skipping ones you've posted", who: "claude", tools: ["postline"] },
+  calendar: { kind: "ideas", name: "Fill the calendar", desc: "Plans which angle goes on which day and account", who: "claude", tools: ["postline"] },
+  draft: { kind: "create", name: "Write drafts", desc: "Writes posts in your voice for each account", who: "claude", tools: ["postline"] },
+  repurpose: { kind: "create", name: "Repurpose", desc: "Turns each draft into a version per platform", who: "claude", tools: ["postline"] },
+  visual: { kind: "create", name: "Visual brief", desc: "Writes the image or chart each post needs", who: "claude", tools: [] },
+  video: { kind: "create", name: "Video script", desc: "Short script and shot list for reels and shorts", who: "claude", tools: [] },
+  score: { kind: "check", name: "Score", desc: "Scores each draft and sends the ones above your bar to you", who: "claude", unique: true, tools: ["postline"] },
+  rules: { kind: "check", name: "Guardrail check", desc: "Checks banned claims, links, hashtags and limits", who: "claude", tools: [] },
+  facts: { kind: "check", name: "Fact check", desc: "Every number needs a source, or the draft is fixed", who: "claude", tools: ["search", "read"] },
+  critic: { kind: "check", name: "Second opinion", desc: "A harsher critic pass that rewrites weak hooks", who: "claude", tools: [] },
+  review: { kind: "you", name: "Your review", desc: "You approve, edit, send back or reject", who: "you", unique: true, tools: [] },
+  schedule: { kind: "publish", name: "Schedule", desc: "Sends approved posts to your scheduler's free slots", who: "postline", unique: true, tools: [] },
+  custom: { kind: "create", name: "Custom step", desc: "You write what Claude does", who: "claude", tools: ["search", "read", "postline"] },
 };
 
-/** A stored pipeline, or the default when none is saved or it no longer parses. */
+const short = z.string().trim().max(120);
+export const stepConfigSchema = z
+  .object({
+    // web
+    searches: z.number().int().min(1).max(20),
+    fresh: z.enum(["7d", "30d", "1y"]),
+    prefer: z.array(short).max(20),
+    avoid: z.array(short).max(20),
+    focus: z.string().trim().max(300),
+    // watch
+    handles: z.array(short).max(30),
+    // source
+    url: z.union([z.url(), z.literal("")]),
+    // angles
+    count: z.number().int().min(1).max(20),
+    // draft
+    perRun: z.number().int().min(1).max(12),
+    mix: z.object({ text: z.number().int().min(0).max(12), image: z.number().int().min(0).max(12), video: z.number().int().min(0).max(12) }),
+    hooks: z.array(z.enum(["question", "number", "contrarian", "story"])).max(4),
+    // score
+    below: z.enum(["drop", "rewrite", "show"]),
+    // schedule
+    spread: z.enum(["next", "daily", "gaps"]),
+    // custom
+    tools: z.array(z.enum(STEP_TOOLS)).max(3),
+  })
+  .partial();
+export type StepConfig = z.infer<typeof stepConfigSchema>;
+
+export const stepSchema = z.object({
+  id: z.string().regex(/^[a-z0-9-]{1,40}$/),
+  type: z.enum(STEP_TYPES),
+  /** The owner's own name for the step; empty means the type's name. */
+  name: z.string().trim().max(60).default(""),
+  on: z.boolean(),
+  /** Extra instructions for Claude. For a custom step, the whole of what it does. */
+  instructions: z.string().trim().max(2000).default(""),
+  cfg: stepConfigSchema.default({}),
+});
+export type Step = z.infer<typeof stepSchema>;
+
+export const pipelineSchema = z
+  .object({
+    name: z.string().trim().min(1).max(60),
+    /** Which template the steps started from, for the subtitle only. */
+    template: z.string().max(40).default("basic"),
+    schedule: z.object({
+      /** Start runs on their own at the times below. */
+      enabled: z.boolean(),
+      days: z.array(z.enum(WEEKDAYS)).max(7),
+      /** Hour of day in the workspace's display timezone, 0-23. */
+      hour: z.number().int().min(0).max(23),
+    }),
+    /** Also start a run when fewer than this many days are covered. 0 turns it off. */
+    keepDays: z.number().int().min(0).max(30).default(0),
+    steps: z.array(stepSchema).min(2).max(20),
+  })
+  .superRefine((p, ctx) => {
+    const ids = new Set<string>();
+    for (const s of p.steps) {
+      if (ids.has(s.id)) ctx.addIssue({ code: "custom", message: "Step ids must be unique", path: ["steps"] });
+      ids.add(s.id);
+    }
+    for (const t of STEP_TYPES) {
+      if (STEP_INFO[t].unique && p.steps.filter((s) => s.type === t).length > 1) ctx.addIssue({ code: "custom", message: `Only one ${STEP_INFO[t].name} step`, path: ["steps"] });
+    }
+    const review = p.steps.findIndex((s) => s.type === "review");
+    const schedule = p.steps.findIndex((s) => s.type === "schedule");
+    if (review < 0 || schedule < 0) ctx.addIssue({ code: "custom", message: "Your review and Schedule can't be removed", path: ["steps"] });
+    else if (review > schedule) ctx.addIssue({ code: "custom", message: "Your review has to come before Schedule", path: ["steps"] });
+    else if (!p.steps[review]!.on || !p.steps[schedule]!.on) ctx.addIssue({ code: "custom", message: "Your review and Schedule can't be switched off", path: ["steps"] });
+  });
+export type Pipeline = z.infer<typeof pipelineSchema>;
+
+/** Starting settings for a step added from the library. */
+export function defaultConfig(type: StepType): StepConfig {
+  switch (type) {
+    case "web": return { searches: 6, fresh: "30d", prefer: [], avoid: [], focus: "" };
+    case "watch": return { handles: [] };
+    case "source": return { url: "" };
+    case "angles": return { count: 6 };
+    case "draft": return { perRun: 6, mix: { text: 3, image: 3, video: 0 }, hooks: ["number", "question"] };
+    case "score": return { below: "rewrite" };
+    case "schedule": return { spread: "gaps" };
+    case "custom": return { tools: ["search", "read", "postline"] };
+    default: return {};
+  }
+}
+
+export const step = (type: StepType, id: string, over: Partial<Step> = {}): Step => ({ id, type, name: "", on: true, instructions: "", cfg: defaultConfig(type), ...over });
+
+export interface Template { id: string; name: string; desc: string; steps: Step[] }
+
+/** Every new project starts from "basic". The others replace the steps, never the project settings. */
+export const TEMPLATES: Template[] = [
+  {
+    id: "basic",
+    name: "Research to post",
+    desc: "Research, angles, drafts, checks, you, schedule",
+    steps: [step("web", "web"), step("angles", "angles"), step("draft", "draft"), step("visual", "visual", { on: false }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+  },
+  {
+    id: "trends",
+    name: "Trend jacking",
+    desc: "Trend scan, quick drafts, a same-day review",
+    steps: [step("trends", "trends"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+  },
+  {
+    id: "repurpose",
+    name: "Repurpose a link",
+    desc: "Give it an article or video, get a version per platform",
+    steps: [step("source", "source"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 2 } }), step("repurpose", "repurpose"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+  },
+  {
+    id: "evergreen",
+    name: "Evergreen series",
+    desc: "Plans a weekly series from your best past posts",
+    steps: [step("angles", "angles", { instructions: "Base the angles on the best performers in recentPosted and on learnings, as one connected weekly series." }), step("calendar", "calendar"), step("draft", "draft"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+  },
+];
+
+export const DEFAULT_PIPELINE: Pipeline = {
+  name: "Research to post",
+  template: "basic",
+  schedule: { enabled: false, days: ["mon", "thu"], hour: 8 },
+  keepDays: 0,
+  steps: TEMPLATES[0]!.steps,
+};
+
+const legacySchema = z.object({
+  schedule: z.object({ enabled: z.boolean(), days: z.array(z.enum(WEEKDAYS)).max(7), hour: z.number().int().min(0).max(23) }),
+  draftsPerRun: z.number().int().min(1).max(12),
+  focus: z.string().trim().max(300),
+});
+
+/** A stored pipeline, or the default when none is saved or it no longer parses. Older saves (schedule, drafts, focus) carry over. */
 export function readPipeline(json: string | null | undefined): Pipeline {
   if (!json) return DEFAULT_PIPELINE;
   try {
-    const r = pipelineSchema.safeParse(JSON.parse(json));
-    return r.success ? r.data : DEFAULT_PIPELINE;
+    const raw = JSON.parse(json);
+    const r = pipelineSchema.safeParse(raw);
+    if (r.success) return r.data;
+    const old = legacySchema.safeParse(raw);
+    if (!old.success) return DEFAULT_PIPELINE;
+    const { schedule, draftsPerRun: perRun, focus } = old.data;
+    return {
+      ...DEFAULT_PIPELINE,
+      schedule,
+      steps: DEFAULT_PIPELINE.steps.map((s) =>
+        s.type === "draft" ? { ...s, cfg: { ...s.cfg, perRun } } : s.type === "web" ? { ...s, cfg: { ...s.cfg, focus } } : s,
+      ),
+    };
   } catch {
     return DEFAULT_PIPELINE;
   }
+}
+
+const firstOn = (p: Pipeline, types: StepType[]) => p.steps.find((s) => s.on && types.includes(s.type));
+
+/** How many new drafts a run writes: the first writing step's count. */
+export const draftsPerRun = (p: Pipeline): number => firstOn(p, ["draft"])?.cfg.perRun ?? 6;
+/** The standing focus on the first research step, or "". */
+export const standingFocus = (p: Pipeline): string => firstOn(p, ["web"])?.cfg.focus ?? "";
+
+export interface StepProblem { stepId: string | null; message: string }
+
+/** What stops this pipeline from running. Empty means ready. */
+export function pipelineProblems(p: Pipeline, rules: Pick<ProjectRules, "themes">): StepProblem[] {
+  const out: StepProblem[] = [];
+  if (!p.steps.some((s) => s.on && (s.type === "draft" || s.type === "custom" || s.type === "video"))) out.push({ stepId: null, message: "Add a Write drafts step" });
+  for (const s of p.steps) {
+    if (!s.on) continue;
+    if ((s.type === "web" || s.type === "trends") && rules.themes.length === 0) out.push({ stepId: s.id, message: "Add at least one theme in project settings" });
+    if (s.type === "watch" && !(s.cfg.handles ?? []).length) out.push({ stepId: s.id, message: "Add accounts to watch" });
+    if (s.type === "source" && !s.cfg.url) out.push({ stepId: s.id, message: "Add the link to start from" });
+    if (s.type === "custom" && !s.instructions) out.push({ stepId: s.id, message: "Write what Claude should do" });
+    if (s.type === "draft" && s.cfg.mix) {
+      const m = s.cfg.mix;
+      if (m.text + m.image + m.video !== (s.cfg.perRun ?? 6)) out.push({ stepId: s.id, message: "The format mix has to add up to the drafts per run" });
+    }
+  }
+  return out;
+}
+
+const FRESH = { "7d": "the last 7 days", "30d": "the last 30 days", "1y": "the last year" } as const;
+const HOOKS = { question: "a question", number: "a number first", contrarian: "a contrarian take", story: "a short story" } as const;
+const BELOW = { drop: "Score honestly; drafts under the bar simply stay out of review.", rewrite: "If a draft scores under the bar, rewrite it once and score it again.", show: "Score honestly." } as const;
+
+/** What Claude does for a step by default, before the owner's own instructions. Shown in the editor and sent with each run. */
+export function stepBrief(s: Step, bar: number): string {
+  const c = s.cfg;
+  switch (s.type) {
+    case "web":
+      return `Use web search (about ${c.searches ?? 6} searches) for current, specific angles on rules.themes from ${FRESH[c.fresh ?? "30d"]}${c.prefer?.length ? `, preferring ${c.prefer.join(", ")}` : ""}${c.avoid?.length ? `, never using ${c.avoid.join(", ")}` : ""}.${c.focus ? ` Lean into: ${c.focus}.` : ""} Keep each source's title and URL.`;
+    case "trends":
+      return "Find what is rising this week on X, Reddit and YouTube around rules.themes, using web search. Keep each source's title and URL.";
+    case "watch":
+      return `Read what these accounts posted recently, using web search and fetch: ${(c.handles ?? []).join(", ") || "(none yet)"}. Note which angles and hooks got traction. Never copy their wording.`;
+    case "source":
+      return `Start from ${c.url || "the link the owner gives"}: read it and pull out the claims, numbers and quotes worth posting about, with where each came from.`;
+    case "angles":
+      return `Turn the research into ${c.count ?? 6} distinct angles that fit rules.about and rules.audience. Skip angles already in openPosts or recentPosted, and lean on learnings.`;
+    case "calendar":
+      return "Plan which angle goes on which day and account across the next 7 days, following rules.cadence. Put the plan in each draft's research notes.";
+    case "draft": {
+      const m = c.mix ?? { text: 3, image: 3, video: 0 };
+      return `Write ${c.perRun ?? 6} new posts: ${m.text} text, ${m.image} image, ${m.video} video, spread across the accounts, as rules.persona in rules.tone.${c.hooks?.length ? ` Try hooks that open with ${c.hooks.map((h) => HOOKS[h]).join(" or ")}.` : ""}`;
+    }
+    case "repurpose":
+      return "Rewrite each new draft as its own version for every other account's platform, fitted to that platform's limits and habits.";
+    case "visual":
+      return "For every image post, write a visual brief in the research notes, in the style of rules.visuals: what it shows, the one number or idea on it, and the alt text.";
+    case "video":
+      return "For every video post, write a script under 45 seconds and a shot list in the research notes, in the style of rules.visuals.";
+    case "score":
+      return `Score each draft against the rubric. Drafts scoring ${bar} or more go to the owner's review. ${BELOW[c.below ?? "rewrite"]}`;
+    case "rules":
+      return "Check every draft against rules.banned, rules.links, rules.hashtags, rules.currencies and the platform limits, and fix anything that breaks them before scoring.";
+    case "facts":
+      return "Every number or claim in a draft needs a source in its research notes. Fix or drop any that don't have one.";
+    case "critic":
+      return "Read every draft as a harsh critic would. Rewrite hooks that wouldn't stop a scroll.";
+    case "review":
+      return "The owner approves, edits, sends back or rejects each draft. Claude stops before this step.";
+    case "schedule":
+      return "Postline sends approved posts to the scheduler's free slots. Claude never does this.";
+    case "custom":
+      return s.instructions || "Nothing yet. Write what Claude should do.";
+  }
+}
+
+export const stepTools = (s: Step): StepTool[] => (s.type === "custom" ? (s.cfg.tools ?? []) : STEP_INFO[s.type].tools);
+
+/**
+ * The run plan Claude follows, built from the steps that are on and done by
+ * Claude. It goes into the run's payload, so a run keeps the pipeline it started with.
+ */
+export function compilePlan(p: Pipeline, bar: number): string {
+  const lines: string[] = [];
+  let n = 1;
+  for (const s of p.steps) {
+    if (!s.on || STEP_INFO[s.type].who !== "claude") continue;
+    const name = s.name || STEP_INFO[s.type].name;
+    const extra = s.type !== "custom" && s.instructions ? ` Also: ${s.instructions}` : "";
+    const tools = stepTools(s);
+    const use = tools.length ? ` (use: ${tools.map((t) => TOOL_NAME[t].toLowerCase()).join(", ")})` : " (no tools: work from what you have)";
+    lines.push(`${n++}. ${name}${use}: ${stepBrief(s, bar)}${extra}`);
+  }
+  lines.push(`${n}. Stop there. Postline sends drafts that pass to the owner's review; nothing is posted without the owner.`);
+  return lines.join("\n");
 }
 
 /** Weekday and hour of `now` in `timeZone`, for matching a schedule. */
@@ -47,14 +326,14 @@ export function localSlot(now: Date, timeZone: string): { day: Weekday; hour: nu
 }
 
 /** True when a scheduled run is due in this hour. */
-export function isDue(p: Pipeline, now: Date, timeZone: string): boolean {
+export function isDue(p: Pick<Pipeline, "schedule">, now: Date, timeZone: string): boolean {
   if (!p.schedule.enabled || !p.schedule.days.length) return false;
   const slot = localSlot(now, timeZone);
   return p.schedule.days.includes(slot.day) && slot.hour === p.schedule.hour;
 }
 
 /** Start of the next hour (after `now`) when a scheduled run is due, or null when none is set. */
-export function nextRun(p: Pipeline, now: Date, timeZone: string): Date | null {
+export function nextRun(p: Pick<Pipeline, "schedule">, now: Date, timeZone: string): Date | null {
   const hour = 60 * 60 * 1000;
   const start = Math.floor(now.getTime() / hour) * hour;
   for (let i = 1; i <= 8 * 24; i++) {

@@ -1,7 +1,9 @@
 import { useState, type ReactNode } from "react";
-import type { Pipeline, Weekday } from "@postline/shared";
-import { useNavigate } from "react-router";
-import { Button, EmptyState, FoldRow, Segmented, SectionLabel, Sk, SkLines } from "../components/ui";
+import { draftsPerRun, standingFocus, type Pipeline, type Weekday } from "@postline/shared";
+import { useNavigate, useSearchParams } from "react-router";
+import { Button, EmptyState, FoldRow, SectionLabel, Sk, SkLines, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { PipelineEditor } from "../components/pipeline/PipelineEditor";
+import { ProjectSettings } from "../components/pipeline/ProjectSettings";
 import { AgentLine, type AgentNode } from "../components/AgentLine";
 import type { Project, Run, Studio as StudioData } from "../lib/api";
 import { fmtAgo, plural } from "../lib/format";
@@ -50,9 +52,9 @@ function describe(key: string, d: StudioData, p: Project, { go, runResearch, edi
         ) : <p>Idle. {plural(d.counts.researcher, "idea")} waiting to be drafted.</p>,
         settings: [
           { label: "Themes", value: r.themes?.length ? r.themes.join(", ") : "None yet" },
-          { label: "Drafts per run", value: pl.draftsPerRun, onClick: editPipeline },
+          { label: "Drafts per run", value: draftsPerRun(pl), onClick: editPipeline },
           { label: "Schedule", value: schedule(pl), onClick: editPipeline },
-          ...(pl.focus ? [{ label: "Standing focus", value: pl.focus, onClick: editPipeline }] : []),
+          ...(standingFocus(pl) ? [{ label: "Standing focus", value: standingFocus(pl), onClick: editPipeline }] : []),
         ],
         action: <Button variant="primary" icon="play" disabled={!!busy} onClick={runResearch}>{busy ? "Running" : "Run research"}</Button>,
       };
@@ -97,18 +99,57 @@ function describe(key: string, d: StudioData, p: Project, { go, runResearch, edi
   }
 }
 
+type TabId = "live" | "pipeline" | "project";
+const TABS: readonly Tab<TabId>[] = [
+  { id: "live", label: "Live", icon: "activity" },
+  { id: "pipeline", label: "Pipeline", icon: "flow" },
+  { id: "project", label: "Project settings", icon: "settings" },
+];
+
+/**
+ * Studio, for the project picked in the main menu: Live (the agents and runs),
+ * Pipeline (build the steps) and Project settings (who the project is).
+ */
 export function Studio() {
   const { project, projects, loading } = useProject();
   const nav = useNavigate();
   const current = project ?? projects[0] ?? null;
   const studio = useStudio(current?.slug ?? "");
+  const [params, setParams] = useSearchParams();
+  const [, openLog] = useOverlayParam("runlog");
+  const asked = params.get("tab");
+  const tab: TabId = TABS.some((t) => t.id === asked) ? (asked as TabId) : studio.data?.activeRun ? "live" : "pipeline";
+  const pick = (id: TabId) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
+
+  if (!loading && !current) return <div className="pl-page"><EmptyState title="No projects yet">Add a project in Settings to build its pipeline.</EmptyState></div>;
+
+  return (
+    <div className="pl-page pl-studio">
+      <div className="pl-studio__head">
+        <h1>Studio</h1>
+        <Tabs label="Studio" tabs={TABS} value={tab} onChange={pick} />
+      </div>
+      <div {...tabPanelProps(tab)}>
+        {!current ? (
+          <Sk h={420} r={14} />
+        ) : tab === "pipeline" ? (
+          <PipelineEditor key={current.id} project={current} onOpenSettings={() => pick("project")} onWatch={openLog} />
+        ) : tab === "project" ? (
+          <ProjectSettings key={current.id} project={current} onArchived={() => nav("/p/all/today")} />
+        ) : (
+          <LiveTab current={current} studio={studio} onEditPipeline={() => pick("pipeline")} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function LiveTab({ current, studio, onEditPipeline }: { current: Project; studio: ReturnType<typeof useStudio>; onEditPipeline: () => void }) {
+  const nav = useNavigate();
   const [, openRun] = useOverlayParam("run");
-  const [, openPipeline] = useOverlayParam("pipeline");
   const [, openLog] = useOverlayParam("runlog");
   const [sel, setSel] = useState<string | null>(null);
   const d = studio.data;
-
-  if (!loading && !current) return <div className="pl-page"><EmptyState title="No projects yet">Add a project in Settings to see its pipeline.</EmptyState></div>;
 
   const agents: AgentNode[] = d
     ? [
@@ -122,47 +163,31 @@ export function Studio() {
       ]
     : [];
   const selected = sel ?? (d?.activeRun ? "researcher" : d?.counts.you ? "you" : "researcher");
-  const view = d && current
-    ? describe(selected, d, current, { go: (to) => nav(`/p/${current.slug}/${to}`), runResearch: () => openRun("1"), editPipeline: () => openPipeline("1"), watch: openLog })
-    : null;
+  const view = d ? describe(selected, d, current, { go: (to) => nav(`/p/${current.slug}/${to}`), runResearch: () => openRun("1"), editPipeline: onEditPipeline, watch: openLog }) : null;
   const name = agents.find((a) => a.key === selected)?.name;
 
+  if (!d || !view) return <div className="pl-studio__live"><Sk h={96} r={14} /><Sk h={320} r={14} /></div>;
   return (
-    <div className="pl-page pl-studio">
-      <div className="pl-studio__head">
-        <h1>Studio</h1>
-        {projects.length > 1 && current && (
-          <Segmented label="Project" value={current.slug} onChange={(s) => nav(`/p/${s}/studio`)} options={projects.map((p) => ({ value: p.slug, label: p.name }))} />
-        )}
-      </div>
-      {!d || !view ? (
-        <>
-          <Sk h={96} r={14} />
-          <Sk h={320} r={14} />
-        </>
-      ) : (
-        <>
-          <AgentLine agents={agents} selected={selected} onSelect={setSel} />
-          <section className="pl-panel" aria-label={name}>
-            <div>
-              <h2>{name}</h2>
-              <p className="pl-panel__what">{view.what}</p>
-              <div className="pl-now">{view.now}</div>
-              {view.settings.map((s) => <FoldRow key={s.label} label={s.label} value={s.value} onClick={s.onClick ?? (() => nav(`/p/${current!.slug}/settings`))} />)}
-              {view.action && <div className="pl-panel__acts">{view.action}</div>}
-            </div>
-            <div>
-              <SectionLabel>Last run</SectionLabel>
-              {studio.isLoading ? <SkLines n={2} /> : d.runs[0] ? <RunRow run={d.runs[0]} /> : <p className="pl-panel__what">No runs yet.</p>}
-              {d.runs.length > 1 && (
-                <FoldRow label="All runs" value={d.runs.length}>
-                  <div className="pl-runs">{d.runs.slice(1).map((r) => <RunRow key={r.id} run={r} />)}</div>
-                </FoldRow>
-              )}
-            </div>
-          </section>
-        </>
-      )}
+    <div className="pl-studio__live">
+      <AgentLine agents={agents} selected={selected} onSelect={setSel} />
+      <section className="pl-panel" aria-label={name}>
+        <div>
+          <h2>{name}</h2>
+          <p className="pl-panel__what">{view.what}</p>
+          <div className="pl-now">{view.now}</div>
+          {view.settings.map((s) => <FoldRow key={s.label} label={s.label} value={s.value} onClick={s.onClick ?? (() => nav(`/p/${current.slug}/studio?tab=project`))} />)}
+          {view.action && <div className="pl-panel__acts">{view.action}</div>}
+        </div>
+        <div>
+          <SectionLabel>Last run</SectionLabel>
+          {studio.isLoading ? <SkLines n={2} /> : d.runs[0] ? <RunRow run={d.runs[0]} /> : <p className="pl-panel__what">No runs yet.</p>}
+          {d.runs.length > 1 && (
+            <FoldRow label="All runs" value={d.runs.length}>
+              <div className="pl-runs">{d.runs.slice(1).map((r) => <RunRow key={r.id} run={r} />)}</div>
+            </FoldRow>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

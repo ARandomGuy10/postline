@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { draftsPerRun, standingFocus } from "@postline/shared";
 import { Button, Field, Segmented, Select, Sheet, TextArea, toast } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -17,8 +18,8 @@ export function RunSheet() {
   const pid = projectId || project?.id || projects[0]?.id || "";
   // Defaults come from the project's pipeline until the owner changes them here.
   const pipeline = projects.find((p) => p.id === pid)?.pipeline;
-  const n = count ?? pipeline?.draftsPerRun ?? 6;
-  const f = focus ?? pipeline?.focus ?? "";
+  const n = count ?? (pipeline ? draftsPerRun(pipeline) : 6);
+  const f = focus ?? (pipeline ? standingFocus(pipeline) : "");
   const close = () => setOpen(null);
 
   const submit = () =>
