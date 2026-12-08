@@ -1,4 +1,4 @@
-import type { Platform, ProjectRules, Stage } from "@postline/shared";
+import type { Pipeline, Platform, ProjectRules, Stage } from "@postline/shared";
 
 export interface SetupState {
   workspace: { name: string };
@@ -22,6 +22,7 @@ export interface Project {
   accent: string;
   score_threshold: number;
   rules: ProjectRules;
+  pipeline: Pipeline;
 }
 
 export interface Post {
@@ -61,6 +62,21 @@ export interface Run {
   finished_at: string | null;
   summary: string | null;
   error: string | null;
+}
+
+export interface RunEvent {
+  seq: number;
+  at: string;
+  type: "note" | "search" | "fetch" | "api" | "tool" | "error" | "result";
+  text: string;
+}
+
+export interface RunPost {
+  id: string;
+  hook: string;
+  score: number | null;
+  created_at: string;
+  updated_at: string;
 }
 
 export interface Channel {
@@ -141,6 +157,7 @@ export const api = {
   activity: (project?: string) => request<Activity>(`/api/activity${qs({ project })}`),
   studio: (project: string) => request<Studio>(`/api/studio${qs({ project })}`),
   runs: (project?: string) => request<{ runs: Run[] }>(`/api/runs${qs({ project })}`),
+  run: (id: string) => request<{ run: Run; events: RunEvent[]; postCount: number; posts?: RunPost[] }>(`/api/runs/${id}`),
   setup: () => request<SetupState>("/api/setup"),
   renameWorkspace: (name: string) => request<{ workspace: { name: string } }>("/api/workspace", { method: "PATCH", body: JSON.stringify({ name }) }),
   completeSetup: () => request<{ completed: true }>("/api/setup/complete", { method: "POST" }),
@@ -148,6 +165,8 @@ export const api = {
     request<{ project: Project }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   updateProject: (id: string, body: { name?: string; rules?: ProjectRules; scoreThreshold?: number; accent?: string }) =>
     request<{ project: Project }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  savePipeline: (id: string, body: Pipeline & { scoreThreshold: number }) =>
+    request<{ pipeline: Pipeline; scoreThreshold: number }>(`/api/projects/${id}/pipeline`, { method: "PUT", body: JSON.stringify(body) }),
   archiveProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>
     request<{ account: Account }>(`/api/projects/${projectId}/accounts`, { method: "POST", body: JSON.stringify(body) }),

@@ -19,6 +19,15 @@ export const useActivity = (project?: string) =>
   useQuery({ queryKey: keys.activity(project), queryFn: () => api.activity(project), refetchInterval: (q) => (q.state.data?.runs.length ? 20_000 : 60_000) });
 export const useStudio = (project: string) => useQuery({ queryKey: keys.studio(project), queryFn: () => api.studio(project), refetchInterval: (q) => (q.state.data?.activeRun ? 20_000 : false) });
 export const useAccounts = (project?: string) => useQuery({ queryKey: keys.accounts(project), queryFn: () => api.accounts(project), select: (d) => d.accounts, staleTime: 60_000 });
+/** One run with its log. Refreshes every 3 seconds while the run is going. */
+export const useRun = (id: string | null) =>
+  useQuery({
+    queryKey: ["runs", "one", id ?? ""],
+    queryFn: () => api.run(id!),
+    enabled: !!id,
+    refetchInterval: (q) => (q.state.data && ["requested", "running"].includes(q.state.data.run.status) ? 3_000 : false),
+  });
+
 export const useRuns = (project?: string) => useQuery({ queryKey: keys.runs(project), queryFn: () => api.runs(project), select: (d) => d.runs });
 
 export function usePosts(o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }, enabled = true) {
@@ -76,6 +85,20 @@ export function useStartRun() {
       void qc.invalidateQueries({ queryKey: ["runs"] });
       void qc.invalidateQueries({ queryKey: ["studio"] });
       void qc.invalidateQueries({ queryKey: ["activity"] });
+    },
+  });
+}
+
+export function useSavePipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: Parameters<typeof api.savePipeline>[1] & { id: string }) => {
+      const { id, ...body } = v;
+      return api.savePipeline(id, body);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.projects });
+      void qc.invalidateQueries({ queryKey: ["studio"] });
     },
   });
 }

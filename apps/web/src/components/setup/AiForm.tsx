@@ -63,6 +63,7 @@ function AiFields({ submitLabel, onSaved, secondary }: { submitLabel: string; on
       {engine === "local" ? (
         <div className="pl-setupform__note">
           <p>Start the runner on your computer and leave it open. It picks up runs from here and drafts them with Claude Code. Setup steps are in <code>runner/README.md</code>.</p>
+          <p>We recommend auto mode (<code>POSTLINE_PERMISSION_MODE=auto</code>, the default): Claude Code approves normal steps and blocks risky ones, so runs don't stall on a blocked command. Use <code>strict</code> to allow only web search and calls to Postline. Every step shows in the run's log.</p>
           <p className={ai?.localSeen && Date.now() - Date.parse(ai.localSeen) < 120_000 ? "is-ok" : undefined}>{seenLabel(ai?.localSeen ?? null)}</p>
         </div>
       ) : engine === "anthropic" ? (

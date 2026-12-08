@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
+import type { Pipeline, Weekday } from "@postline/shared";
 import { useNavigate } from "react-router";
-import { Button, EmptyState, FoldRow, Icon, ProgressBar, Segmented, SectionLabel, Sk, SkLines } from "../components/ui";
+import { Button, EmptyState, FoldRow, Segmented, SectionLabel, Sk, SkLines } from "../components/ui";
 import { AgentLine, type AgentNode } from "../components/AgentLine";
 import type { Project, Run, Studio as StudioData } from "../lib/api";
 import { fmtAgo, plural } from "../lib/format";
@@ -12,18 +13,28 @@ const RUN_LABEL: Record<Run["kind"], string> = { create: "Research and drafts", 
 const STATUS: Record<Run["status"], string> = { requested: "Starting", running: "Running", done: "Done", failed: "Failed" };
 
 function RunRow({ run }: { run: Run }) {
+  const [, openLog] = useOverlayParam("runlog");
   return (
     <div className="pl-run">
       <time dateTime={run.started_at}>{fmtAgo(run.started_at)}</time>
       <span className="pl-run__what"><b>{RUN_LABEL[run.kind]}, {STATUS[run.status].toLowerCase()}</b>{run.summary ?? run.error ?? ""}</span>
-      {run.session_url ? <a href={run.session_url} target="_blank" rel="noreferrer noopener">Open<Icon name="external" size={14} /></a> : <span />}
+      <Button variant="ghost" size="sm" onClick={() => openLog(run.id)}>Steps</Button>
     </div>
   );
 }
 
-interface AgentView { what: string; now: ReactNode; settings: { label: string; value: ReactNode }[]; action?: ReactNode }
+interface AgentView { what: string; now: ReactNode; settings: { label: string; value: ReactNode; onClick?: () => void }[]; action?: ReactNode }
+interface Actions { go: (to: string) => void; runResearch: () => void; editPipeline: () => void; watch: (runId: string) => void }
 
-function describe(key: string, d: StudioData, p: Project, go: (to: string) => void, runResearch: () => void): AgentView {
+const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+function schedule(p: Pipeline): string {
+  if (!p.schedule.enabled || !p.schedule.days.length) return "Off, runs when you start one";
+  const days = p.schedule.days.length === 7 ? "Every day" : p.schedule.days.map((d) => DAY[d]).join(", ");
+  return `${days} at ${String(p.schedule.hour).padStart(2, "0")}:00`;
+}
+
+function describe(key: string, d: StudioData, p: Project, { go, runResearch, editPipeline, watch }: Actions): AgentView {
+  const pl = p.pipeline;
   const r = p.rules as Project["rules"] & { tone?: string; visuals?: string; banned?: string[] };
   const busy = d.activeRun && d.activeRun.kind === "create";
   const settings = (rows: [string, ReactNode][]) => rows.map(([label, value]) => ({ label, value }));
@@ -34,11 +45,15 @@ function describe(key: string, d: StudioData, p: Project, go: (to: string) => vo
         now: busy ? (
           <>
             <p>Researching since {fmtAgo(d.activeRun!.started_at).toLowerCase()}</p>
-            <ProgressBar value={0.5} tone="positive" label="Research run" />
-            {d.activeRun!.session_url && <a href={d.activeRun!.session_url} target="_blank" rel="noreferrer noopener">Watch in Claude<Icon name="external" size={14} /></a>}
+            <div><Button size="sm" icon="activity" onClick={() => watch(d.activeRun!.id)}>Watch live</Button></div>
           </>
         ) : <p>Idle. {plural(d.counts.researcher, "idea")} waiting to be drafted.</p>,
-        settings: settings([["Themes", r.themes?.length ? r.themes.join(", ") : "None yet"], ["Ideas per run", "6, change per run"], ["Schedule", "Set on the routine in Claude"]]),
+        settings: [
+          { label: "Themes", value: r.themes?.length ? r.themes.join(", ") : "None yet" },
+          { label: "Drafts per run", value: pl.draftsPerRun, onClick: editPipeline },
+          { label: "Schedule", value: schedule(pl), onClick: editPipeline },
+          ...(pl.focus ? [{ label: "Standing focus", value: pl.focus, onClick: editPipeline }] : []),
+        ],
         action: <Button variant="primary" icon="play" disabled={!!busy} onClick={runResearch}>{busy ? "Running" : "Run research"}</Button>,
       };
     case "writer":
@@ -88,6 +103,8 @@ export function Studio() {
   const current = project ?? projects[0] ?? null;
   const studio = useStudio(current?.slug ?? "");
   const [, openRun] = useOverlayParam("run");
+  const [, openPipeline] = useOverlayParam("pipeline");
+  const [, openLog] = useOverlayParam("runlog");
   const [sel, setSel] = useState<string | null>(null);
   const d = studio.data;
 
@@ -105,7 +122,9 @@ export function Studio() {
       ]
     : [];
   const selected = sel ?? (d?.activeRun ? "researcher" : d?.counts.you ? "you" : "researcher");
-  const view = d && current ? describe(selected, d, current, (to) => nav(`/p/${current.slug}/${to}`), () => openRun("1")) : null;
+  const view = d && current
+    ? describe(selected, d, current, { go: (to) => nav(`/p/${current.slug}/${to}`), runResearch: () => openRun("1"), editPipeline: () => openPipeline("1"), watch: openLog })
+    : null;
   const name = agents.find((a) => a.key === selected)?.name;
 
   return (
@@ -129,7 +148,7 @@ export function Studio() {
               <h2>{name}</h2>
               <p className="pl-panel__what">{view.what}</p>
               <div className="pl-now">{view.now}</div>
-              {view.settings.map((s) => <FoldRow key={s.label} label={s.label} value={s.value} onClick={() => nav(`/p/${current!.slug}/settings`)} />)}
+              {view.settings.map((s) => <FoldRow key={s.label} label={s.label} value={s.value} onClick={s.onClick ?? (() => nav(`/p/${current!.slug}/settings`))} />)}
               {view.action && <div className="pl-panel__acts">{view.action}</div>}
             </div>
             <div>

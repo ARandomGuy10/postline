@@ -4,6 +4,7 @@ import {
   Image, Inbox, Keyboard, LayoutList, Link, Moon, Pencil, Plug, RotateCcw, Search, Settings, ShieldCheck, ShieldAlert, Sparkles,
   Sun, Text, TrendingUp, Undo2, Video, X, CalendarDays, Workflow, Play, LoaderCircle, Palette, Layers, Droplet, Contrast, Plus, CircleCheck,
   AtSign, Camera, Music2, Briefcase, MessageCircle, Lock, Clock, Minus,
+  Activity, Radar, BookOpen, Gauge, Send, PenLine, Eye,
   type LucideIcon,
 } from "lucide-react";
 
@@ -15,6 +16,7 @@ const ICONS = {
   text: Text, results: TrendingUp, back: Undo2, video: Video, x: X, calendar: CalendarDays, flow: Workflow, play: Play,
   spinner: LoaderCircle, palette: Palette, layers: Layers, droplet: Droplet, contrast: Contrast, plus: Plus, done: CircleCheck,
   at: AtSign, camera: Camera, music: Music2, briefcase: Briefcase, message: MessageCircle, lock: Lock, clock: Clock, minus: Minus,
+  activity: Activity, radar: Radar, book: BookOpen, gauge: Gauge, send: Send, write: PenLine, eye: Eye,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

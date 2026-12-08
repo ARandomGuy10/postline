@@ -6,6 +6,8 @@ import { useShortcuts } from "../../lib/shortcuts";
 import { loadAppearance, MODES, setAppearance } from "../../lib/theme";
 import { PostDrawer } from "../../screens/PostDrawer";
 import { RunSheet } from "../../screens/RunSheet";
+import { RunLog } from "../../screens/RunLog";
+import { PipelineSheet } from "../../screens/PipelineSheet";
 import { SearchSheet } from "../../screens/SearchSheet";
 import { AgentIsland } from "../AgentIsland";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
@@ -132,6 +134,8 @@ export function Overlays() {
     <>
       <PostDrawer />
       <RunSheet />
+      <RunLog />
+      <PipelineSheet />
       <SearchSheet />
       <ShortcutsSheet />
     </>

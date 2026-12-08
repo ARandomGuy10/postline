@@ -9,21 +9,26 @@ export function RunSheet() {
   const [open, setOpen] = useOverlayParam("run");
   const { project, projects } = useProject();
   const [projectId, setProjectId] = useState<string>("");
-  const [count, setCount] = useState(6);
-  const [focus, setFocus] = useState("");
+  const [count, setCount] = useState<number | null>(null);
+  const [focus, setFocus] = useState<string | null>(null);
   const start = useStartRun();
   // With an API key Claude writes inside the request, so Start waits for the drafts.
   const direct = useConfig().data?.ai.engine === "anthropic";
   const pid = projectId || project?.id || projects[0]?.id || "";
+  // Defaults come from the project's pipeline until the owner changes them here.
+  const pipeline = projects.find((p) => p.id === pid)?.pipeline;
+  const n = count ?? pipeline?.draftsPerRun ?? 6;
+  const f = focus ?? pipeline?.focus ?? "";
   const close = () => setOpen(null);
 
   const submit = () =>
     start.mutate(
-      { kind: "create", projectId: pid, count, focus: focus.trim() || undefined },
+      { kind: "create", projectId: pid, count: n, focus: f.trim() || undefined },
       {
         onSuccess: ({ run }) => {
           close();
-          setFocus("");
+          setFocus(null);
+          setCount(null);
           if (run.status === "done") toast(run.summary?.split(". ")[0] ?? "Drafts ready");
           else if (!run.session_url && run.status === "requested") toast("Queued for your computer");
           else toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
@@ -46,10 +51,10 @@ export function RunSheet() {
           </Field>
         )}
         <Field label="Ideas">
-          <Segmented label="Ideas" value={count} onChange={setCount} options={[3, 6, 10].map((n) => ({ value: n, label: String(n) }))} />
+          <Segmented label="Ideas" value={n} onChange={setCount} options={[...new Set([3, 6, 10, n])].sort((a, b) => a - b).map((n) => ({ value: n, label: String(n) }))} />
         </Field>
-        <Field label="Focus, optional" htmlFor="run-focus" count={focus.length} max={500}>
-          <TextArea id="run-focus" rows={3} value={focus} onChange={setFocus} placeholder="A theme, launch or season to lean into" />
+        <Field label="Focus, optional" htmlFor="run-focus" count={f.length} max={500}>
+          <TextArea id="run-focus" rows={3} value={f} onChange={setFocus} placeholder="A theme, launch or season to lean into" />
         </Field>
       </div>
     </Sheet>

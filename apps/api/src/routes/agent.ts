@@ -5,7 +5,7 @@ import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
-import { claimLocalRun, createScheduledRun, updateRun } from "../db/runs";
+import { addRunEvents, claimLocalRun, createScheduledRun, updateRun } from "../db/runs";
 import { putSetting } from "../db/settings";
 import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
@@ -20,7 +20,9 @@ export const agent = new Hono<AppEnv>();
 // Simple per-isolate limiter: 60 requests a minute. Good enough for one user;
 // an isolate restart resets it, which only ever errs on the side of allowing.
 const hits: number[] = [];
-agent.use("*", requireActor("routine"), async (_c, next) => {
+agent.use("*", requireActor("routine"), async (c, next) => {
+  // The runner's log uploads don't count: they would starve Claude's own calls.
+  if (c.req.path.endsWith("/events")) return next();
   const now = Date.now();
   while (hits.length && hits[0]! < now - 60_000) hits.shift();
   if (hits.length >= 60) throw new ApiError(429, "rate_limited", "Slow down: 60 requests a minute");
@@ -161,4 +163,24 @@ agent.post("/runs/claim", async (c) => {
 agent.patch("/runs/:id", async (c) => {
   const body = parse(runPatch, await c.req.json().catch(() => ({})));
   return c.json({ run: await updateRun(c.env.DB, c.get("workspaceId"), c.req.param("id"), body) });
+});
+
+const runEvents = z.object({
+  events: z
+    .array(
+      z.object({
+        at: z.iso.datetime(),
+        type: z.enum(["note", "search", "fetch", "api", "tool", "error", "result"]),
+        text: plainText(2000),
+      }),
+    )
+    .min(1)
+    .max(100),
+});
+
+// The runner streams what Claude does during a run, for the run log in the dashboard.
+agent.post("/runs/:id/events", async (c) => {
+  const body = parse(runEvents, await c.req.json().catch(() => ({})));
+  const kept = await addRunEvents(c.env.DB, c.get("workspaceId"), c.req.param("id"), body.events);
+  return c.json({ kept });
 });

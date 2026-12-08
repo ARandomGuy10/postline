@@ -3,7 +3,7 @@ import { useLocation, useSearchParams } from "react-router";
 import { AccentPicker, AngleDial, Icon, SceneTiles, Segmented, SettingGroup, Tabs, tabPanelProps, type Tab } from "../components/ui";
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
-import { ACCENTS, GRADIENTS, MODES, PALETTES, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
+import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
 const SURFACE_HINT: Record<Appearance["surface"], string> = {
@@ -91,6 +91,9 @@ function AppearanceTab({ a }: { a: Appearance }) {
             <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
           </SettingGroup>
         )}
+        <SettingGroup title="Run visual" hint="What moves while you watch a run">
+          <Segmented label="Run visual" value={a.runVisual} options={[...RUN_VISUALS]} onChange={(runVisual) => setAppearance({ runVisual })} />
+        </SettingGroup>
       </div>
     </section>
   );

@@ -29,6 +29,7 @@
   --paper-media: #eceeeb;
 
   --stage-glow: #1b1d21;
+  --run-on-blob: #f4f4f5;    /* text on the run view's black lacquer blob, in every theme */
   --scrim: color-mix(in srgb, #000 60%, transparent);
   --shadow-pop: 0 12px 32px -8px color-mix(in srgb, #000 70%, transparent), 0 0 0 1px var(--border);
   --shadow-paper: 0 0 0 1px color-mix(in srgb, #000 25%, transparent), 0 30px 80px -30px #000;
