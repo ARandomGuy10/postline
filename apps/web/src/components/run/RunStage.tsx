@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { RUN_STAGES, fmtClock, type RunView } from "../../lib/runView";
 import { useAppearance, type RunVisual } from "../../lib/theme";
 import { Icon, type IconName } from "../ui";
-import { ellPt, nodeAng, stageGeo, type Engine, type Frame, type Geo, type Pointer } from "./engine";
+import { stageGeo, type Engine, type Frame, type Geo, type Pointer } from "./engine";
 import { readPalette, type Pal } from "./palette";
 import { createReactor } from "./reactor";
 import { createSphere } from "./sphere";
@@ -14,14 +14,13 @@ const STAGE_ICON: IconName[] = ["plug", "search", "write", "gauge", "eye"];
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * The live run's stage: one of three visuals in the middle with the five pipeline stages orbiting it.
+ * The live run's stage: the five pipeline stages in a rail, one of three visuals beside them.
  * The visuals are plain canvas/WebGL engines (engine.ts); this component owns the one animation loop,
  * feeds them each new feed item once, and tracks the pointer so everything leans toward it.
  */
 export function RunStage({ view, visual }: { view: RunView; visual: RunVisual }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const nodeRefs = useRef<(HTMLDivElement | null)[]>([]);
   const viewRef = useRef(view);
   viewRef.current = view;
   const pointer = useRef<Pointer & { down: { x: number; y: number; moved: boolean } | null }>({ x: 0, y: 0, in: false, down: null });
@@ -73,7 +72,6 @@ export function RunStage({ view, visual }: { view: RunView; visual: RunVisual })
       frameRef.current = f;
       for (const it of f.view.items) if (it.seq > lastSeq) { lastSeq = it.seq; engine?.event(it, f); }
       engine?.frame(f);
-      magnet(g);
     };
     raf = requestAnimationFrame(loop);
     return () => {
@@ -83,18 +81,6 @@ export function RunStage({ view, visual }: { view: RunView; visual: RunVisual })
       engineRef.current = null;
     };
   }, [visual]);
-
-  /** Stage nodes drift a little toward a nearby pointer, and the closest one lights up. */
-  function magnet(g: Geo) {
-    const p = pointer.current;
-    nodeRefs.current.forEach((el, i) => {
-      if (!el) return;
-      const [nx, ny] = ellPt(g, nodeAng(i));
-      const dx = p.x - nx, dy = p.y - ny, d = Math.hypot(dx, dy), pull = p.in && d < 120 ? 0.28 * (1 - d / 120) : 0;
-      el.style.translate = `${(dx * pull).toFixed(1)}px ${(dy * pull).toFixed(1)}px`;
-      el.classList.toggle("is-hot", p.in && d < 36);
-    });
-  }
 
   const local = (e: ReactPointerEvent) => {
     const r = stageRef.current!.getBoundingClientRect();
@@ -124,7 +110,9 @@ export function RunStage({ view, visual }: { view: RunView; visual: RunVisual })
   };
 
   return (
-    <div
+    <div className="pl-rsw">
+      <Rail view={view} />
+      <div
       ref={stageRef}
       className={`pl-rs pl-rs--${visual}`}
       onPointerMove={onMove}
@@ -135,7 +123,7 @@ export function RunStage({ view, visual }: { view: RunView; visual: RunVisual })
     >
       <canvas key={visual} ref={canvasRef} className="pl-rs__canvas" aria-hidden="true" />
       {geo && visual === "symbiote" && <SymbioteDom view={view} geo={geo} fallback={noGl} />}
-      {geo && <Orbit view={view} geo={geo} nodeRefs={nodeRefs} />}
+      </div>
     </div>
   );
 }
@@ -177,60 +165,28 @@ function SymbioteDom({ view, geo, fallback }: { view: RunView; geo: Geo; fallbac
   );
 }
 
-/** The five stages on an ellipse around the visual: done arcs fill in, the current one grows. */
-function Orbit({ view, geo, nodeRefs }: { view: RunView; geo: Geo; nodeRefs: React.MutableRefObject<(HTMLDivElement | null)[]> }) {
-  const gap = 0.16;
-  const arcs = useMemo(() => {
-    const arc = (a0: number, a1: number) => {
-      const [x0, y0] = ellPt(geo, a0), [x1, y1] = ellPt(geo, a1);
-      return `M${x0.toFixed(1)} ${y0.toFixed(1)}A${geo.rx} ${geo.ry} 0 0 1 ${x1.toFixed(1)} ${y1.toFixed(1)}`;
-    };
-    return Array.from({ length: 5 }, (_, i) => arc(nodeAng(i) + gap, nodeAng(i + 1) - gap));
-  }, [geo]);
+/** The five stages top to bottom: done ones green, the current one lit with its line filling. */
+function Rail({ view }: { view: RunView }) {
   const si = view.stage;
-  const fillOf = (i: number) => (i < si ? 1 : i === si && view.going ? view.frac : 0);
-  const tip = si < 4 && view.going ? ellPt(geo, nodeAng(si) + gap + (nodeAng(si + 1) - nodeAng(si) - 2 * gap) * view.frac) : null;
-  const [bx, by] = ellPt(geo, nodeAng(4.5));
   return (
-    <div className="pl-rs__orbit">
-      <svg aria-hidden="true">
-        {arcs.slice(0, 4).map((d, i) => (
-          <g key={i}>
-            <path className="pl-rs__trk pl-rs__trk--bg" d={d} />
-            <path className={`pl-rs__trk pl-rs__trk--fill${i < si ? " is-done" : ""}`} d={d} pathLength={1} strokeDasharray={`${fillOf(i)} 1`} />
-          </g>
-        ))}
-        <path className="pl-rs__trk pl-rs__trk--back" d={arcs[4]} />
-        {geo.wide && (
-          <text className="pl-rs__back" x={bx - 16} y={by - 12} textAnchor="end">
-            Learnings feed the next run
-          </text>
-        )}
-        {tip && <circle className="pl-rs__tip" r={4} cx={tip[0]} cy={tip[1]} />}
-      </svg>
-      <ol className="pl-rs__stages" aria-label="Pipeline">
-        {RUN_STAGES.map((s, i) => {
-          // Connect's label sits a little high so the track leaving it to the right doesn't cross the text
-          const a = nodeAng(i), [x, y] = ellPt(geo, a), right = i === 0 || Math.cos(a) > 0.2;
-          const st = view.stages[i]!, state = view.failed && i === si ? "fail" : st.state;
-          const time = st.secs == null ? (st.state === "now" && i === 4 ? "Now" : "") : fmtClock(st.secs);
-          return (
-            <li key={s.key} className={`pl-rs__stage is-${state}`} aria-current={st.state === "now" ? "step" : undefined}>
-              <div ref={(el) => { nodeRefs.current[i] = el; }} className="pl-rs__node" style={{ left: x, top: y }}>
-                <Icon name={state === "fail" ? "alert" : STAGE_ICON[i]!} size={18} />
-              </div>
-              <div
-                className={`pl-rs__label${geo.wide ? (right ? "" : " is-left") : " is-under"}`}
-                style={geo.wide ? { left: x + (right ? 32 : -32), top: i === 0 ? y - 20 : y } : { left: x, top: y + 28 }}
-              >
-                <b>{s.label}</b>
-                {geo.wide && <span>{st.status}</span>}
-                {time && <time>{time}</time>}
-              </div>
-            </li>
-          );
-        })}
-      </ol>
-    </div>
+    <ol className="pl-rs__rail" aria-label="Pipeline">
+      {RUN_STAGES.map((s, i) => {
+        const st = view.stages[i]!, state = view.failed && i === si ? "fail" : st.state;
+        const time = st.secs == null ? (st.state === "now" && i === 4 ? "Now" : "") : fmtClock(st.secs);
+        const fill = st.state === "now" && view.going && i < 4 ? view.frac : 0;
+        return (
+          <li key={s.key} className={`pl-rs__stage is-${state}`} aria-current={st.state === "now" ? "step" : undefined} style={{ "--f": `${Math.round(fill * 100)}%` } as React.CSSProperties}>
+            <span className="pl-rs__node">
+              <Icon name={state === "fail" ? "alert" : STAGE_ICON[i]!} size={16} />
+            </span>
+            <span className="pl-rs__label">
+              <b>{s.label}</b>
+              <span>{st.status}</span>
+              {time && <time>{time}</time>}
+            </span>
+          </li>
+        );
+      })}
+    </ol>
   );
 }

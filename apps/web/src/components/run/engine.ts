@@ -1,4 +1,4 @@
-// What the three run visuals share: the stage geometry (an ellipse the pipeline orbits on),
+// What the three run visuals share: the stage geometry,
 // the per-frame input, and the small interface RunStage drives each visual through.
 import type { LiveItem, RunView } from "../../lib/runView";
 import type { Pal } from "./palette";
@@ -9,20 +9,16 @@ export interface Geo {
   dpr: number;
   cx: number;
   cy: number;
-  /** The orbit ellipse's radii. Wide stages leave room for labels outside it. */
+  /** Half the usable width and height around the centre. */
   rx: number;
   ry: number;
+  /** Room for three columns of chips and cards (the symbiote shows one when false). */
   wide: boolean;
 }
 
 export function stageGeo(W: number, H: number, dpr: number): Geo {
-  const wide = W >= 720;
-  return { W, H, dpr, cx: W / 2, cy: H / 2, rx: Math.max(60, wide ? W / 2 - 175 : W / 2 - 34), ry: Math.max(60, H / 2 - 50), wide };
+  return { W, H, dpr, cx: W / 2, cy: H / 2, rx: Math.max(60, W / 2 - 20), ry: Math.max(60, H / 2 - 20), wide: W >= 600 };
 }
-
-/** The five stage nodes sit on the ellipse, Connect at the top, going clockwise. */
-export const nodeAng = (i: number) => ((-90 + i * 72) * Math.PI) / 180;
-export const ellPt = (g: Geo, a: number): [number, number] => [g.cx + Math.cos(a) * g.rx, g.cy + Math.sin(a) * g.ry];
 
 export interface Pointer {
   x: number;

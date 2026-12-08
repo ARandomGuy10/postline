@@ -1,4 +1,4 @@
-/* The live run's stage: a canvas visual with the pipeline orbiting it. Colours are theme roles;
+/* The live run: the pipeline rail and a canvas visual beside it. Colours are theme roles;
    the canvases read the same roles through palette.ts. */
 .pl-rs {
   position: relative; height: 100%; min-height: 440px; overflow: hidden; border-radius: var(--radius-card);
@@ -33,52 +33,52 @@
 .pl-rs__card.is-fail { border-color: color-mix(in srgb, var(--negative) 55%, transparent); }
 .pl-rs__card.is-fail b span { color: var(--negative); }
 
-/* the pipeline orbit */
-.pl-rs__orbit { position: absolute; inset: 0; z-index: 4; pointer-events: none; }
-.pl-rs__orbit svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.pl-rs__trk { fill: none; stroke-width: 2; }
-.pl-rs__trk--bg { stroke: var(--text-faint); opacity: 0.45; stroke-dasharray: 2 7; stroke-linecap: round; }
-.pl-rs__trk--fill { stroke: var(--accent); stroke-linecap: round; filter: drop-shadow(0 0 6px var(--accent)); transition: stroke-dasharray 600ms var(--ease-out); }
-.pl-rs__trk--fill.is-done { stroke: color-mix(in srgb, var(--positive) 75%, transparent); filter: none; }
-.pl-rs__trk--back { stroke: var(--text-faint); opacity: 0.6; stroke-dasharray: 4 8; animation: pl-rs-back 1.6s linear infinite; }
-@keyframes pl-rs-back { to { stroke-dashoffset: -24; } }
-.pl-rs__back { font-size: var(--text-xs); fill: var(--text-faint); }
-.pl-rs__tip { fill: var(--text); filter: drop-shadow(0 0 6px var(--accent)); }
-.pl-rs__stages { list-style: none; margin: 0; padding: 0; }
-.pl-rs__node {
-  position: absolute; transform: translate(-50%, -50%); width: 44px; height: 44px; border-radius: 50%;
-  display: grid; place-items: center; background: var(--surface); border: 2px solid var(--border); color: var(--text-faint);
-  transition: border-color 300ms, color 300ms, box-shadow 300ms, scale 200ms var(--ease-out), translate 250ms var(--ease-out);
+/* the pipeline rail beside the stage; a row of nodes above it on narrow screens */
+.pl-rsw { display: grid; grid-template-columns: 220px minmax(0, 1fr); height: 100%; min-height: 440px; }
+.pl-rs__rail {
+  list-style: none; margin: 0; padding: var(--space-5) var(--space-4) var(--space-5) var(--space-2);
+  display: flex; flex-direction: column; justify-content: center; border-right: 1px solid var(--border);
 }
-.pl-rs__node.is-hot { scale: 1.14; }
+.pl-rs__stage { position: relative; display: grid; grid-template-columns: 38px minmax(0, 1fr); gap: var(--space-3); padding: 10px 0; }
+.pl-rs__stage:not(:last-child)::before {
+  content: ""; position: absolute; left: 18px; top: 50px; bottom: -8px; width: 2px;
+  background: repeating-linear-gradient(var(--border) 0 4px, transparent 4px 9px);
+}
+.pl-rs__stage.is-done::before { background: color-mix(in srgb, var(--positive) 70%, transparent); }
+.pl-rs__stage.is-now::before { background: linear-gradient(var(--accent) var(--f, 0%), var(--border) var(--f, 0%)); transition: background 600ms var(--ease-out); }
+.pl-rs__node {
+  position: relative; width: 38px; height: 38px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); border: 2px solid var(--border); color: var(--text-faint);
+  transition: border-color 300ms, color 300ms, box-shadow 300ms, scale 200ms var(--ease-out);
+}
+.pl-rs__stage:hover .pl-rs__node { scale: 1.08; }
 .is-done > .pl-rs__node { border-color: var(--positive); color: var(--positive); background: color-mix(in srgb, var(--positive) 12%, var(--surface)); }
 .is-now > .pl-rs__node {
   border-color: var(--accent); color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--surface));
-  box-shadow: 0 0 0 7px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 30px -4px var(--accent);
+  box-shadow: 0 0 0 6px color-mix(in srgb, var(--accent) 14%, transparent), 0 0 26px -4px var(--accent);
 }
 .is-now > .pl-rs__node::after {
-  content: ""; position: absolute; inset: -9px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0;
+  content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0;
   animation: pl-rs-ping 1.6s ease-out infinite;
 }
 .is-fail > .pl-rs__node { border-color: var(--negative); color: var(--negative); background: color-mix(in srgb, var(--negative) 12%, var(--surface)); }
 @keyframes pl-rs-ping { from { transform: scale(0.8); opacity: 0.8; } to { transform: scale(1.5); opacity: 0; } }
-.pl-rs__label { position: absolute; width: 150px; transform: translateY(-50%); line-height: 1.3; transition: opacity 300ms; }
-.pl-rs__label.is-left { text-align: right; transform: translate(-100%, -50%); }
+.pl-rs__label { line-height: 1.3; padding-top: 2px; transition: opacity 300ms; }
 .pl-rs__label b { display: block; font-size: var(--text-md); font-weight: var(--weight-bold); color: var(--text); }
 .pl-rs__label span { display: block; font-size: var(--text-xs); color: var(--text-sub); }
 .pl-rs__label time { font-size: var(--text-xs); color: var(--text-faint); font-variant-numeric: tabular-nums; }
 .is-todo > .pl-rs__label { opacity: 0.55; }
 .is-now > .pl-rs__label b { color: var(--accent); }
 .is-fail > .pl-rs__label b { color: var(--negative); }
-.pl-rs__node.is-hot + .pl-rs__label, .is-hot ~ .pl-rs__label { opacity: 1; }
 
-/* narrow stages: the name sits under its node so nothing runs off the edge */
-.pl-rs__label.is-under { width: 96px; text-align: center; transform: translateX(-50%); }
-.pl-rs__label.is-under b { font-size: var(--text-sm); }
 @media (max-width: 720px) {
+  .pl-rsw { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+  .pl-rs__rail { flex-direction: row; justify-content: space-between; padding: var(--space-3); border-right: 0; border-bottom: 1px solid var(--border); }
+  .pl-rs__stage { grid-template-columns: 38px; padding: 0; }
+  .pl-rs__stage::before, .pl-rs__label { display: none; }
   .pl-rs { min-height: 380px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .pl-rs__chip, .pl-rs__card, .pl-rs__node, .pl-rs__trk--fill { transition: none; }
-  .pl-rs__trk--back, .is-now > .pl-rs__node::after { animation: none; }
+  .pl-rs__chip, .pl-rs__card, .pl-rs__node, .pl-rs__stage::before { transition: none; }
+  .is-now > .pl-rs__node::after { animation: none; }
 }

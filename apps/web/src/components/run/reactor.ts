@@ -27,7 +27,7 @@ export function createReactor(canvas: HTMLCanvasElement): Engine | null {
       x.clearRect(0, 0, W, H);
       const si = v.stage, done = !v.going && !v.failed, hueRgb = v.failed ? pal.bad : done ? pal.ok : pal.acc;
       const hue = hex(hueRgb), acc2 = hex(mix(hueRgb, WHITE, 0.55)), ink = hex(pal.ink);
-      const R = Math.min(geo.rx, geo.ry) * 0.64;
+      const R = Math.min(geo.rx, geo.ry) * 0.72;
       // the pointer: how close it is to the core (0..1) and where it is, for a slight lean
       const px = f.pointer.in ? f.pointer.x - geo.cx : 0, py = f.pointer.in ? f.pointer.y - geo.cy : 0;
       const k = Math.min(1, f.dt * 5);
@@ -46,6 +46,14 @@ export function createReactor(canvas: HTMLCanvasElement): Engine | null {
       x.fillRect(0, 0, W, H);
       x.globalAlpha = 1;
 
+      // outer tick ring, turning slowly
+      x.strokeStyle = ink; x.lineWidth = 1.5;
+      for (let t = 0; t < 96; t++) {
+        const a = (t / 96) * Math.PI * 2 + clock * 0.06, r1 = R + 20, r2 = r1 + (t % 8 === 0 ? 9 : 4);
+        x.globalAlpha = t % 8 === 0 ? 0.32 : 0.12;
+        x.beginPath(); x.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1); x.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2); x.stroke();
+      }
+      x.globalAlpha = 1;
       // track and progress arc with a bright head
       x.lineWidth = 12; x.lineCap = "round"; x.strokeStyle = ink; x.globalAlpha = 0.07;
       ring(cx, cy, R); x.stroke();

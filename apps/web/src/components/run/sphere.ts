@@ -1,8 +1,8 @@
 // Dot sphere: 720 dots on a globe; each stage owns a patch. The globe turns the active patch to
 // face you, leans after the pointer, swells the dots under it, and ripples on every event.
-// Sources and drafts are bright dots wired to their stage node on the orbit. Drag spins it, a tap ripples.
+// Sources and drafts are bright dots. Drag spins it, a tap ripples.
 import { RUN_STAGES } from "../../lib/runView";
-import { clamp, ellPt, nodeAng, type Engine, type Frame, type Geo } from "./engine";
+import { clamp, type Engine, type Frame, type Geo } from "./engine";
 import { WHITE, hex, mix, type RGB } from "./palette";
 
 type V3 = [number, number, number];
@@ -40,15 +40,6 @@ export function createSphere(canvas: HTMLCanvasElement): Engine | null {
     const y2 = p[1] * cp - z1 * sp, z2 = p[1] * sp + z1 * cp, k = 1 / (1 - z2 * 0.18);
     return [cx + x1 * r * k, cy - y2 * r * k, z2];
   };
-
-  function wire(from: [number, number], to: [number, number], z: number, col: string, clock: number) {
-    const [ax, ay] = from, [bx, by] = to, mx = (ax + bx) / 2;
-    x.globalAlpha = z > 0 ? 0.75 : 0.18;
-    x.strokeStyle = col; x.lineWidth = z > 0 ? 1.4 : 1; x.setLineDash([3, 6]); x.lineDashOffset = -clock * 24;
-    x.beginPath(); x.moveTo(ax, ay); x.bezierCurveTo(mx, ay, mx, by, bx, by); x.stroke(); x.setLineDash([]);
-    x.fillStyle = col; x.beginPath(); x.arc(ax, ay, 2.5, 0, Math.PI * 2); x.fill();
-    x.globalAlpha = 1;
-  }
 
   return {
     resize(g) { geo = g; },
@@ -116,15 +107,6 @@ export function createSphere(canvas: HTMLCanvasElement): Engine | null {
         x.globalAlpha = a; x.fillStyle = hex(col); x.beginPath(); x.arc(px, py, size, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
       }
       x.globalAlpha = 1;
-
-      // wires from the orbit's stage nodes to the bright dots
-      const node = (n: number): [number, number] => { const a = nodeAng(n), [nx, ny] = ellPt(geo!, a); return [nx - Math.cos(a) * 24, ny - Math.sin(a) * 24]; };
-      for (let s = 0; s < srcN; s++) { const [px, py, z] = project(DOTS[SRC_DOT[s]!]!, r, cx, cy); wire(node(1), [px, py], z, hex(pal.search), clock); }
-      drafts.forEach((d, s) => {
-        const [px, py, z] = project(DOTS[DR_DOT[s]!]!, r, cx, cy);
-        if (d.pass == null) wire(node(2), [px, py], z, hex(acc), clock);
-        else wire(node(si === 4 && d.pass ? 4 : 3), [px, py], z, hex(d.pass ? pal.ok : pal.bad), clock);
-      });
 
       // the active stage's name floats over its patch while it faces you
       const [lx, ly, lz] = project(REGION[si]!.c, r * 1.22, cx, cy);
