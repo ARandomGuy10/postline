@@ -157,6 +157,18 @@ export async function listRunEvents(db: D1Database, ws: string, runId: string): 
   ).results;
 }
 
+export interface RunPost { id: string; hook: string; score: number | null; created_at: string; updated_at: string }
+
+/** The posts a run wrote, oldest first, so the live run view can show each draft and its score. */
+export async function listRunPosts(db: D1Database, ws: string, runId: string): Promise<RunPost[]> {
+  return (
+    await db
+      .prepare("SELECT id, hook, score, created_at, updated_at FROM posts WHERE workspace_id = ? AND run_id = ? ORDER BY created_at LIMIT 24")
+      .bind(ws, runId)
+      .all<RunPost>()
+  ).results;
+}
+
 /** How many posts a run created, so a "done" run with nothing to show stands out. */
 export async function countRunPosts(db: D1Database, ws: string, runId: string): Promise<number> {
   const row = await db.prepare("SELECT COUNT(*) AS n FROM posts WHERE workspace_id = ? AND run_id = ?").bind(ws, runId).first<{ n: number }>();

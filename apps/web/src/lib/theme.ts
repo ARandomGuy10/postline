@@ -40,12 +40,19 @@ export const SURFACES = [
   { value: "solid", label: "Solid" },
 ] as const;
 
+export const RUN_VISUALS = [
+  { value: "symbiote", label: "Symbiote" },
+  { value: "reactor", label: "Reactor" },
+  { value: "sphere", label: "Dot sphere" },
+] as const;
+
 export type Style = (typeof STYLES)[number]["value"];
 export type Mode = (typeof MODES)[number]["value"];
 export type Palette = (typeof PALETTES)[number]["id"];
 export type Gradient = (typeof GRADIENTS)[number]["id"];
 export type Accent = (typeof ACCENTS)[number]["id"];
 export type Surface = (typeof SURFACES)[number]["value"];
+export type RunVisual = (typeof RUN_VISUALS)[number]["value"];
 
 export interface Appearance {
   style: Style;
@@ -56,9 +63,11 @@ export interface Appearance {
   surface: Surface;
   /** Direction of the background gradient in degrees (0 = towards the top, clockwise). */
   angle: number;
+  /** What the live run view animates around its pipeline. */
+  runVisual: RunVisual;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", palette: "graphite", gradient: "mesh", accent: "coral", surface: "frosted", angle: 150 };
+export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", palette: "graphite", gradient: "mesh", accent: "coral", surface: "frosted", angle: 150, runVisual: "symbiote" };
 const KEY = "pl-appearance";
 const EVENT = "pl-appearance";
 
@@ -86,6 +95,7 @@ export function loadAppearance(): Appearance {
         accent: oneOf(a.accent, ACCENTS, d.accent),
         surface: oneOf(a.surface ?? oldSurface, SURFACES, d.surface),
         angle: normAngle(a.angle),
+        runVisual: oneOf(a.runVisual, RUN_VISUALS, d.runVisual),
       };
     }
     const old = localStorage.getItem("pl-theme");

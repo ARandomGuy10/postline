@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { STAGES } from "@postline/shared";
+import { pipelineSchema, readPipeline, STAGES } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
-import { accountInProject, listProjects, projectBy } from "../db/projects";
-import { countRunPosts, getRun, listRunEvents, listRuns, startRun } from "../db/runs";
+import { accountInProject, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
+import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 
@@ -17,7 +17,20 @@ api.get("/me", (c) => c.json({ actor: c.get("actor") }));
 
 api.get("/projects", async (c) => {
   const projects = await listProjects(c.env.DB, c.get("workspaceId"));
-  return c.json({ projects: projects.map(({ rules_json, ...p }) => ({ ...p, rules: JSON.parse(rules_json) })) });
+  return c.json({
+    projects: projects.map(({ rules_json, pipeline_json, ...p }) => ({ ...p, rules: JSON.parse(rules_json), pipeline: readPipeline(pipeline_json) })),
+  });
+});
+
+// The project's pipeline: schedule, drafts per run, standing focus, and the score bar.
+api.put("/projects/:id/pipeline", async (c) => {
+  const body = parse(pipelineSchema.extend({ scoreThreshold: z.number().int().min(0).max(100) }), await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  const { scoreThreshold, ...pipeline } = body;
+  await setPipeline(c.env.DB, ws, project.id, JSON.stringify(pipeline));
+  const saved = await updateProject(c.env.DB, ws, project.id, { scoreThreshold });
+  return c.json({ pipeline: readPipeline(saved.pipeline_json), scoreThreshold: saved.score_threshold });
 });
 
 const listQuery = z.object({
@@ -125,6 +138,6 @@ api.get("/runs/:id", async (c) => {
   const run = await getRun(c.env.DB, c.get("workspaceId"), c.req.param("id"));
   if (!run) throw notFound("Run");
   const ws = c.get("workspaceId");
-  const [events, postCount] = await Promise.all([listRunEvents(c.env.DB, ws, run.id), countRunPosts(c.env.DB, ws, run.id)]);
-  return c.json({ run, events, postCount });
+  const [events, postCount, posts] = await Promise.all([listRunEvents(c.env.DB, ws, run.id), countRunPosts(c.env.DB, ws, run.id), listRunPosts(c.env.DB, ws, run.id)]);
+  return c.json({ run, events, postCount, posts });
 });

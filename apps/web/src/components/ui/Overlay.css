@@ -16,7 +16,13 @@
   animation: pl-sheet-in var(--dur-med) var(--ease-out);
 }
 @keyframes pl-sheet-in { from { opacity: 0; scale: 0.97; } }
+.pl-full {
+  position: fixed; inset: var(--space-4); z-index: 41; display: flex; flex-direction: column;
+  border-radius: var(--radius-card); background: var(--bg); box-shadow: var(--shadow-pop);
+  animation: pl-sheet-in var(--dur-med) var(--ease-out);
+}
 @media (max-width: 640px) {
+  .pl-full { inset: 0; border-radius: 0; }
   .pl-sheet {
     left: 0; right: 0; top: auto; bottom: 0; translate: none; width: 100%;
     border-radius: var(--radius-card) var(--radius-card) 0 0; padding-bottom: env(safe-area-inset-bottom);

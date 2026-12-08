@@ -9,10 +9,11 @@ export interface ProjectRow {
   accent: string;
   rules_json: string;
   score_threshold: number;
+  pipeline_json: string | null;
   created_at: string;
 }
 
-const COLS = "id, name, slug, accent, rules_json, score_threshold, created_at";
+const COLS = "id, name, slug, accent, rules_json, score_threshold, pipeline_json, created_at";
 
 export async function listProjects(db: D1Database, ws: string): Promise<ProjectRow[]> {
   return (
@@ -136,6 +137,19 @@ export async function updateProject(
     .bind(patch.name ?? null, patch.accent ?? null, patch.rulesJson ?? null, patch.scoreThreshold ?? null, ws, id)
     .run();
   return projectBy(db, ws, id);
+}
+
+export async function setPipeline(db: D1Database, ws: string, id: string, pipelineJson: string): Promise<void> {
+  await db.prepare("UPDATE projects SET pipeline_json = ? WHERE workspace_id = ? AND id = ?").bind(pipelineJson, ws, id).run();
+}
+
+/** Every active project in every workspace with a schedule switched on, for the hourly cron. */
+export async function scheduledProjects(db: D1Database): Promise<{ id: string; workspace_id: string; pipeline_json: string }[]> {
+  return (
+    await db
+      .prepare("SELECT id, workspace_id, pipeline_json FROM projects WHERE archived_at IS NULL AND json_extract(pipeline_json, '$.schedule.enabled') = 1")
+      .all<{ id: string; workspace_id: string; pipeline_json: string }>()
+  ).results;
 }
 
 /** Archived projects drop out of every list; their posts and history stay. */

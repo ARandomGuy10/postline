@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, ulid, type ProjectRules } from "@postline/shared";
+import { PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, ulid, type ProjectRules } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { completeSetup, getWorkspace, renameWorkspace, setupCounts } from "../db/workspaces";
@@ -79,7 +79,7 @@ const projectPatch = z.object({
   rules: projectRulesSchema.optional(),
 });
 
-const projectOut = ({ rules_json, ...p }: ProjectRow) => ({ ...p, rules: JSON.parse(rules_json) as ProjectRules });
+const projectOut = ({ rules_json, pipeline_json, ...p }: ProjectRow) => ({ ...p, rules: JSON.parse(rules_json) as ProjectRules, pipeline: readPipeline(pipeline_json) });
 
 setup.post("/projects", async (c) => {
   const body = parse(projectCreate, await json(c));
