@@ -43,3 +43,19 @@ function Frame({ kind, open, onClose, title, children, footer, headerExtra }: Ov
 export const Drawer = (p: OverlayProps) => <Frame kind="drawer" {...p} />;
 /** Small task dialog. Centered on desktop, bottom sheet on phones. */
 export const Sheet = (p: OverlayProps) => <Frame kind="sheet" {...p} />;
+
+/** Full-screen stage for a live view, such as a run in progress. The caller draws its own header. */
+export function Stage({ open, onClose, label, children, className = "" }: { open: boolean; onClose: () => void; label: string; children: ReactNode; className?: string }) {
+  const { refs, context, getFloatingProps } = useModal(open, onClose);
+  if (!open) return null;
+  return (
+    <FloatingPortal>
+      <FloatingOverlay className="pl-scrim pl-scrim--stage" lockScroll />
+      <FloatingFocusManager context={context} initialFocus={-1}>
+        <div ref={refs.setFloating} className={`pl-stage ${className}`} aria-label={label} {...getFloatingProps()}>
+          {children}
+        </div>
+      </FloatingFocusManager>
+    </FloatingPortal>
+  );
+}

@@ -1,0 +1,46 @@
+.pl-core { --core: var(--text-faint); width: 100%; max-width: 520px; aspect-ratio: 54 / 42; margin-inline: auto; }
+.pl-core--live { --core: var(--accent); }
+.pl-core--done { --core: var(--positive); }
+.pl-core--fail { --core: var(--negative); }
+.pl-core svg { width: 100%; height: 100%; overflow: visible; display: block; }
+
+.pl-core__ring { fill: none; stroke: color-mix(in srgb, var(--text) 12%, transparent); stroke-width: 1; }
+.pl-core__ring--dash { stroke-dasharray: 2 7; stroke: color-mix(in srgb, var(--core) 40%, transparent); }
+.pl-core__tick { stroke: color-mix(in srgb, var(--text) 16%, transparent); stroke-width: 1; }
+.pl-core__progress {
+  fill: none; stroke: var(--core); stroke-width: 2.5; stroke-linecap: round;
+  filter: drop-shadow(0 0 6px color-mix(in srgb, var(--core) 70%, transparent));
+  transition: stroke-dasharray 900ms var(--ease-out), stroke 400ms;
+}
+
+.pl-core__spin { transform-origin: 200px 200px; transform-box: view-box; }
+.pl-core--live .pl-core__spin--slow { animation: pl-core-spin 48s linear infinite; }
+.pl-core--live .pl-core__spin--rev { animation: pl-core-spin 90s linear infinite reverse; }
+@keyframes pl-core-spin { to { transform: rotate(360deg); } }
+
+.pl-core__orbit { transform-origin: 200px 200px; transform-box: view-box; transition: transform 900ms var(--ease-out); }
+.pl-core__signal { fill: var(--core); }
+.pl-core__signal-halo { fill: color-mix(in srgb, var(--core) 25%, transparent); animation: pl-core-breathe 1.6s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+
+.pl-core__dot { fill: var(--bg); stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 1.5; transition: r 300ms var(--ease-out); }
+.pl-core__node--past .pl-core__dot { fill: var(--core); stroke: var(--core); }
+.pl-core__node--now .pl-core__dot { fill: var(--core); stroke: var(--text); stroke-width: 2; }
+.pl-core__node--fail .pl-core__dot { stroke: var(--negative); }
+.pl-core__pulse { fill: none; stroke: var(--core); stroke-width: 1.5; animation: pl-core-ping 1.8s var(--ease-out) infinite; transform-origin: center; transform-box: fill-box; }
+@keyframes pl-core-ping { from { opacity: 0.9; transform: scale(0.6); } to { opacity: 0; transform: scale(1.9); } }
+@keyframes pl-core-breathe { 50% { opacity: 0.4; transform: scale(1.3); } }
+
+.pl-core__label { fill: var(--text-faint); font-size: 13px; font-family: var(--font-sans); }
+.pl-core__node--now .pl-core__label, .pl-core__node--past .pl-core__label { fill: var(--text); }
+
+.pl-core__glow { fill: color-mix(in srgb, var(--core) 18%, transparent); filter: blur(18px); }
+.pl-core--live .pl-core__glow { animation: pl-core-breathe 3.2s ease-in-out infinite; transform-origin: center; transform-box: fill-box; }
+.pl-core__stop1 { stop-color: color-mix(in srgb, var(--core) 75%, var(--text)); }
+.pl-core__stop2 { stop-color: color-mix(in srgb, var(--core) 55%, var(--bg)); }
+.pl-core__stop3 { stop-color: color-mix(in srgb, var(--core) 18%, var(--bg)); }
+.pl-core__orb-rim { fill: none; stroke: color-mix(in srgb, var(--text) 30%, transparent); stroke-width: 1; }
+.pl-core__center { fill: var(--text); font-size: 22px; font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; font-family: var(--font-sans); }
+
+@media (prefers-reduced-motion: reduce) {
+  .pl-core *, .pl-core__orbit { animation: none !important; transition: none !important; }
+}

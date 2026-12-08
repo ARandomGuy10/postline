@@ -3,7 +3,7 @@ export { Button, IconButton, Kbd } from "./Button";
 export { Icon, type IconName } from "./Icon";
 export { Menu, type MenuItem } from "./Menu";
 export { Select, type Option } from "./Select";
-export { Drawer, Sheet } from "./Overlay";
+export { Drawer, Sheet, Stage } from "./Overlay";
 export { Field, TextField, TextInput, TextArea, SearchBox, Segmented } from "./Field";
 export { Sk, SkLines, EmptyState, Pager, PAGE_SIZES, type PageSize, FoldRow, ProgressBar, ProjectDot, accentVar, Chip, StageLabel, BrandMark, SectionLabel } from "./Misc";
 export { ScoreBar, ScoreBreakdown, RuleCheck } from "./Score";

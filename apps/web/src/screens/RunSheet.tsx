@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Button, Field, Segmented, Select, Sheet, TextArea, toast } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -16,17 +17,26 @@ export function RunSheet() {
   const direct = useConfig().data?.ai.engine === "anthropic";
   const pid = projectId || project?.id || projects[0]?.id || "";
   const close = () => setOpen(null);
+  const [, setParams] = useSearchParams();
+  // Swap this sheet for the live run view in one URL change, so Back returns to the page.
+  const watch = (id: string) =>
+    setParams((p) => {
+      const n = new URLSearchParams(p);
+      n.delete("run");
+      n.set("runlog", id);
+      return n;
+    });
 
   const submit = () =>
     start.mutate(
       { kind: "create", projectId: pid, count, focus: focus.trim() || undefined },
       {
         onSuccess: ({ run }) => {
-          close();
           setFocus("");
-          if (run.status === "done") toast(run.summary?.split(". ")[0] ?? "Drafts ready");
-          else if (!run.session_url && run.status === "requested") toast("Queued for your computer");
-          else toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
+          if (run.status === "done") {
+            close();
+            toast(run.summary?.split(". ")[0] ?? "Drafts ready", { action: { label: "See run", onClick: () => watch(run.id) } });
+          } else watch(run.id);
         },
         onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? "A research run is already going for this project" : e.message, { error: true }),
       },

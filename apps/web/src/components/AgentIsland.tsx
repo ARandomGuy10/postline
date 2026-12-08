@@ -46,7 +46,7 @@ export function AgentIsland() {
           d.runs.map((r) => (
             <div key={r.id} className="pl-island__row">
               <span><b>{WHAT[r.kind]}</b>{r.projectName}{r.status === "requested" ? ", starting" : ""}</span>
-              <span className="pl-island__meta">since {fmtAgo(r.started_at)}</span>
+              <Link className="pl-island__meta" to={`?runlog=${r.id}`} onClick={() => setOpen(false)}>Watch live</Link>
             </div>
           ))
         ) : (
