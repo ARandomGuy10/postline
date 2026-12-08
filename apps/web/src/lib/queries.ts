@@ -89,6 +89,16 @@ export function useStartRun() {
   });
 }
 
+export function useRetryRun() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: api.retryRun,
+    onSettled: () => {
+      for (const key of [["runs"], ["studio"], ["activity"], ["today"]]) void qc.invalidateQueries({ queryKey: key });
+    },
+  });
+}
+
 export function useSavePipeline() {
   const qc = useQueryClient();
   return useMutation({

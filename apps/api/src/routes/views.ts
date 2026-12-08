@@ -95,9 +95,9 @@ views.get("/today", async (c) => {
       kind: "unconnected", title: `${ch.projectName} ${ch.handle} isn't connected to your scheduler`,
       detail: `${ch._approved} approved ${ch._approved === 1 ? "post" : "posts"} can't be scheduled`, href: `/p/${byProject.get(ch.projectId)!.slug}/settings`, action: "Connect",
     })),
-    ...(failed!.results as { project_id: string; error: string | null }[]).map((r) => ({
+    ...(failed!.results as { id: string; project_id: string; error: string | null }[]).map((r) => ({
       kind: "run_failed", title: `A research run for ${byProject.get(r.project_id)?.name ?? "a project"} failed`,
-      detail: r.error ?? "No reason given", href: `/p/${byProject.get(r.project_id)?.slug ?? "all"}/studio`, action: "Look",
+      detail: r.error ?? "No reason given", href: `/p/${byProject.get(r.project_id)?.slug ?? "all"}/studio?tab=live&runlog=${r.id}`, action: "Look",
     })),
   ];
 

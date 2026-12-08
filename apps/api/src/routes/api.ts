@@ -137,6 +137,31 @@ api.post("/runs", async (c) => {
   return c.json({ run }, 201);
 });
 
+// Try a failed (or empty) run again with the same settings, plus an optional note for Claude.
+// The last run's error goes into the focus, so Claude can avoid the same dead end.
+api.post("/runs/:id/retry", async (c) => {
+  const body = parse(z.object({ note: plainText(500).optional() }), await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const old = await getRun(c.env.DB, ws, c.req.param("id"));
+  if (!old) throw notFound("Run");
+  if (old.status === "requested" || old.status === "running") throw new ApiError(409, "run_active", "This run is still going");
+  const input = (old.input_json ? JSON.parse(old.input_json) : {}) as { count?: number; focus?: string | null; postId?: string };
+  let payload: Record<string, unknown> = {};
+  if (old.kind === "create") {
+    if (!old.project_id) throw new ApiError(400, "invalid_input", "This run has no project");
+    const project = await projectBy(c.env.DB, ws, old.project_id);
+    const base = runPayload(project, { count: input.count });
+    const hint = old.error ? `The last run failed with: ${old.error.slice(0, 200)}` : null;
+    const focus = [input.focus ?? base.focus, body.note, hint].filter(Boolean).join(". ");
+    payload = { ...base, focus: focus || null };
+  } else if (old.kind === "rescore") {
+    if (!input.postId) throw new ApiError(400, "invalid_input", "This run has no post");
+    payload = { postId: input.postId };
+  }
+  const run = await startRun(c.env, { workspaceId: ws, projectId: old.project_id, kind: old.kind, requestedBy: "me", payload: { ...payload, retryOf: old.id } });
+  return c.json({ run }, 201);
+});
+
 api.get("/runs", async (c) => {
   const ws = c.get("workspaceId");
   const project = c.req.query("project");
