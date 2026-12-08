@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { draftsPerRun } from "@postline/shared";
 import { RunPanel } from "../components/run/RunPanel";
 import { RunStage } from "../components/run/RunStage";
+import { RetryRun } from "../components/run/RetryRun";
 import { Drawer, EmptyState, FullView, Icon, Segmented, SkLines, type IconName } from "../components/ui";
 import type { Run, RunEvent, RunPost } from "../lib/api";
 import { fmtDayTime, fmtTime } from "../lib/format";
@@ -30,17 +31,17 @@ export function RunLog() {
   const [id, setId] = useOverlayParam("runlog");
   const q = useRun(id);
   const d = q.data;
-  if (d?.run.kind === "create") return <RunLive run={d.run} events={d.events} posts={d.posts ?? []} onClose={() => setId(null)} />;
+  if (d?.run.kind === "create") return <RunLive run={d.run} events={d.events} posts={d.posts ?? []} onClose={() => setId(null)} onRetry={setId} />;
   return (
     <Drawer open={!!id} onClose={() => setId(null)} title={d ? KIND[d.run.kind] : "Run"}>
       {q.isLoading && <SkLines n={8} h={18} />}
       {q.error && <p>{q.error.message}</p>}
-      {d && <Body run={d.run} events={d.events} postCount={d.postCount} />}
+      {d && <Body run={d.run} events={d.events} postCount={d.postCount} onRetry={setId} />}
     </Drawer>
   );
 }
 
-function Body({ run, events, postCount }: { run: Run; events: RunEvent[]; postCount: number }) {
+function Body({ run, events, postCount, onRetry }: { run: Run; events: RunEvent[]; postCount: number; onRetry: (id: string) => void }) {
   const going = run.status === "requested" || run.status === "running";
   const empty = run.status === "done" && run.kind === "create" && postCount === 0;
   const verdict = going
@@ -67,6 +68,7 @@ function Body({ run, events, postCount }: { run: Run; events: RunEvent[]; postCo
           <Icon name="external" size={14} />
         </a>
       )}
+      {(run.status === "failed" || empty) && <RetryRun run={run} onStarted={onRetry} />}
       {events.length === 0 ? (
         <EmptyState title={going ? "No steps yet" : "No steps recorded"}>
           {going
@@ -88,7 +90,7 @@ function Body({ run, events, postCount }: { run: Run; events: RunEvent[]; postCo
   );
 }
 
-function RunLive({ run, events, posts, onClose }: { run: Run; events: RunEvent[]; posts: RunPost[]; onClose: () => void }) {
+function RunLive({ run, events, posts, onClose, onRetry }: { run: Run; events: RunEvent[]; posts: RunPost[]; onClose: () => void; onRetry: (id: string) => void }) {
   const { runVisual } = useAppearance();
   const project = useProjects().data?.find((p) => p.id === run.project_id);
   const going = run.status === "requested" || run.status === "running";
@@ -127,6 +129,7 @@ function RunLive({ run, events, posts, onClose }: { run: Run; events: RunEvent[]
               <Icon name="external" size={14} />
             </a>
           )}
+          {(run.status === "failed" || (run.status === "done" && posts.length === 0)) && <RetryRun run={run} onStarted={onRetry} />}
         </aside>
       </div>
     </FullView>

@@ -182,6 +182,8 @@ export const api = {
   saveAutoSend: (on: boolean) => request<WorkspaceConfig>("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on }) }),
   saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
+  retryRun: (v: { id: string; note?: string }) =>
+    request<{ run: Run }>(`/api/runs/${v.id}/retry`, { method: "POST", body: JSON.stringify({ note: v.note || undefined }) }),
   startRun: (body: { kind: "create"; projectId: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>
     request<{ run: Run }>("/api/runs", { method: "POST", body: JSON.stringify(body) }),
 };

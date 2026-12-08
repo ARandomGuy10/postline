@@ -18,7 +18,6 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 ## Runs and visibility
 
 - **Run log for every engine.** The local runner streams steps (shipped with the run log). The Anthropic API engine should log its steps too; cloud routines only link to their Claude session today.
-- **Retry a failed run** from its log, optionally with a note ("you got a 403 on X, skip it").
 - **Notify on failed runs** (email or push) instead of only showing them in the dashboard.
 - **Usage per run**: tokens or plan usage, so buyers see what a run costs on their plan.
 
