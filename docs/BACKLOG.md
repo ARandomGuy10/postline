@@ -2,6 +2,22 @@
 
 Ideas agreed with Surya but not built yet. Newest decisions first. Move an item out when it ships (and note the PR).
 
+## Next up
+
+- **Pipeline over MCP** (below, under Pipelines). Waiting for Surya's go: it adds a new kind of access token.
+- **Things only Surya can do:** switch on Settings > Scheduler > "Send approved posts" (posts publicly); `git pull` on the Mac so the runner gets the step reporting in `routines/create.md`; paste the new `routines/create.md` into the claude.ai create routine.
+
+## Shipped recently
+
+| Merged | PR | What shipped |
+| --- | --- | --- |
+| 2026-12-08 | 28 | Live rail shows the run's own pipeline steps; Claude reports each step it starts (`run_events.step`, migration 0008) |
+| 2026-12-08 | 27 | Retry a failed or empty run from its log, with a note for Claude (`POST /api/runs/:id/retry`) |
+| 2026-12-08 | 26 | Unschedule (back to Review) and scheduler refusals on Today (`posts.send_error`, migration 0007) |
+| 2026-12-08 | 25 | Scheduler outbox: the hourly cron sends approved posts to the scheduler's queue and marks sent ones posted. Off until switched on |
+| 2026-12-08 | 24 | Setup leads into the first test run; Today asks to finish the pipeline, then to try it |
+| 2026-12-08 | 23 | Pipeline editor (Studio: Live, Pipeline, Project settings), pipeline schema API and `docs/PIPELINE.md` |
+
 ## Pipelines
 
 Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off (each a prompt plus tools), a library of 16 step types plus Custom, 4 templates, per-step instructions, the score bar on the Score step, "keep N days covered", a ready check before runs, Test with 1 draft, Copy and Paste as JSON, `GET /api/pipeline/schema` and `docs/PIPELINE.md`.
@@ -18,6 +34,8 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 
 - **Run log for every engine.** The local runner streams steps (shipped with the run log). The Anthropic API engine should log its steps too; cloud routines only link to their Claude session today.
 - **Notify on failed runs** (email or push) instead of only showing them in the dashboard.
+- **Step reports from the API-key engine.** Routines and the computer runner report steps; the API-key engine doesn't yet.
+- **Send threads and media to the scheduler.** The outbox skips threads and image/video posts without media; they stay approved.
 - **Usage per run**: tokens or plan usage, so buyers see what a run costs on their plan.
 
 ## AI engines
