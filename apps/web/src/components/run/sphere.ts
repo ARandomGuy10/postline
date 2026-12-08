@@ -1,5 +1,5 @@
 // Dot sphere: 720 dots on a globe; each stage owns a patch. The globe turns the active patch to
-// face you, leans after the pointer, swells the dots under it, and ripples on every event.
+// face you, pushes the dots under the pointer away (leaving a hole that follows it), and ripples on every event.
 // Sources and drafts are bright dots. Drag spins it, a tap ripples.
 import { RUN_STAGES } from "../../lib/runView";
 import { clamp, type Engine, type Frame, type Geo } from "./engine";
@@ -29,12 +29,14 @@ export function createSphere(canvas: HTMLCanvasElement): Engine | null {
   if (!ctx) return null;
   const x: CanvasRenderingContext2D = ctx;
   let geo: Geo | null = null;
-  let yaw = 0, pitch = -0.28, lookX = 0, lookY = 0, lastDrag = -9, now = 0;
+  let yaw = 0, pitch = -0.28, lastDrag = -9, now = 0;
+  // each dot's screen offset from the pointer pushing it away, eased so dots slide out and back
+  const ox = new Float32Array(NDOT), oy = new Float32Array(NDOT);
   let ripples: { c: V3; at: number }[] = [];
   const R = () => (geo ? Math.min(geo.rx, geo.ry) * 0.66 : 100);
 
   const project = (p: V3, r: number, cx: number, cy: number): [number, number, number] => {
-    const yw = yaw + lookX, pt = pitch + lookY;
+    const yw = yaw, pt = pitch;
     const cyw = Math.cos(yw), syw = Math.sin(yw), cp = Math.cos(pt), sp = Math.sin(pt);
     const x1 = p[0] * cyw - p[2] * syw, z1 = p[0] * syw + p[2] * cyw;
     const y2 = p[1] * cp - z1 * sp, z2 = p[1] * sp + z1 * cp, k = 1 / (1 - z2 * 0.18);
@@ -55,7 +57,6 @@ export function createSphere(canvas: HTMLCanvasElement): Engine | null {
       if (!geo) return;
       const { W, H, dpr, cx, cy } = geo, v = f.view, clock = f.clock, pal = f.pal, r = R(), si = v.stage, dt = f.dt;
       now = clock;
-      const dragging = clock - lastDrag < 0.4;
       x.setTransform(dpr, 0, 0, dpr, 0, 0);
       x.clearRect(0, 0, W, H);
       if (clock - lastDrag > 2.5 && !f.reduced) {
@@ -64,10 +65,6 @@ export function createSphere(canvas: HTMLCanvasElement): Engine | null {
         if (d < -Math.PI) d += Math.PI * 2;
         yaw += d * Math.min(1, dt * 1.2);
       }
-      // lean after the pointer, a little, so the globe feels like it's looking at you
-      const k = Math.min(1, dt * 3);
-      lookX += ((f.pointer.in && !dragging ? clamp((f.pointer.x - cx) / W, -0.5, 0.5) * 0.9 : 0) - lookX) * k;
-      lookY += ((f.pointer.in && !dragging ? clamp((f.pointer.y - cy) / H, -0.5, 0.5) * -0.6 : 0) - lookY) * k;
       ripples = ripples.filter((rp) => clock - rp.at < 2.2);
 
       const base = pal.dark ? WHITE : pal.ink, acc = pal.acc;
@@ -92,19 +89,24 @@ export function createSphere(canvas: HTMLCanvasElement): Engine | null {
         return [...project(q, r, cx, cy), i, glow] as const;
       }).sort((a, b) => a[2] - b[2]);
 
+      const reach = Math.max(60, r * 0.4), ease = Math.min(1, dt * 10);
       for (const [px, py, z, i, glow] of drawn) {
         const depth = (z + 1) / 2, o = OWNER[i]!;
         let col: RGB = base, size = 0.7 + depth * 1.9, a = 0.18 + depth * 0.82;
         if (o === si && v.going) { col = acc; size *= 1.25 + 0.15 * Math.sin(clock * 3 + i); }
         else if (o >= 0 && (o < si || (!v.going && !v.failed))) { col = pal.ok; a *= 0.7; }
         if (glow > 0.05) { size *= 1 + glow * 0.8; if (o === si) col = mix(acc, WHITE, 0.4); a = Math.min(1, a + glow * 0.5); }
-        if (f.pointer.in && z > 0) {
-          const d = Math.hypot(px - f.pointer.x, py - f.pointer.y);
-          if (d < 80) { const n = 1 - d / 80; size *= 1 + n * 1.3; a = Math.min(1, a + n * 0.6); if (o !== si) col = mix(col, acc, n * 0.6); }
+        // the pointer repels the front dots: the closer, the further they're pushed, out to the edge of its reach
+        let tx = 0, ty = 0;
+        if (f.pointer.in && z > -0.1) {
+          const dx = px - f.pointer.x, dy = py - f.pointer.y, d = Math.hypot(dx, dy) || 0.001;
+          if (d < reach) { const n = 1 - d / reach, push = n * n * reach * 0.9; tx = (dx / d) * push; ty = (dy / d) * push; }
         }
+        ox[i] = ox[i]! + (tx - ox[i]!) * ease;
+        oy[i] = oy[i]! + (ty - oy[i]!) * ease;
         const sp = special.get(i);
         if (sp && z > -0.2) { col = sp[0]; size = sp[1] * (0.6 + depth * 0.6); a = 1; x.shadowColor = hex(col); x.shadowBlur = 10; }
-        x.globalAlpha = a; x.fillStyle = hex(col); x.beginPath(); x.arc(px, py, size, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
+        x.globalAlpha = a; x.fillStyle = hex(col); x.beginPath(); x.arc(px + ox[i]!, py + oy[i]!, size, 0, Math.PI * 2); x.fill(); x.shadowBlur = 0;
       }
       x.globalAlpha = 1;
 
