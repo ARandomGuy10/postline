@@ -17,6 +17,8 @@ export const K = {
   schedulerProvider: "scheduler.provider",
   schedulerUrl: "scheduler.url",
   schedulerKey: "scheduler.apiKey",
+  /** "on" lets the hourly cron send approved posts to the scheduler. Off until the owner turns it on. */
+  autoSend: "scheduler.autoSend",
   aiEngine: "ai.engine",
   aiModel: "ai.model",
   aiKey: "ai.apiKey",
@@ -37,6 +39,7 @@ export async function publicConfig(env: Env, ws: string) {
       provider,
       url: s[K.schedulerUrl] ?? env.SCHEDULER_URL ?? "",
       hasKey: has(K.schedulerKey) || !!env.SCHEDULER_API_KEY,
+      autoSend: s[K.autoSend] === "on",
     },
     ai: {
       engine,

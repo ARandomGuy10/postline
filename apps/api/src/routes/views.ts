@@ -122,6 +122,14 @@ views.get("/today", async (c) => {
       });
     }
   }
+  // Matched, approved posts only leave once the owner turns sending on.
+  const waiting = channels.filter((ch) => ch._connected).reduce((sum, ch) => sum + ch._approved, 0);
+  if (schedulerReady(config) && !config.scheduler.autoSend && waiting > 0) {
+    needs.push({
+      kind: "auto_send_off", title: `${waiting} approved ${waiting === 1 ? "post is" : "posts are"} waiting to go to your scheduler`,
+      detail: "Turn on sending and they go to your scheduler's queue within the hour", href: "/p/all/settings#scheduler", action: "Turn on",
+    });
+  }
   if (!schedulerReady(config)) {
     needs.unshift({ kind: "setup_scheduler", title: "Connect your scheduler", detail: "Approved posts wait here until a scheduler can post them", href: "/p/all/settings#scheduler", action: "Connect" });
   }
