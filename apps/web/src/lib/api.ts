@@ -165,7 +165,7 @@ export const api = {
     request<{ project: Project }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),
   updateProject: (id: string, body: { name?: string; rules?: ProjectRules; scoreThreshold?: number; accent?: string }) =>
     request<{ project: Project }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
-  savePipeline: (id: string, body: Pipeline & { scoreThreshold: number }) =>
+  savePipeline: (id: string, body: { pipeline: Pipeline; scoreThreshold: number }) =>
     request<{ pipeline: Pipeline; scoreThreshold: number }>(`/api/projects/${id}/pipeline`, { method: "PUT", body: JSON.stringify(body) }),
   archiveProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>
@@ -181,6 +181,6 @@ export const api = {
     request<WorkspaceConfig>("/api/settings/scheduler", { method: "PUT", body: JSON.stringify(body) }),
   saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
-  startRun: (body: { kind: "create"; projectId: string; count: number; focus?: string } | { kind: "rescore"; postId: string }) =>
+  startRun: (body: { kind: "create"; projectId: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>
     request<{ run: Run }>("/api/runs", { method: "POST", body: JSON.stringify(body) }),
 };

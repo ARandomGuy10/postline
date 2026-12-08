@@ -11,6 +11,7 @@ import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 import { applyScore } from "../lib/scoring";
+import { runPayload } from "../lib/pipeline-run";
 
 // Routes for Claude routines (Access service token). A routine can create and
 // edit posts in research/draft, score them, and report run status. It can never
@@ -147,8 +148,11 @@ agent.post("/runs", async (c) => {
   // Scheduled runs have no run row yet; they create their own.
   const body = parse(z.object({ kind: z.enum(["create", "rescore", "weekly"]), projectId: z.string().optional() }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
-  const projectId = body.projectId ? (await projectBy(c.env.DB, ws, body.projectId)).id : null;
-  return c.json({ run: await createScheduledRun(c.env.DB, ws, body.kind, projectId) }, 201);
+  const project = body.projectId ? await projectBy(c.env.DB, ws, body.projectId) : null;
+  // A create run gets the project's draft count, focus and plan, like a run started in the app.
+  const payload = project && body.kind === "create" ? runPayload(project) : null;
+  const run = await createScheduledRun(c.env.DB, ws, body.kind, project?.id ?? null, payload);
+  return c.json({ run, input: payload ? { ...payload, runId: run.id } : null }, 201);
 });
 
 // The runner on the owner's computer (runner/postline-runner.mjs) polls this.

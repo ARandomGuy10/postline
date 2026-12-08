@@ -1,0 +1,621 @@
+import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import {
+  nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TOOLS, STEP_TYPES, stepBrief, stepTools,
+  TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
+} from "@postline/shared";
+import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, toast, type IconName } from "../ui";
+import { ApiError, type Project } from "../../lib/api";
+import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
+import { useConfig, useSavePipeline, useStartRun } from "../../lib/queries";
+import { fixed, insertStep, moveStep, newId, orderOk, stepName } from "./model";
+import "./PipelineEditor.css";
+
+const ICON: Record<StepType, IconName> = {
+  web: "globe", trends: "results", watch: "eye", source: "link", angles: "bulb", calendar: "calendar", draft: "write", repurpose: "split",
+  visual: "image", video: "film", score: "gauge", rules: "safe", facts: "quote", critic: "users", review: "user", schedule: "send", custom: "braces",
+};
+const KIND_NAME: Record<StepKind, string> = { research: "Research", ideas: "Ideas", create: "Create", check: "Check", you: "You", publish: "Publish" };
+const TOOL_ICON = { search: "search", read: "page", postline: "data" } as const;
+const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
+const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }));
+const HOOKS = [{ value: "number", label: "Number first" }, { value: "question", label: "Question" }, { value: "contrarian", label: "Contrarian" }, { value: "story", label: "Story" }] as const;
+const WHO = { claude: "Claude", you: "You", postline: "Postline" } as const;
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const list = (a: string[]) => (a.length <= 2 ? a.join(" and ") : `${a.slice(0, 2).join(", ")} and ${a.length - 2} more`);
+
+function triggerText(p: Pipeline): string {
+  const parts: string[] = [];
+  if (p.schedule.enabled && p.schedule.days.length) {
+    const days = p.schedule.days.length === 7 ? "Every day" : p.schedule.days.map((d) => DAY[d]).join(" and ");
+    parts.push(`${days} at ${String(p.schedule.hour).padStart(2, "0")}:00`);
+  }
+  if (p.keepDays) parts.push(`${parts.length ? "and w" : "W"}hen fewer than ${p.keepDays} days are covered`);
+  return parts.length ? parts.join(", ") : "Only when you press Run now";
+}
+
+function summary(s: Step, r: Project["rules"], bar: number): string {
+  const c = s.cfg;
+  switch (s.type) {
+    case "web": return r.themes.length ? `${list(r.themes)}${c.prefer?.length ? `, prefers ${list(c.prefer)}` : ""}` : "No themes yet";
+    case "trends": return "X, Reddit and YouTube, this week";
+    case "watch": return c.handles?.length ? list(c.handles) : "No accounts yet";
+    case "source": return c.url || "No link yet";
+    case "angles": return `${c.count ?? 6} distinct angles, none you've posted`;
+    case "draft": { const m = c.mix ?? { text: 0, image: 0, video: 0 }; return `${c.perRun ?? 6} drafts: ${m.text} text, ${m.image} image, ${m.video} video`; }
+    case "score": return `Sends drafts scoring ${bar} or more to you`;
+    case "rules": return `${r.banned.length} banned claims, links ${r.links.linkPlacement === "body" ? "in the post" : r.links.linkPlacement === "none" ? "nowhere" : "in the first reply"}, ${r.hashtags.max} hashtags at most`;
+    case "review": return "Nothing goes further without you";
+    case "schedule": return "Approved posts go to your scheduler's free slots";
+    case "custom": return s.instructions || "Write what Claude should do";
+    default: return STEP_INFO[s.type].desc;
+  }
+}
+
+/**
+ * Studio > Pipeline: the project's steps on one spine, a library to add more,
+ * an inspector for the selected step, and the trigger that starts it.
+ * Shared project settings (themes, voice, guardrails) show here read-only.
+ */
+export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: Project; onOpenSettings: () => void; onWatch: (runId: string) => void }) {
+  const [p, setP] = useState<Pipeline>(project.pipeline);
+  const [bar, setBar] = useState(project.score_threshold);
+  const [sel, setSel] = useState<string>(project.pipeline.steps[0]?.id ?? "trigger");
+  const [sheet, setSheet] = useState<null | { kind: "library"; at: number } | { kind: "templates" } | { kind: "paste" }>(null);
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+  const save = useSavePipeline();
+  const start = useStartRun();
+  const engine = useConfig().data?.ai.engine;
+  const rules = project.rules;
+
+  const dirty = !same(p, project.pipeline) || bar !== project.score_threshold;
+  const problems = useMemo(() => pipelineProblems(p, rules), [p, rules]);
+  const problemOf = (id: string) => problems.find((x) => x.stepId === id)?.message;
+  const general = problems.find((x) => x.stepId === null)?.message;
+  const reviewAt = p.steps.findIndex((s) => s.type === "review");
+
+  const setStep = (id: string, patch: Partial<Step>) => setP((cur) => ({ ...cur, steps: cur.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
+  const setCfg = (id: string, patch: StepConfig) => setP((cur) => ({ ...cur, steps: cur.steps.map((s) => (s.id === id ? { ...s, cfg: { ...s.cfg, ...patch } } : s)) }));
+  const move = (id: string, to: number) => {
+    const next = moveStep(p, id, to);
+    if (next) setP(next);
+    else toast("Your review has to stay before Schedule", { error: true });
+  };
+
+  const submit = () =>
+    save.mutate(
+      { id: project.id, pipeline: p, scoreThreshold: bar },
+      {
+        onSuccess: () => {
+          const next = p.schedule.enabled ? nextRun(p, new Date(), DISPLAY_TZ) : null;
+          toast(next ? `Saved. Next run ${fmtDayTime(next.toISOString())}` : "Saved");
+        },
+        onError: (e) => toast(e.message, { error: true }),
+      },
+    );
+  const run = (count?: number) =>
+    start.mutate(
+      { kind: "create", projectId: project.id, count },
+      {
+        onSuccess: ({ run }) => {
+          if (run.status === "done") toast(run.summary?.split(". ")[0] ?? "Drafts ready");
+          else if (run.status === "failed") toast(run.error ?? "The run failed", { error: true });
+          else onWatch(run.id);
+        },
+        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? "A run is already going for this project" : e.message, { error: true }),
+      },
+    );
+
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(p, null, 2));
+      toast("Copied. Ask Claude to change it, then paste it back");
+    } catch {
+      toast("Couldn't reach the clipboard", { error: true });
+    }
+  };
+
+  const onDragOver = (e: DragEvent, s: Step) => {
+    if (!dragId) return;
+    e.preventDefault();
+    setOverId(s.id);
+  };
+  const onDrop = (e: DragEvent, s: Step) => {
+    e.preventDefault();
+    if (dragId && dragId !== s.id) move(dragId, p.steps.findIndex((x) => x.id === s.id));
+    setDragId(null);
+    setOverId(null);
+  };
+
+  const selected = p.steps.find((s) => s.id === sel) ?? null;
+  const status = general ?? (problems.length ? `${problems.length} ${problems.length === 1 ? "step" : "steps"} to finish before it can run` : "Ready to run");
+
+  return (
+    <div className="pl-pe">
+      <div className="pl-pe__bar">
+        <span className="pl-pe__status" data-ok={!problems.length}>
+          <Icon name={problems.length ? "alert" : "done"} size={16} />
+          {status}
+        </span>
+        <span className="pl-pe__grow" />
+        {dirty ? (
+          <>
+            <Button variant="ghost" onClick={() => { setP(project.pipeline); setBar(project.score_threshold); }}>Discard</Button>
+            <Button variant="primary" icon="check" disabled={save.isPending} onClick={submit}>{save.isPending ? "Saving" : "Save"}</Button>
+          </>
+        ) : (
+          <>
+            <Button variant="ghost" disabled={!!problems.length || start.isPending} onClick={() => run(1)}>Test with 1 draft</Button>
+            <Button variant="primary" icon="play" disabled={!!problems.length || start.isPending} onClick={() => run()}>{start.isPending ? "Starting" : "Run now"}</Button>
+          </>
+        )}
+        <Menu
+          trigger={<IconButton icon="more" label="More" />}
+          items={[
+            { label: "Start from a template", icon: "grid", onSelect: () => setSheet({ kind: "templates" }) },
+            { label: "Copy as JSON", icon: "copy", hint: "For Claude", onSelect: () => void copy() },
+            { label: "Paste a pipeline", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
+          ]}
+        />
+      </div>
+
+      <div className="pl-pe__grid">
+        <section className="pl-glasscard pl-pe__canvas" aria-label="Steps">
+          <div className="pl-pe__head">
+            <input className="pl-pe__name" aria-label="Pipeline name" value={p.name} maxLength={60} onChange={(e) => setP({ ...p, name: e.target.value })} onBlur={() => !p.name.trim() && setP({ ...p, name: "Pipeline" })} />
+            {(() => {
+              const t = TEMPLATES.find((x) => x.id === p.template);
+              return t && t.name !== p.name ? <span className="pl-pe__tmpl">From {t.name}</span> : null;
+            })()}
+          </div>
+          <ol className="pl-spine" aria-label="Steps, in order">
+            <li className="pl-node pl-node--trigger" data-sel={sel === "trigger" || undefined}>
+              <span className="pl-node__dot"><Icon name="zap" size={18} /></span>
+              <button type="button" className="pl-node__card" onClick={() => setSel("trigger")}>
+                <b>Starts</b>
+                <span className="pl-node__sum">{triggerText(p)}</span>
+              </button>
+              <span className="pl-node__side"><span className="pl-node__who"><Icon name="repeat" size={14} />Trigger</span></span>
+            </li>
+            {p.steps.map((s, i) => {
+              const info = STEP_INFO[s.type];
+              const err = problemOf(s.id);
+              return [
+                i <= reviewAt && (
+                  <li key={`ins-${i}`} className="pl-ins">
+                    <button type="button" aria-label={`Add a step before ${stepName(s)}`} onClick={() => setSheet({ kind: "library", at: i })}><Icon name="plus" size={14} /></button>
+                    <span>Add a step</span>
+                  </li>
+                ),
+                <li
+                  key={s.id}
+                  className="pl-node"
+                  data-kind={info.kind}
+                  data-sel={sel === s.id || undefined}
+                  data-off={!s.on || undefined}
+                  data-err={err ? true : undefined}
+                  data-over={overId === s.id || undefined}
+                  data-drag={dragId === s.id || undefined}
+                  draggable={!fixed(s)}
+                  onDragStart={(e) => { setDragId(s.id); e.dataTransfer.effectAllowed = "move"; }}
+                  onDragEnd={() => { setDragId(null); setOverId(null); }}
+                  onDragOver={(e) => onDragOver(e, s)}
+                  onDrop={(e) => onDrop(e, s)}
+                >
+                  <span className="pl-node__dot"><Icon name={ICON[s.type]} size={18} /></span>
+                  <button
+                    type="button"
+                    className="pl-node__card"
+                    onClick={() => setSel(s.id)}
+                    onKeyDown={(e) => {
+                      if (!e.altKey || fixed(s)) return;
+                      if (e.key === "ArrowUp") { e.preventDefault(); move(s.id, i - 1); }
+                      if (e.key === "ArrowDown") { e.preventDefault(); move(s.id, i + 1); }
+                    }}
+                    aria-describedby={err ? `err-${s.id}` : undefined}
+                  >
+                    <b>{stepName(s)}{fixed(s) && s.type === "review" && <Icon name="lock" size={14} />}</b>
+                    <span className="pl-node__sum" id={err ? `err-${s.id}` : undefined}>{err ?? (s.on ? summary(s, rules, bar) : "Off")}</span>
+                  </button>
+                  <span className="pl-node__side">
+                    <span className="pl-node__who" data-who={info.who}>{WHO[info.who]}</span>
+                    {!fixed(s) && <Switch checked={s.on} onChange={(on) => setStep(s.id, { on })} label={`${stepName(s)} on`} />}
+                    {!fixed(s) && <span className="pl-node__grip" aria-hidden="true"><Icon name="grip" size={16} /></span>}
+                  </span>
+                </li>,
+              ];
+            })}
+            <li className="pl-node pl-node--loop">
+              <span className="pl-node__dot"><Icon name="book" size={18} /></span>
+              <div className="pl-node__card">
+                <b>Learnings feed the next run</b>
+                <span className="pl-node__sum">Each week Claude reads how posts did; every step sees what worked</span>
+              </div>
+            </li>
+          </ol>
+        </section>
+
+        <aside className="pl-glasscard pl-insp" aria-label="Step settings">
+          {sel === "trigger" || !selected ? (
+            <TriggerPanel p={p} setP={setP} engine={engine} />
+          ) : (
+            <StepPanel
+              key={selected.id}
+              s={selected}
+              index={p.steps.indexOf(selected)}
+              count={p.steps.length}
+              rules={rules}
+              bar={bar}
+              setBar={setBar}
+              problem={problemOf(selected.id)}
+              onChange={(patch) => setStep(selected.id, patch)}
+              onCfg={(patch) => setCfg(selected.id, patch)}
+              onMove={(to) => move(selected.id, to)}
+              onRemove={() => {
+                const i = p.steps.indexOf(selected);
+                const steps = p.steps.filter((x) => x.id !== selected.id);
+                setP({ ...p, steps });
+                setSel(steps[Math.max(0, i - 1)]?.id ?? "trigger");
+              }}
+              onDuplicate={() => {
+                const id = newId(p.steps, selected.type);
+                const i = p.steps.indexOf(selected);
+                const copyStep = { ...structuredClone(selected), id, name: `${stepName(selected)} 2`.slice(0, 60) };
+                const steps = [...p.steps.slice(0, i + 1), copyStep, ...p.steps.slice(i + 1)];
+                if (orderOk(steps)) { setP({ ...p, steps }); setSel(id); }
+              }}
+              onOpenSettings={onOpenSettings}
+            />
+          )}
+        </aside>
+      </div>
+
+      {sheet?.kind === "library" && (
+        <LibrarySheet
+          has={new Set(p.steps.map((s) => s.type))}
+          onClose={() => setSheet(null)}
+          onPick={(t) => {
+            const r = insertStep(p, t, sheet.at);
+            setP(r.pipeline);
+            setSel(r.id);
+            setSheet(null);
+          }}
+        />
+      )}
+      {sheet?.kind === "templates" && (
+        <TemplatesSheet
+          onClose={() => setSheet(null)}
+          onPick={(t) => {
+            setP({ ...p, name: t.name, template: t.id, steps: structuredClone(t.steps) });
+            setSel(t.steps[0]!.id);
+            setSheet(null);
+            toast(`${t.name} steps in place. Save to keep them`);
+          }}
+        />
+      )}
+      {sheet?.kind === "paste" && (
+        <PasteSheet
+          onClose={() => setSheet(null)}
+          onApply={(next) => {
+            setP(next);
+            setSel(next.steps[0]!.id);
+            setSheet(null);
+            toast("Pasted. Check the steps, then save");
+          }}
+        />
+      )}
+    </div>
+  );
+}
+
+function PanelHead({ icon, kind, title, sub, children }: { icon: IconName; kind?: StepKind; title?: string; sub: string; children?: ReactNode }) {
+  return (
+    <div className="pl-insp__head">
+      <span className="pl-node__dot" data-kind={kind}><Icon name={icon} size={20} /></span>
+      <div className="pl-insp__title">
+        {children ?? <b>{title}</b>}
+        <small>{sub}</small>
+      </div>
+    </div>
+  );
+}
+
+function TriggerPanel({ p, setP, engine }: { p: Pipeline; setP: (p: Pipeline) => void; engine?: string | null }) {
+  const sched = p.schedule;
+  const setSched = (s: Partial<Pipeline["schedule"]>) => setP({ ...p, schedule: { ...sched, ...s } });
+  const toggleDay = (d: Weekday) => setSched({ days: sched.days.includes(d) ? sched.days.filter((x) => x !== d) : WEEKDAYS.filter((x) => x === d || sched.days.includes(x)) });
+  const next = sched.enabled ? nextRun(p, new Date(), DISPLAY_TZ) : null;
+  return (
+    <>
+      <PanelHead icon="zap" title="Starts" sub="When this pipeline runs on its own" />
+      <div className="pl-insp__body">
+        <Field label="Runs">
+          <Segmented label="Runs" value={sched.enabled ? "schedule" : "manual"} onChange={(v) => setSched({ enabled: v === "schedule" })} options={[{ value: "manual", label: "When I press Run" }, { value: "schedule", label: "On a schedule" }]} />
+        </Field>
+        {sched.enabled && (
+          <>
+            <Field label="Days">
+              <div className="pl-insp__chips">{WEEKDAYS.map((d) => <Chip key={d} pressed={sched.days.includes(d)} onClick={() => toggleDay(d)}>{DAY[d]}</Chip>)}</div>
+            </Field>
+            <Field label={`At, ${DISPLAY_TZ.split("/")[1]?.replace("_", " ") ?? DISPLAY_TZ} time`} htmlFor="pe-hour">
+              <Select id="pe-hour" label="Time" value={sched.hour} onChange={(hour) => setSched({ hour })} options={HOURS} />
+            </Field>
+            {next && <p className="pl-insp__note">Next run {fmtDayTime(next.toISOString())}</p>}
+          </>
+        )}
+        <div className="pl-insp__row">
+          <span><b>Keep the calendar covered</b><small>{p.keepDays ? `Also runs when fewer than ${p.keepDays} days of posts are lined up, at most twice a day` : "Also run when you're about to run out of posts"}</small></span>
+          <Switch checked={p.keepDays > 0} onChange={(on) => setP({ ...p, keepDays: on ? 7 : 0 })} label="Keep the calendar covered" />
+        </div>
+        {p.keepDays > 0 && (
+          <Field label="Days ahead"><NumberStepper label="Days ahead" value={p.keepDays} min={1} max={30} onChange={(keepDays) => setP({ ...p, keepDays })} /></Field>
+        )}
+        {(sched.enabled || p.keepDays > 0) && engine === "routines" && <p className="pl-insp__note">Postline starts these runs. Turn off the schedule on the routine in Claude so it doesn't run twice.</p>}
+        {(sched.enabled || p.keepDays > 0) && engine === "local" && <p className="pl-insp__note">Runs wait for the runner on your computer, so keep it on.</p>}
+      </div>
+    </>
+  );
+}
+
+function Shared({ label, children, onOpenSettings }: { label: string; children: ReactNode; onOpenSettings: () => void }) {
+  return (
+    <div className="pl-insp__shared">
+      <span className="pl-field__label">{label}</span>
+      <div>{children}</div>
+      <Button variant="ghost" size="sm" icon="settings" onClick={onOpenSettings}>Edit in project settings</Button>
+    </div>
+  );
+}
+
+function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings }: {
+  s: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string;
+  onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void; onOpenSettings: () => void;
+}) {
+  const info = STEP_INFO[s.type];
+  const c = s.cfg;
+  const tools = stepTools(s);
+  const themes = <Shared label="Themes" onOpenSettings={onOpenSettings}>{rules.themes.length ? rules.themes.join(", ") : <span className="pl-insp__err">No themes yet</span>}</Shared>;
+
+  let body: ReactNode = null;
+  switch (s.type) {
+    case "web":
+      body = (
+        <>
+          {themes}
+          <div className="pl-insp__pair">
+            <Field label="Searches per run"><NumberStepper label="Searches" value={c.searches ?? 6} min={1} max={20} onChange={(searches) => onCfg({ searches })} /></Field>
+            <Field label="Newer than"><Segmented label="Newer than" value={c.fresh ?? "30d"} onChange={(fresh) => onCfg({ fresh })} options={[{ value: "7d", label: "7 days" }, { value: "30d", label: "30 days" }, { value: "1y", label: "1 year" }]} /></Field>
+          </div>
+          <Field label="Prefer these sites"><TagInput label="Prefer these sites" value={c.prefer ?? []} onChange={(prefer) => onCfg({ prefer })} placeholder="reddit.com" max={20} /></Field>
+          <Field label="Skip these sites"><TagInput label="Skip these sites" value={c.avoid ?? []} onChange={(avoid) => onCfg({ avoid })} placeholder="Add a site" max={20} /></Field>
+          <Field label="Standing focus, optional" count={(c.focus ?? "").length} max={300}>
+            <TextArea rows={2} value={c.focus ?? ""} onChange={(focus) => onCfg({ focus: focus.slice(0, 300) })} placeholder="Anything to lean into this month, like tax season or a launch" />
+          </Field>
+        </>
+      );
+      break;
+    case "trends":
+      body = themes;
+      break;
+    case "watch":
+      body = <Field label="Accounts to watch"><TagInput label="Accounts to watch" value={c.handles ?? []} onChange={(handles) => onCfg({ handles })} placeholder="@handle or a profile link" invalid={!!problem} /></Field>;
+      break;
+    case "source":
+      body = <Field label="Link to start from" htmlFor="pe-url"><TextInput id="pe-url" value={c.url ?? ""} onChange={(url) => onCfg({ url: url.trim() })} placeholder="https://" /></Field>;
+      break;
+    case "angles":
+      body = <Field label="Angles per run"><NumberStepper label="Angles" value={c.count ?? 6} min={1} max={20} onChange={(n) => onCfg({ count: n })} /></Field>;
+      break;
+    case "draft": {
+      const mix = c.mix ?? { text: 0, image: 0, video: 0 };
+      const per = c.perRun ?? 6;
+      const setPer = (n: number) => {
+        // Keep the mix adding up: the change lands on text first.
+        const diff = n - per;
+        const text = Math.max(0, mix.text + diff);
+        const rest = Math.max(0, n - text);
+        const image = Math.min(mix.image, rest);
+        onCfg({ perRun: n, mix: { text, image, video: Math.max(0, n - text - image) } });
+      };
+      body = (
+        <>
+          <Field label="Drafts per run"><NumberStepper label="Drafts per run" value={per} min={1} max={12} onChange={setPer} /></Field>
+          <Field label={`Format mix, adds up to ${per}`}>
+            <div className="pl-insp__mix">
+              {(["text", "image", "video"] as const).map((k) => (
+                <span key={k}><small>{k[0]!.toUpperCase() + k.slice(1)}</small><NumberStepper label={k} value={mix[k]} min={0} max={12} onChange={(v) => onCfg({ mix: { ...mix, [k]: v } })} /></span>
+              ))}
+            </div>
+          </Field>
+          <Field label="Hooks to try">
+            <div className="pl-insp__chips">
+              {HOOKS.map((h) => {
+                const on = (c.hooks ?? []).includes(h.value);
+                return <Chip key={h.value} pressed={on} onClick={() => onCfg({ hooks: on ? (c.hooks ?? []).filter((x) => x !== h.value) : [...(c.hooks ?? []), h.value] })}>{h.label}</Chip>;
+              })}
+            </div>
+          </Field>
+          <Shared label="Voice" onOpenSettings={onOpenSettings}>Writes as {rules.persona.name}: {rules.tone || "no tone set"}</Shared>
+        </>
+      );
+      break;
+    }
+    case "visual":
+    case "video":
+      body = <Shared label="Visual style" onOpenSettings={onOpenSettings}>{rules.visuals || "Not set yet"}</Shared>;
+      break;
+    case "score":
+      body = (
+        <>
+          <Field label="Your bar">
+            <div className="pl-insp__bar"><b>{bar}</b><NumberStepper label="Score bar" value={bar} min={0} max={100} step={5} onChange={setBar} /></div>
+          </Field>
+          <div className="pl-insp__out" aria-label="What counts">
+            {SCORE_KEYS.map((k) => <span key={k}>{SCORE_WEIGHTS[k].label}<b>{SCORE_WEIGHTS[k].max}</b></span>)}
+          </div>
+          <Field label="Below the bar">
+            <Segmented label="Below the bar" value={c.below ?? "rewrite"} onChange={(below) => onCfg({ below })} options={[{ value: "rewrite", label: "Rewrite once" }, { value: "drop", label: "Leave it out" }]} />
+          </Field>
+        </>
+      );
+      break;
+    case "rules":
+      body = (
+        <Shared label="Guardrails" onOpenSettings={onOpenSettings}>
+          {rules.banned.length ? `Never: ${rules.banned.join("; ")}` : "No banned claims yet"}
+        </Shared>
+      );
+      break;
+    case "review":
+      body = (
+        <>
+          <p className="pl-insp__lock"><Icon name="lock" size={16} />This step stays, and always comes before Schedule. Nothing reaches your scheduler without your approval.</p>
+          <div className="pl-insp__out">
+            <span>Approve<b>Goes to Schedule</b></span>
+            <span>Edit, then approve<b>Claude learns from edits</b></span>
+            <span>Send back with a note<b>Rewritten next run</b></span>
+            <span>Reject<b>Never posted</b></span>
+          </div>
+        </>
+      );
+      break;
+    case "schedule":
+      body = <p className="pl-insp__note">Approved posts go to the free slots in your scheduler, on the channel matched to each account. Match channels in project settings.</p>;
+      break;
+    case "custom":
+      body = (
+        <>
+          <Field label="What Claude does" count={s.instructions.length} max={2000}>
+            <TextArea rows={6} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="For example: find the 5 most upvoted Reddit threads this week about {themes} and note the questions people keep asking" />
+          </Field>
+          <Field label="Tools it may use">
+            <div className="pl-insp__chips">
+              {STEP_TOOLS.map((t) => {
+                const on = (c.tools ?? []).includes(t);
+                return <Chip key={t} pressed={on} onClick={() => onCfg({ tools: on ? (c.tools ?? []).filter((x) => x !== t) : [...(c.tools ?? []), t] })}>{TOOL_NAME[t]}</Chip>;
+              })}
+            </div>
+          </Field>
+        </>
+      );
+      break;
+    default:
+      body = <p className="pl-insp__note">{info.desc}.</p>;
+  }
+
+  return (
+    <>
+      <PanelHead icon={ICON[s.type]} kind={info.kind} sub={`${s.name && s.name !== info.name ? `${info.name}, done` : "Done"} by ${WHO[info.who]}`}>
+        <input className="pl-insp__name" aria-label="Step name" value={s.name || info.name} maxLength={60} onChange={(e) => onChange({ name: e.target.value === info.name ? "" : e.target.value })} />
+      </PanelHead>
+      <div className="pl-insp__body">
+        {problem && <p className="pl-insp__err"><Icon name="alert" size={16} />{problem}</p>}
+        {body}
+        {info.who === "claude" && s.type !== "custom" && (
+          <FoldRow label="What Claude does" value={s.instructions ? "With your lines" : undefined} defaultOpen={!!s.instructions}>
+            <div className="pl-insp__brief">
+              <p>{stepBrief(s, bar)}</p>
+              <p className="pl-insp__tools">
+                {tools.length ? tools.map((t) => <span key={t}><Icon name={TOOL_ICON[t]} size={14} />{TOOL_NAME[t]}</span>) : <span>No tools: works from what earlier steps found</span>}
+              </p>
+              <Field label="Your own instructions, optional" count={s.instructions.length} max={2000}>
+                <TextArea rows={3} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="Anything to add, like: no emojis, always end with a question" />
+              </Field>
+            </div>
+          </FoldRow>
+        )}
+      </div>
+      {!fixed(s) && (
+        <div className="pl-insp__foot">
+          <IconButton icon="up" label="Move up" disabled={index === 0} onClick={() => onMove(index - 1)} />
+          <IconButton icon="down" label="Move down" disabled={index >= count - 1} onClick={() => onMove(index + 1)} />
+          <span className="pl-pe__grow" />
+          {!info.unique && <Button variant="ghost" size="sm" icon="copy" onClick={onDuplicate}>Duplicate</Button>}
+          <Button variant="ghost" size="sm" icon="trash" onClick={onRemove}>Remove</Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function LibrarySheet({ has, onPick, onClose }: { has: Set<StepType>; onPick: (t: StepType) => void; onClose: () => void }) {
+  const [q, setQ] = useState("");
+  const match = (t: StepType) => `${STEP_INFO[t].name} ${STEP_INFO[t].desc}`.toLowerCase().includes(q.trim().toLowerCase());
+  const pickable = STEP_TYPES.filter((t) => t !== "review" && t !== "schedule");
+  return (
+    <Sheet open onClose={onClose} title="Add a step">
+      <div className="pl-lib">
+        <SearchBox value={q} onChange={setQ} label="Search steps" />
+        {STEP_KINDS.map((k) => {
+          const items = pickable.filter((t) => STEP_INFO[t].kind === k && match(t));
+          if (!items.length) return null;
+          return (
+            <section key={k} className="pl-lib__grp" aria-label={KIND_NAME[k]}>
+              <h3>{KIND_NAME[k]}</h3>
+              <div className="pl-lib__tiles">
+                {items.map((t) => {
+                  const taken = !!STEP_INFO[t].unique && has.has(t);
+                  return (
+                    <button key={t} type="button" className="pl-lib__tile" data-kind={STEP_INFO[t].kind} disabled={taken} title={taken ? "Already in this pipeline" : undefined} onClick={() => onPick(t)}>
+                      <span className="pl-node__dot"><Icon name={ICON[t]} size={18} /></span>
+                      <span><b>{STEP_INFO[t].name}</b><small>{STEP_INFO[t].desc}</small></span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+    </Sheet>
+  );
+}
+
+function TemplatesSheet({ onPick, onClose }: { onPick: (t: (typeof TEMPLATES)[number]) => void; onClose: () => void }) {
+  return (
+    <Sheet open onClose={onClose} title="Start from a template">
+      <div className="pl-lib">
+        <p className="pl-insp__note">Replaces the steps. Project settings and when it starts stay as they are.</p>
+        <div className="pl-lib__tiles">
+          {TEMPLATES.map((t) => (
+            <button key={t.id} type="button" className="pl-lib__tile pl-lib__tmpl" onClick={() => onPick(t)}>
+              <span><b>{t.name}</b><small>{t.desc}</small></span>
+              <span className="pl-lib__flow" aria-hidden="true">{t.steps.filter((s) => s.on).map((s) => <i key={s.id} data-kind={STEP_INFO[s.type].kind} />)}</span>
+            </button>
+          ))}
+        </div>
+      </div>
+    </Sheet>
+  );
+}
+
+function PasteSheet({ onApply, onClose }: { onApply: (p: Pipeline) => void; onClose: () => void }) {
+  const [text, setText] = useState("");
+  const [errors, setErrors] = useState<string[]>([]);
+  const apply = () => {
+    let raw: unknown;
+    try {
+      raw = JSON.parse(text);
+    } catch {
+      setErrors(["That isn't valid JSON. Paste the whole pipeline, from { to }"]);
+      return;
+    }
+    const r = pipelineSchema.safeParse(raw);
+    if (r.success) onApply(r.data);
+    else setErrors(r.error.issues.slice(0, 4).map((i) => `${i.path.length ? `${i.path.join(".")}: ` : ""}${i.message}`));
+  };
+  return (
+    <Sheet
+      open
+      onClose={onClose}
+      title="Paste a pipeline"
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={apply}>Use these steps</Button></>}
+    >
+      <div className="pl-lib">
+        <p className="pl-insp__note">Ask your Claude to write one, pointing it at docs/PIPELINE.md in the Postline repo. Nothing is saved until you press Save.</p>
+        <TextArea aria-label="Pipeline JSON" rows={12} value={text} onChange={(v) => { setText(v); setErrors([]); }} placeholder='{ "name": "...", "schedule": {...}, "steps": [...] }' className="pl-pe__json" />
+        {errors.map((e) => <p key={e} className="pl-insp__err"><Icon name="alert" size={16} />{e}</p>)}
+      </div>
+    </Sheet>
+  );
+}

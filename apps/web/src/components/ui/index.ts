@@ -17,3 +17,4 @@ export { OptionCards, IconTiles, NumberStepper, SecretField, StepBars } from "./
 export { EmptyHero, Ghost } from "./EmptyHero";
 export { AngleDial } from "./AngleDial";
 export { Tabs, tabPanelProps, type Tab } from "./Tabs";
+export { TagInput } from "./TagInput";

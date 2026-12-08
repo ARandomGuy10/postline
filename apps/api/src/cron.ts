@@ -1,11 +1,13 @@
 import { isDue, readPipeline } from "@postline/shared";
+import { runPayload } from "./lib/pipeline-run";
 import type { Env } from "./env";
-import { scheduledProjects } from "./db/projects";
-import { startRun, timeOutStaleRuns } from "./db/runs";
+import { daysCovered, projectBy, scheduledProjects } from "./db/projects";
+import { createRunSince, startRun, timeOutStaleRuns } from "./db/runs";
 
 // Hourly (minute 7). Times out runs nobody picked up, then starts the research
-// runs whose project schedule is due this hour. Scheduler sync and top-up
-// arrive with the scheduler adapters.
+// runs whose project schedule is due this hour, or whose calendar has fewer
+// days covered than the pipeline asks to keep. Scheduler sync arrives with the
+// scheduler adapters.
 export async function cron(env: Env, now = new Date()): Promise<void> {
   const count = await timeOutStaleRuns(env.DB, now.getTime());
   if (count) console.log(JSON.stringify({ event: "runs_timed_out", count }));
@@ -16,7 +18,11 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
   let started = 0;
   for (const p of await scheduledProjects(env.DB)) {
     const pipeline = readPipeline(p.pipeline_json);
-    if (!isDue(pipeline, now, env.DISPLAY_TZ || "UTC")) continue;
+    const due = pipeline.schedule.enabled && isDue(pipeline, now, env.DISPLAY_TZ || "UTC");
+    const low = pipeline.keepDays > 0 && (await daysCovered(env.DB, p.workspace_id, p.id, now)) < pipeline.keepDays;
+    if (!due && !low) continue;
+    // A top-up runs at most twice a day, so an empty calendar doesn't start a run every hour.
+    if (!due && (await createRunSince(env.DB, p.id, new Date(now.getTime() - 12 * 60 * 60 * 1000)))) continue;
     try {
       // startRun refuses (409) while a run for this project is still going, so a retry of the cron can't double up.
       await startRun(env, {
@@ -24,7 +30,7 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
         projectId: p.id,
         kind: "create",
         requestedBy: "schedule",
-        payload: { count: pipeline.draftsPerRun, focus: pipeline.focus || null },
+        payload: runPayload(await projectBy(env.DB, p.workspace_id, p.id)),
       });
       started++;
     } catch (err) {
@@ -33,3 +39,4 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
   }
   return started;
 }
+

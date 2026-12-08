@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_PIPELINE, isDue, localSlot, nextRun, readPipeline } from "../src/pipeline";
+import { compilePlan, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, pipelineProblems, pipelineSchema, readPipeline, standingFocus, step, TEMPLATES } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -20,8 +20,43 @@ describe("pipeline", () => {
   it("falls back to the default for missing or broken data", () => {
     expect(readPipeline(null)).toEqual(DEFAULT_PIPELINE);
     expect(readPipeline("{bad")).toEqual(DEFAULT_PIPELINE);
-    expect(readPipeline(JSON.stringify({ ...on, draftsPerRun: 99 }))).toEqual(DEFAULT_PIPELINE);
+    expect(readPipeline(JSON.stringify({ ...on, steps: [] }))).toEqual(DEFAULT_PIPELINE);
     expect(readPipeline(JSON.stringify(on))).toEqual(on);
+  });
+
+  it("carries an older save (schedule, drafts, focus) onto the basic steps", () => {
+    const p = readPipeline(JSON.stringify({ schedule: on.schedule, draftsPerRun: 4, focus: "tax season" }));
+    expect(p.schedule).toEqual(on.schedule);
+    expect(draftsPerRun(p)).toBe(4);
+    expect(standingFocus(p)).toBe("tax season");
+    expect(p.steps.map((s) => s.type)).toEqual(DEFAULT_PIPELINE.steps.map((s) => s.type));
+  });
+
+  it("keeps your review before schedule, and both in", () => {
+    const steps = DEFAULT_PIPELINE.steps;
+    const swapped = [...steps.slice(0, -2), steps.at(-1)!, steps.at(-2)!];
+    expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: swapped }).success).toBe(false);
+    expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: steps.filter((s) => s.type !== "review") }).success).toBe(false);
+    expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: steps.map((s) => (s.type === "review" ? { ...s, on: false } : s)) }).success).toBe(false);
+    expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: [...steps, step("score", "score-2")] }).success).toBe(false);
+    for (const t of TEMPLATES) expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: t.steps }).success).toBe(true);
+  });
+
+  it("lists what stops a run", () => {
+    expect(pipelineProblems(DEFAULT_PIPELINE, { themes: [] }).map((p) => p.stepId)).toEqual(["web"]);
+    expect(pipelineProblems(DEFAULT_PIPELINE, { themes: ["budgets"] })).toEqual([]);
+    const custom = { ...DEFAULT_PIPELINE, steps: [step("custom", "c1"), ...DEFAULT_PIPELINE.steps.filter((s) => s.type !== "draft")] };
+    expect(pipelineProblems(custom, { themes: ["x"] }).map((p) => p.message)).toEqual(["Write what Claude should do"]);
+  });
+
+  it("builds the run plan from the Claude steps that are on", () => {
+    const p = { ...DEFAULT_PIPELINE, steps: DEFAULT_PIPELINE.steps.map((s) => (s.type === "draft" ? { ...s, instructions: "No emojis." } : s)) };
+    const plan = compilePlan(p, 75);
+    expect(plan).toContain("1. Web research (use: web search, read pages):");
+    expect(plan).toContain("No emojis.");
+    expect(plan).toContain("scoring 75 or more");
+    expect(plan).not.toContain("Visual brief");
+    expect(plan).not.toContain("Your review:");
   });
 
   it("finds the next due hour, or none", () => {

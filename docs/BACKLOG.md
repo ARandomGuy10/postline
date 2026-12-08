@@ -4,10 +4,16 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 ## Pipelines
 
-- **Simple pipeline per project (next).** A fixed sequence, research > draft > score > owner review > schedule, configured per project: drafts per run, themes and focus, score threshold, which accounts, AI engine, and a schedule (days and time). Runs on its schedule and on "Run research".
-- **Flexible pipeline builder.** Users add, remove and reorder steps (for example research > draft > image > second-opinion score > review), like a small n8n or Zapier. Needs a step model and a UI to edit it.
+Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off (each a prompt plus tools), a library of 16 step types plus Custom, 4 templates, per-step instructions, the score bar on the Score step, "keep N days covered", a ready check before runs, Test with 1 draft, Copy and Paste as JSON, `GET /api/pipeline/schema` and `docs/PIPELINE.md`.
+
+- **Pipeline over MCP.** Tools for an owner's Claude session: get, validate and save a pipeline, update project settings, start a run, read a run. Own token, revocable in Settings; never approve, schedule or post.
+- **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
+- **Per-step progress.** Claude reports when each step starts and finishes, so the live rail lights up per step instead of guessing from tool calls.
+- **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
+- **Template picker for a new project** in setup, and "describe the pipeline in a sentence".
+- **Pipeline history.** Keep earlier saves so an agent's change can be undone.
 - **Several pipelines per project.** For example a "daily tips" pipeline and a "weekly deep dive" pipeline in the same project, each with its own schedule and settings.
-- **Edit the prompts per project.** Let users adjust what each step tells Claude (today `routines/*.md` is shared by all projects).
+- **Notify me step**, once notifications exist.
 
 ## Runs and visibility
 
@@ -25,5 +31,5 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 ## Product and selling
 
 - **Built-in login** (passkey or owner password) as an alternative to Cloudflare Access, so buyers don't need a Zero Trust plan or a card on file.
-- **MCP server** so a user can drive Postline from any Claude chat ("draft 3 posts for X", "approve the top two").
+- **MCP server** so a user can drive Postline from any Claude chat ("draft 3 posts for X"). Approving stays a click in the app.
 - **R2 media storage**, once media upload is built (R2 is not enabled on the live account yet).

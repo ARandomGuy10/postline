@@ -17,7 +17,7 @@ export const useProjects = () => useQuery({ queryKey: keys.projects, queryFn: ap
 export const useToday = (project?: string) => useQuery({ queryKey: keys.today(project), queryFn: () => api.today(project) });
 export const useActivity = (project?: string) =>
   useQuery({ queryKey: keys.activity(project), queryFn: () => api.activity(project), refetchInterval: (q) => (q.state.data?.runs.length ? 20_000 : 60_000) });
-export const useStudio = (project: string) => useQuery({ queryKey: keys.studio(project), queryFn: () => api.studio(project), refetchInterval: (q) => (q.state.data?.activeRun ? 20_000 : false) });
+export const useStudio = (project: string) => useQuery({ queryKey: keys.studio(project), queryFn: () => api.studio(project), enabled: !!project, refetchInterval: (q) => (q.state.data?.activeRun ? 20_000 : false) });
 export const useAccounts = (project?: string) => useQuery({ queryKey: keys.accounts(project), queryFn: () => api.accounts(project), select: (d) => d.accounts, staleTime: 60_000 });
 /** One run with its log. Refreshes every 3 seconds while the run is going. */
 export const useRun = (id: string | null) =>

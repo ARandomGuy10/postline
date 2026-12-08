@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { pipelineSchema, readPipeline, STAGES } from "@postline/shared";
+import { pipelineSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
+import { runPayload } from "../lib/pipeline-run";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
@@ -22,12 +23,17 @@ api.get("/projects", async (c) => {
   });
 });
 
-// The project's pipeline: schedule, drafts per run, standing focus, and the score bar.
+// For agents building a pipeline: the JSON Schema of a pipeline, every step type and the templates.
+api.get("/pipeline/schema", (c) =>
+  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, docs: "docs/PIPELINE.md in the Postline repo" }),
+);
+
+// The project's pipeline (steps and when it starts) and the score bar, which the Score step edits.
 api.put("/projects/:id/pipeline", async (c) => {
-  const body = parse(pipelineSchema.extend({ scoreThreshold: z.number().int().min(0).max(100) }), await c.req.json().catch(() => ({})));
+  const body = parse(z.object({ pipeline: pipelineSchema, scoreThreshold: z.number().int().min(0).max(100) }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, c.req.param("id"));
-  const { scoreThreshold, ...pipeline } = body;
+  const { scoreThreshold, pipeline } = body;
   await setPipeline(c.env.DB, ws, project.id, JSON.stringify(pipeline));
   const saved = await updateProject(c.env.DB, ws, project.id, { scoreThreshold });
   return c.json({ pipeline: readPipeline(saved.pipeline_json), scoreThreshold: saved.score_threshold });
@@ -104,7 +110,7 @@ api.patch("/posts/:id", async (c) => {
 });
 
 const runBody = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("create"), projectId: z.string().min(1), count: z.number().int().min(1).max(20).default(6), focus: plainText(500).optional() }),
+  z.object({ kind: z.literal("create"), projectId: z.string().min(1), count: z.number().int().min(1).max(12).optional(), focus: plainText(500).optional() }),
   z.object({ kind: z.literal("rescore"), postId: z.string().min(1) }),
   z.object({ kind: z.literal("weekly"), projectId: z.string().min(1).optional() }),
 ]);
@@ -120,8 +126,9 @@ api.post("/runs", async (c) => {
     projectId = post.project_id;
     payload = { postId: body.postId };
   } else if (body.projectId) {
-    projectId = (await projectBy(c.env.DB, ws, body.projectId)).id;
-    if (body.kind === "create") payload = { count: body.count, focus: body.focus ?? null };
+    const project = await projectBy(c.env.DB, ws, body.projectId);
+    projectId = project.id;
+    if (body.kind === "create") payload = runPayload(project, { count: body.count, focus: body.focus });
   }
   const run = await startRun(c.env, { workspaceId: ws, projectId, kind: body.kind, requestedBy: "me", payload });
   return c.json({ run }, 201);

@@ -129,7 +129,7 @@ export interface DraftResult {
 export async function draftWithEngine(
   env: Env,
   ws: string,
-  input: { projectId: string; runId: string; count: number; focus: string | null },
+  input: { projectId: string; runId: string; count: number; focus: string | null; plan?: string | null },
   complete: Complete,
 ): Promise<DraftResult> {
   const db = env.DB;
@@ -144,7 +144,9 @@ ${JSON.stringify({ project: { name: project.name, rules: JSON.parse(project.rule
 
 Rewrite every post in sentBack so it addresses its review_note (return them in rewrites with the same postId). Then write ${input.count} new posts${
     input.focus ? ` focused on: ${input.focus}` : ""
-  }, spread across the accounts and following rules.cadence.mix for formats. Use only account ids from accounts. End with a 2-3 line summary: how many you wrote and the strongest angle.`;
+  }, spread across the accounts and following rules.cadence.mix for formats. Use only account ids from accounts.${
+    input.plan ? `\n\nWork through the owner's pipeline steps in order. You can't search the web here, so research from what you know and from the context, and say so in each post's notes:\n${input.plan}\n` : ""
+  } End with a 2-3 line summary: how many you wrote and the strongest angle.`;
 
   const out = await complete({ system: SYSTEM, user, schema: draftOut, maxTokens: 32000 });
   const byId = new Map(accounts.map((a) => [a.id, a]));
