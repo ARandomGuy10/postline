@@ -17,6 +17,12 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - The app name is `APP_NAME` in `packages/shared/src/brand.ts` (and `name` in `apps/api/wrangler.jsonc`). Don't hardcode it elsewhere.
 - Postline is sold self-hosted with lifetime access now, and must stay cheap to turn into hosted SaaS later. Follow the rules in `docs/PRODUCT.md` ("Keeping hosted SaaS cheap"): every row has a `workspace_id` from the request context, identity behind one middleware, SQL only in `apps/api/src/db/`, external services behind interfaces, settings in the database, no hardcoded emails, project ids or handles outside seeds and tests.
 
+## Code graph (graphify) and ponytail
+- `graphify-out/graph.json` and `GRAPH_REPORT.md` are a committed code graph (AST only, no LLM, a few seconds). Use it to find code before grepping: `graphify query "<question>"`, `graphify explain "<X>"`, `graphify path "<A>" "<B>"`, `graphify affected <file>`.
+- Run `graphify update .` before committing code and commit `graphify-out/` in the same commit. On a `graph.json` merge conflict, don't hand-merge: rerun `graphify update .` and commit the result. Don't install the graphify git hook (`graphify hook install`).
+- Cloud sessions: `.claude/hooks/session-start.sh` (SessionStart, only when `CLAUDE_CODE_REMOTE=true`) installs `graphifyy[sql]==0.9.92`, runs `graphify update .` and prints `.claude/ponytail-ultra.md` (ponytail v5.3.2) into context. Locally, `.claude/settings.json` enables the ponytail plugin with `PONYTAIL_DEFAULT_MODE=ultra`.
+- Reply in ponytail ultra mode unless Surya asks for a fuller explanation.
+
 ## Layout
 - `packages/shared`: stage machine, rules schema, score weights and `computeScore`, ULIDs. Used by the Worker and the web app.
 - `apps/api`: Cloudflare Worker (Hono). `/api/*` for Surya (Access login), `/agent/*` for routines (Access service token), hourly cron. D1 migrations in `apps/api/migrations/`.

@@ -8,3 +8,9 @@ coverage/
 *.log
 .DS_Store
 !runner/.env.example
+# graphify: graph.json and GRAPH_REPORT.md are committed; these churn
+graphify-out/cache/
+graphify-out/converted/
+graphify-out/graph.html
+graphify-out/manifest.json
+graphify-out/.graphify_labels.pending.json
