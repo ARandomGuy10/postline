@@ -302,6 +302,11 @@ export const stepTools = (s: Step): StepTool[] => (s.type === "custom" ? (s.cfg.
  * The run plan Claude follows, built from the steps that are on and done by
  * Claude. It goes into the run's payload, so a run keeps the pipeline it started with.
  */
+/** The steps Claude does in a run, in order, for the live rail and for progress reports. */
+export function runSteps(p: Pipeline): { id: string; type: Step["type"]; name: string }[] {
+  return p.steps.filter((s) => s.on && STEP_INFO[s.type].who === "claude").map((s) => ({ id: s.id, type: s.type, name: s.name || STEP_INFO[s.type].name }));
+}
+
 export function compilePlan(p: Pipeline, bar: number): string {
   const lines: string[] = [];
   let n = 1;
@@ -311,7 +316,7 @@ export function compilePlan(p: Pipeline, bar: number): string {
     const extra = s.type !== "custom" && s.instructions ? ` Also: ${s.instructions}` : "";
     const tools = stepTools(s);
     const use = tools.length ? ` (use: ${tools.map((t) => TOOL_NAME[t].toLowerCase()).join(", ")})` : " (no tools: work from what you have)";
-    lines.push(`${n++}. ${name}${use}: ${stepBrief(s, bar)}${extra}`);
+    lines.push(`${n++}. ${name}${use}: ${stepBrief(s, bar)}${extra} [step id: ${s.id}]`);
   }
   lines.push(`${n}. Stop there. Postline sends drafts that pass to the owner's review; nothing is posted without the owner.`);
   return lines.join("\n");

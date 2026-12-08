@@ -50,4 +50,23 @@ describe("deriveRun", () => {
   it("formats elapsed time", () => {
     expect([fmtClock(42), fmtClock(725), fmtClock(3730)]).toEqual(["0:42", "12:05", "1:02:10"]);
   });
+
+  it("shows the run's own steps, lit by the coarse stage until Claude reports them", () => {
+    const steps = [
+      { id: "web", type: "web", name: "Web research" },
+      { id: "angles", type: "angles", name: "Pick angles" },
+      { id: "draft", type: "draft", name: "Write drafts" },
+      { id: "score", type: "score", name: "Score" },
+    ];
+    const r = { ...run("running"), input_json: JSON.stringify({ steps }) };
+    const inferred = deriveRun(r, events.slice(0, 3), [], opts);
+    expect(inferred.rail!.map((s) => [s.label, s.state])).toEqual([
+      ["Connect", "done"], ["Web research", "now"], ["Pick angles", "now"], ["Write drafts", "todo"], ["Score", "todo"], ["Your review", "todo"],
+    ]);
+    const reported = deriveRun(r, [...events.slice(0, 3), { ...ev(12, "note", "Starting Pick angles"), step: "angles" }, ev(14, "note", "Three angles")], [], opts);
+    expect(reported.rail!.map((s) => s.state)).toEqual(["done", "done", "now", "todo", "todo", "todo"]);
+    expect(reported.items.at(-1)).toMatchObject({ text: "Three angles", head: "Pick angles" });
+    expect(reported.items.some((i) => i.text.startsWith("Starting"))).toBe(false);
+    expect(deriveRun(run("running"), events, [], opts).rail).toBeNull();
+  });
 });

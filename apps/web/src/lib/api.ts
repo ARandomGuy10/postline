@@ -62,6 +62,8 @@ export interface Run {
   finished_at: string | null;
   summary: string | null;
   error: string | null;
+  /** What the run was started with: count, focus, plan and the pipeline steps. */
+  input_json?: string | null;
 }
 
 export interface RunEvent {
@@ -69,6 +71,8 @@ export interface RunEvent {
   at: string;
   type: "note" | "search" | "fetch" | "api" | "tool" | "error" | "result";
   text: string;
+  /** The pipeline step Claude said it was on, when it reports one. */
+  step?: string | null;
 }
 
 export interface RunPost {

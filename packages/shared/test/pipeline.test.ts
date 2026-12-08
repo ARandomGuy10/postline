@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, pipelineProblems, pipelineSchema, readPipeline, standingFocus, step, TEMPLATES } from "../src/pipeline";
+import { compilePlan, runSteps, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, pipelineProblems, pipelineSchema, readPipeline, standingFocus, step, TEMPLATES } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -57,6 +57,8 @@ describe("pipeline", () => {
     expect(plan).toContain("scoring 75 or more");
     expect(plan).not.toContain("Visual brief");
     expect(plan).not.toContain("Your review:");
+    expect(plan).toMatch(/\[step id: [\w-]+\]/);
+    expect(runSteps(p).map((s) => s.type)).not.toContain("review");
   });
 
   it("finds the next due hour, or none", () => {

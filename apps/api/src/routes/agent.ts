@@ -176,6 +176,8 @@ const runEvents = z.object({
         at: z.iso.datetime(),
         type: z.enum(["note", "search", "fetch", "api", "tool", "error", "result"]),
         text: plainText(2000),
+        /** The pipeline step this belongs to (its id from the plan), to light up the live rail. */
+        step: z.string().regex(/^[A-Za-z0-9_-]{1,40}$/).optional(),
       }),
     )
     .min(1)

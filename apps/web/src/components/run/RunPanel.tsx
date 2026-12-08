@@ -9,7 +9,7 @@ const ICON: Record<ItemKind, IconName> = { connect: "plug", search: "search", pa
 /** Beside the stage: what it's doing now, four counters and the timeline of what Claude did. */
 export function RunPanel({ view, meta }: { view: RunView; meta: string }) {
   const c = view.counts;
-  const now = view.failed ? "Stopped" : view.going ? RUN_STAGES[view.stage]!.verb : "Ready for you";
+  const now = view.failed ? "Stopped" : view.going ? view.nowLabel : "Ready for you";
   const listRef = useRef<HTMLDivElement>(null);
   const items = view.items.slice(-40);
   useEffect(() => {
@@ -22,7 +22,7 @@ export function RunPanel({ view, meta }: { view: RunView; meta: string }) {
     </span>
   );
   const scoredDrafts = view.drafts;
-  let lastStage = -1;
+  let lastStage = "";
   return (
     <div className="pl-rp">
       <div className="pl-rp__head">
@@ -68,8 +68,9 @@ export function RunPanel({ view, meta }: { view: RunView; meta: string }) {
         ) : (
           <ol className="pl-rp__tl" aria-live={view.going ? "polite" : "off"}>
             {items.map((it, k) => {
-              const head = it.stage !== lastStage ? RUN_STAGES[it.stage]!.label : null;
-              lastStage = it.stage;
+              const group = it.head ?? RUN_STAGES[it.stage]!.label;
+              const head = group !== lastStage ? group : null;
+              lastStage = group;
               const miss = it.kind === "error" || it.pass === false;
               return (
                 <li key={it.seq} className={`pl-rp__item pl-rp__item--${it.kind}${miss ? " is-miss" : ""}${k === items.length - 1 && view.going ? " is-last" : ""}`}>

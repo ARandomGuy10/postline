@@ -127,7 +127,7 @@ export async function claimLocalRun(db: D1Database, ws: string): Promise<RunRow 
 }
 
 export type RunEventType = "note" | "search" | "fetch" | "api" | "tool" | "error" | "result";
-export interface RunEvent { seq: number; at: string; type: RunEventType; text: string }
+export interface RunEvent { seq: number; at: string; type: RunEventType; text: string; step?: string | null }
 
 /** Per run, so one chatty run can't fill the database. */
 export const MAX_RUN_EVENTS = 400;
@@ -140,21 +140,21 @@ export async function addRunEvents(
   db: D1Database,
   ws: string,
   runId: string,
-  events: { at: string; type: RunEventType; text: string }[],
+  events: { at: string; type: RunEventType; text: string; step?: string }[],
 ): Promise<number> {
   if (!(await getRun(db, ws, runId))) throw new ApiError(404, "not_found", "Run not found");
   const last = await db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM run_events WHERE run_id = ?").bind(runId).first<{ n: number }>();
   const room = Math.max(0, MAX_RUN_EVENTS - (last?.n ?? 0));
   const kept = events.slice(0, room);
   if (!kept.length) return 0;
-  const insert = db.prepare("INSERT INTO run_events (run_id, seq, workspace_id, at, type, text) VALUES (?, ?, ?, ?, ?, ?)");
-  await db.batch(kept.map((e, i) => insert.bind(runId, (last?.n ?? 0) + i + 1, ws, e.at, e.type, e.text)));
+  const insert = db.prepare("INSERT INTO run_events (run_id, seq, workspace_id, at, type, text, step) VALUES (?, ?, ?, ?, ?, ?, ?)");
+  await db.batch(kept.map((e, i) => insert.bind(runId, (last?.n ?? 0) + i + 1, ws, e.at, e.type, e.text, e.step ?? null)));
   return kept.length;
 }
 
 export async function listRunEvents(db: D1Database, ws: string, runId: string): Promise<RunEvent[]> {
   return (
-    await db.prepare("SELECT seq, at, type, text FROM run_events WHERE workspace_id = ? AND run_id = ? ORDER BY seq").bind(ws, runId).all<RunEvent>()
+    await db.prepare("SELECT seq, at, type, text, step FROM run_events WHERE workspace_id = ? AND run_id = ? ORDER BY seq").bind(ws, runId).all<RunEvent>()
   ).results;
 }
 

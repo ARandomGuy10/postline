@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { RUN_STAGES, fmtClock, type RunView } from "../../lib/runView";
+import { RUN_STAGES, fmtClock, type RailStep, type RunView } from "../../lib/runView";
 import { useAppearance, type RunVisual } from "../../lib/theme";
 import { Icon, type IconName } from "../ui";
 import { stageGeo, type Engine, type Frame, type Geo, type Pointer } from "./engine";
@@ -10,7 +10,6 @@ import { createSymbiote, symLayout } from "./symbiote";
 import "./RunStage.css";
 
 const CREATE: Record<RunVisual, (c: HTMLCanvasElement) => Engine | null> = { symbiote: createSymbiote, reactor: createReactor, sphere: createSphere };
-const STAGE_ICON: IconName[] = ["plug", "search", "write", "gauge", "eye"];
 const reducedMotion = () => typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
@@ -135,7 +134,7 @@ function SymbioteDom({ view, geo, fallback }: { view: RunView; geo: Geo; fallbac
   const latest = (n: number, slot: number) => { for (let j = n - 1; j >= 0; j--) if (j % 3 === slot) return j; return -1; };
   // on a narrow stage all three slots share the middle, so only the newest is shown
   const shown = (n: number, slot: number) => geo.wide || (n > 0 && (n - 1) % 3 === slot);
-  const label = view.failed ? "Stopped" : !view.going ? "Ready for you" : `${RUN_STAGES[view.stage]!.verb}  ${fmtClock(view.elapsed)}`;
+  const label = view.failed ? "Stopped" : !view.going ? "Ready for you" : `${view.nowLabel}  ${fmtClock(view.elapsed)}`;
   return (
     <>
       {fallback && <div className="pl-rs__pill" style={{ left: L.pill.x, top: L.pill.y, width: L.pill.w, height: L.pill.h }} />}
@@ -165,22 +164,28 @@ function SymbioteDom({ view, geo, fallback }: { view: RunView; geo: Geo; fallbac
   );
 }
 
-/** The five stages top to bottom: done ones green, the current one lit with its line filling. */
+const KIND_ICON: Record<RailStep["kind"], IconName> = { connect: "plug", research: "search", ideas: "bulb", create: "write", check: "gauge", you: "eye", publish: "send" };
+
+/**
+ * The run's steps top to bottom: done ones green, the current one lit with its line filling.
+ * Runs that carry their pipeline show its own steps; older runs show the five stages.
+ */
 function Rail({ view }: { view: RunView }) {
-  const si = view.stage;
+  const rows: RailStep[] = view.rail ?? RUN_STAGES.map((s, i) => ({ ...view.stages[i]!, key: s.key, label: s.label, kind: (["connect", "research", "create", "check", "you"] as const)[i]! }));
+  const last = rows.length - 1;
   return (
     <ol className="pl-rs__rail" aria-label="Pipeline">
-      {RUN_STAGES.map((s, i) => {
-        const st = view.stages[i]!, state = view.failed && i === si ? "fail" : st.state;
-        const time = st.secs == null ? (st.state === "now" && i === 4 ? "Now" : "") : fmtClock(st.secs);
-        const fill = st.state === "now" && view.going && i < 4 ? view.frac : 0;
+      {rows.map((st, i) => {
+        const state = view.failed && st.state === "now" ? "fail" : st.state;
+        const time = st.secs == null ? (st.state === "now" && i === last ? "Now" : "") : fmtClock(st.secs);
+        const fill = st.state === "now" && view.going && i < last ? view.frac : 0;
         return (
-          <li key={s.key} className={`pl-rs__stage is-${state}`} aria-current={st.state === "now" ? "step" : undefined} style={{ "--f": `${Math.round(fill * 100)}%` } as React.CSSProperties}>
+          <li key={st.key} className={`pl-rs__stage is-${state}`} aria-current={st.state === "now" ? "step" : undefined} style={{ "--f": `${Math.round(fill * 100)}%` } as React.CSSProperties}>
             <span className="pl-rs__node">
-              <Icon name={state === "fail" ? "alert" : STAGE_ICON[i]!} size={16} />
+              <Icon name={state === "fail" ? "alert" : KIND_ICON[st.kind]} size={16} />
             </span>
             <span className="pl-rs__label">
-              <b>{s.label}</b>
+              <b>{st.label}</b>
               <span>{st.status}</span>
               {time && <time>{time}</time>}
             </span>
