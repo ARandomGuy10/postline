@@ -89,7 +89,7 @@ export interface Channel {
   days: { date: string; slots: number; scheduled: number; approved: number }[];
   coveredUntil: string | null;
 }
-export interface Need { kind: "unconnected" | "run_failed" | "sent_back" | "setup_scheduler" | "setup_ai" | "pipeline_not_ready" | "first_run" | "auto_send_off"; title: string; detail: string; href: string; action: string }
+export interface Need { kind: "unconnected" | "run_failed" | "sent_back" | "setup_scheduler" | "setup_ai" | "pipeline_not_ready" | "first_run" | "auto_send_off" | "send_failed"; title: string; detail: string; href: string; action: string }
 export interface UpNext { id: string; project_id: string; account_id: string | null; format: Post["format"]; hook: string; scheduled_at: string }
 export interface Today {
   today: string;

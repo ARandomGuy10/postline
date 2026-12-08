@@ -50,7 +50,7 @@ views.get("/today", async (c) => {
   const marks = ids.map(() => "?").join(",");
   const now = Date.now();
   const today = dateKey(now, c.env.DISPLAY_TZ);
-  const [accounts, queued, counts, review, failed, learning, next, totals, everRun] = await c.env.DB.batch([
+  const [accounts, queued, counts, review, failed, learning, next, totals, everRun, refused] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT id, project_id, platform, handle, scheduler_channel_id FROM social_accounts WHERE active = 1 AND project_id IN (${marks}) ORDER BY created_at`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
@@ -64,6 +64,7 @@ views.get("/today", async (c) => {
       `SELECT SUM(CASE WHEN stage = 'scheduled' THEN 1 ELSE 0 END) AS scheduled, ROUND(AVG(CASE WHEN stage = 'review' THEN score END)) AS avg_review FROM posts WHERE project_id IN (${marks})`,
     ).bind(...ids),
     c.env.DB.prepare(`SELECT DISTINCT project_id FROM runs WHERE kind = 'create' AND project_id IN (${marks})`).bind(...ids),
+    c.env.DB.prepare(`SELECT COUNT(*) AS n, MAX(send_error) AS error FROM posts WHERE project_id IN (${marks}) AND stage = 'approved' AND send_error IS NOT NULL`).bind(...ids),
   ]);
   const byProject = new Map(projects.map((p) => [p.id, p]));
   const n = (acc: string, stage: string) =>
@@ -121,6 +122,13 @@ views.get("/today", async (c) => {
         href: `/p/${p.slug}/studio?tab=pipeline`, action: "Open",
       });
     }
+  }
+  const r0 = refused!.results[0] as { n: number; error: string | null } | undefined;
+  if (r0 && r0.n > 0) {
+    needs.unshift({
+      kind: "send_failed", title: `Your scheduler refused ${r0.n} approved ${r0.n === 1 ? "post" : "posts"}`,
+      detail: `${r0.error ?? "No reason given"}. Trying again every hour`, href: `/p/${c.req.query("project") ?? "all"}/board`, action: "Look",
+    });
   }
   // Matched, approved posts only leave once the owner turns sending on.
   const waiting = channels.filter((ch) => ch._connected).reduce((sum, ch) => sum + ch._approved, 0);

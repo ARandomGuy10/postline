@@ -1,8 +1,9 @@
 import type { Env } from "../env";
-import { postsInScheduler, sendablePosts, transition } from "../db/posts";
+import { getPost, postsInScheduler, sendablePosts, setSendError, transition } from "../db/posts";
 import { workspacesWith } from "../db/settings";
 import { schedulerFor, type Scheduler } from "../scheduler";
 import { K } from "./config";
+import { ApiError, notFound } from "./errors";
 
 // The outbox: approved posts go to the scheduler's queue (its next free slot),
 // and posts the scheduler has sent are marked posted. Only the hourly cron runs
@@ -18,13 +19,15 @@ export async function runOutbox(env: Env, ws: string, scheduler: Scheduler): Pro
       const r = await scheduler.schedule({ channelId: p.channel_id, text: p.body, mediaUrls: p.media ? p.media.split(" ") : [] });
       await transition(env.DB, {
         workspaceId: ws, postId: p.id, to: "scheduled", actor: "system", version: p.version,
-        note: `Sent to ${scheduler.name}`, set: { scheduler_post_id: r.id, scheduled_at: r.dueAt },
+        note: `Sent to ${scheduler.name}`, set: { scheduler_post_id: r.id, scheduled_at: r.dueAt, send_error: null },
       });
       out.sent++;
     } catch (err) {
       // The post stays approved and is tried again next hour.
       out.failed++;
-      console.log(JSON.stringify({ event: "outbox_send_failed", post: p.id, reason: err instanceof Error ? err.message : String(err) }));
+      const reason = err instanceof Error ? err.message : String(err);
+      await setSendError(env.DB, ws, p.id, reason);
+      console.log(JSON.stringify({ event: "outbox_send_failed", post: p.id, reason }));
     }
   }
   for (const p of await postsInScheduler(env.DB, ws)) {
@@ -49,4 +52,22 @@ export async function runOutboxes(env: Env, fetcher: typeof fetch = fetch): Prom
     const r = await runOutbox(env, ws, scheduler);
     if (r.sent || r.failed || r.posted) console.log(JSON.stringify({ event: "outbox", workspace: ws, ...r }));
   }
+}
+
+/**
+ * Unschedule: delete the post from the scheduler, then put it back in review,
+ * so the outbox doesn't send it again until it is approved again.
+ */
+export async function unschedule(env: Env, ws: string, postId: string, version: number, scheduler: Scheduler | null) {
+  const post = await getPost(env.DB, ws, postId);
+  if (!post) throw notFound("Post");
+  if (post.scheduler_post_id) {
+    if (!scheduler) throw new ApiError(409, "scheduler_missing", "Connect your scheduler to unschedule this post");
+    await scheduler.unschedule(post.scheduler_post_id);
+  }
+  const approved = await transition(env.DB, {
+    workspaceId: ws, postId, to: "approved", actor: "me", version, note: "Unscheduled",
+    set: { scheduler_post_id: null, scheduled_at: null },
+  });
+  return transition(env.DB, { workspaceId: ws, postId, to: "review", actor: "me", version: approved.version });
 }

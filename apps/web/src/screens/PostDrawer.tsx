@@ -63,6 +63,12 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
     { label: "Score again", icon: "rescore", disabled: locked, onSelect: () => rescore.mutate({ kind: "rescore", postId: post.id }, { onSuccess: () => toast("Scoring again. The new score lands here when Claude is done"), onError: (e) => toast(e.message, { error: true }) }) },
   ];
   if (post.stage === "review") items.unshift({ label: "Approve", icon: "check", onSelect: () => move.mutate({ post, to: "approved" }, { onSuccess: (r) => toast("Approved", { undo: () => move.mutate({ post: r.post, to: "review" }) }) }) });
+  if (post.stage === "scheduled") {
+    items.push({
+      label: "Unschedule", icon: "back",
+      onSelect: () => move.mutate({ post, to: "approved" }, { onSuccess: () => toast("Unscheduled. It's back in review"), onError: (e) => toast(e.message, { error: true }) }),
+    });
+  }
   if (PRE_SCHEDULER.includes(post.stage)) {
     items.push("separator", {
       label: "Reject", icon: "x", danger: true,

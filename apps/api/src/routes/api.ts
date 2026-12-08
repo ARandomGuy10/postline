@@ -2,6 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { pipelineSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
+import { unschedule } from "../lib/outbox";
+import { schedulerFor } from "../scheduler";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
@@ -71,8 +73,9 @@ api.post("/posts/:id/transition", async (c) => {
   const ws = c.get("workspaceId");
   const current = await getPost(c.env.DB, ws, c.req.param("id"));
   if (current?.stage === "scheduled" && body.to === "approved") {
-    // Unschedule must delete the post from the scheduler first; that arrives with the adapters.
-    throw new ApiError(501, "not_implemented", "Unschedule arrives with the scheduler milestone");
+    // Unschedule deletes the post from the scheduler first, then puts it back in review.
+    const scheduler = await schedulerFor(c.env, ws);
+    return c.json({ post: await unschedule(c.env, ws, current.id, body.version, scheduler) });
   }
   const post = await transition(c.env.DB, { workspaceId: ws, postId: c.req.param("id"), actor: "me", ...body });
   return c.json({ post });
