@@ -41,9 +41,35 @@ export interface StepInfo {
   tools: StepTool[];
 }
 
-export const STEP_TOOLS = ["search", "read", "postline"] as const;
+// What a Claude step may use. A run is one Claude Code session, so it gets the
+// union of its steps' tools; the plan tells Claude which step uses what. On the
+// owner's computer the runner maps these to Claude Code tools (see
+// runner/postline-runner.mjs) and a guard hook blocks connectors and skills no
+// step picked, and any connector tool that posts, sends or schedules.
+export const STEP_TOOLS = ["search", "read", "postline", "files", "code", "agents", "skills", "connectors"] as const;
 export type StepTool = (typeof STEP_TOOLS)[number];
-export const TOOL_NAME: Record<StepTool, string> = { search: "Web search", read: "Read pages", postline: "Your Postline data" };
+export const TOOL_NAME: Record<StepTool, string> = {
+  search: "Web search",
+  read: "Read pages",
+  postline: "Your Postline data",
+  files: "Files",
+  code: "Run code",
+  agents: "Helper agents",
+  skills: "Your skills",
+  connectors: "Your connectors",
+};
+export const TOOL_DESC: Record<StepTool, string> = {
+  search: "Searches the web",
+  read: "Opens pages, articles and videos' transcripts",
+  postline: "Reads your posts, results and learnings, and saves drafts",
+  files: "Keeps notes, tables and drafts in the run's own folder",
+  code: "Runs scripts for data, charts and checks",
+  agents: "Splits work across helpers that run side by side",
+  skills: "Uses the skills you picked from your Claude",
+  connectors: "Uses the connectors you picked from your Claude, read-only for anything that posts",
+};
+/** A connector or skill name, as Claude Code shows it, like "claude.ai Notion" or "marketing:draft-content". */
+export const toolRefSchema = z.string().trim().min(1).max(80).regex(/^[\w .:@/+-]+$/, "Letters, numbers, spaces and . : @ / + - only");
 
 export const STEP_INFO: Record<StepType, StepInfo> = {
   web: { kind: "research", name: "Web research", desc: "Searches the web for fresh angles on your themes", who: "claude", tools: ["search", "read"] },
@@ -89,7 +115,10 @@ export const stepConfigSchema = z
     // schedule
     spread: z.enum(["next", "daily", "gaps"]),
     // custom
-    tools: z.array(z.enum(STEP_TOOLS)).max(3),
+    // any Claude step: overrides the type's tools when set
+    tools: z.array(z.enum(STEP_TOOLS)).max(STEP_TOOLS.length),
+    connectors: z.array(toolRefSchema).max(20),
+    skills: z.array(toolRefSchema).max(20),
   })
   .partial();
 export type StepConfig = z.infer<typeof stepConfigSchema>;
@@ -241,6 +270,9 @@ export function pipelineProblems(p: Pipeline, rules: Pick<ProjectRules, "themes"
     if (s.type === "watch" && !(s.cfg.handles ?? []).length) out.push({ stepId: s.id, message: "Add accounts to watch" });
     if (s.type === "source" && !s.cfg.url) out.push({ stepId: s.id, message: "Add the link to start from" });
     if (s.type === "custom" && !s.instructions) out.push({ stepId: s.id, message: "Write what Claude should do" });
+    const tools = stepTools(s);
+    if (tools.includes("connectors") && !(s.cfg.connectors ?? []).length) out.push({ stepId: s.id, message: "Pick the connectors this step may use, or turn connectors off" });
+    if (tools.includes("skills") && !(s.cfg.skills ?? []).length) out.push({ stepId: s.id, message: "Pick the skills this step may use, or turn skills off" });
     if (s.type === "draft" && s.cfg.mix) {
       const m = s.cfg.mix;
       if (m.text + m.image + m.video !== (s.cfg.perRun ?? 6)) out.push({ stepId: s.id, message: "The format mix has to add up to the drafts per run" });
@@ -296,7 +328,43 @@ export function stepBrief(s: Step, bar: number): string {
   }
 }
 
-export const stepTools = (s: Step): StepTool[] => (s.type === "custom" ? (s.cfg.tools ?? []) : STEP_INFO[s.type].tools);
+/** The tools a step may use: its own pick when set, else its type's. Steps not done by Claude use none. */
+export function stepTools(s: Step): StepTool[] {
+  if (STEP_INFO[s.type].who !== "claude") return [];
+  const picked = s.cfg.tools ?? STEP_INFO[s.type].tools;
+  return STEP_TOOLS.filter((t) => picked.includes(t));
+}
+/** Connector and skill names a step picked; only counted while that tool is on. */
+export const stepConnectors = (s: Step): string[] => (stepTools(s).includes("connectors") ? (s.cfg.connectors ?? []) : []);
+export const stepSkills = (s: Step): string[] => (stepTools(s).includes("skills") ? (s.cfg.skills ?? []) : []);
+
+/** What the runner found on the owner's computer: connectors and skills Claude Code can use there. */
+export const runnerInventorySchema = z.object({
+  at: z.iso.datetime(),
+  connectors: z.array(z.object({ name: toolRefSchema, ok: z.boolean() })).max(100),
+  skills: z.array(z.object({ name: toolRefSchema, desc: z.string().trim().max(200).default("").transform((d) => d.replace(/<[^>]*>/g, "")) })).max(300),
+});
+export type RunnerInventory = z.infer<typeof runnerInventorySchema>;
+
+export interface RunToolset { tools: StepTool[]; connectors: string[]; skills: string[] }
+
+/** Everything a run may use: the union over the steps that are on. Goes into the run's payload for the runner. */
+export function runToolset(p: Pipeline): RunToolset {
+  const on = p.steps.filter((s) => s.on);
+  const uniq = (xs: string[]) => [...new Set(xs)];
+  const tools = new Set(on.flatMap(stepTools));
+  return { tools: STEP_TOOLS.filter((t) => tools.has(t)), connectors: uniq(on.flatMap(stepConnectors)), skills: uniq(on.flatMap(stepSkills)) };
+}
+
+function toolLine(s: Step): string {
+  const tools = stepTools(s);
+  if (!tools.length) return " (no tools: work from what you have)";
+  const named = tools.map((t) => {
+    const names = t === "connectors" ? stepConnectors(s) : t === "skills" ? stepSkills(s) : [];
+    return names.length ? `${TOOL_NAME[t].toLowerCase()} [${names.join(", ")}]` : TOOL_NAME[t].toLowerCase();
+  });
+  return ` (use: ${named.join(", ")})`;
+}
 
 /**
  * The run plan Claude follows, built from the steps that are on and done by
@@ -314,11 +382,11 @@ export function compilePlan(p: Pipeline, bar: number): string {
     if (!s.on || STEP_INFO[s.type].who !== "claude") continue;
     const name = s.name || STEP_INFO[s.type].name;
     const extra = s.type !== "custom" && s.instructions ? ` Also: ${s.instructions}` : "";
-    const tools = stepTools(s);
-    const use = tools.length ? ` (use: ${tools.map((t) => TOOL_NAME[t].toLowerCase()).join(", ")})` : " (no tools: work from what you have)";
+    const use = toolLine(s);
     lines.push(`${n++}. ${name}${use}: ${stepBrief(s, bar)}${extra} [step id: ${s.id}]`);
   }
   lines.push(`${n}. Stop there. Postline sends drafts that pass to the owner's review; nothing is posted without the owner.`);
+  if (runToolset(p).connectors.length) lines.push("Connectors are for reading and making things only: never use one to post, publish, schedule, send or message anyone.");
   return lines.join("\n");
 }
 

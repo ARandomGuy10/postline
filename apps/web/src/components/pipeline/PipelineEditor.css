@@ -139,3 +139,10 @@
   .pl-pe__status { flex-basis: 100%; }
   .pl-pe__bar .pl-pe__grow { display: none; }
 }
+
+/* Step tools */
+.pl-tools { display: grid; gap: var(--space-3); }
+.pl-tools__pick { display: grid; gap: var(--space-2); }
+.pl-tools__note { margin-left: 6px; color: var(--text-faint); font-size: var(--text-xs); }
+.pl-tools__guard { display: flex; gap: 6px; align-items: flex-start; font-size: var(--text-xs); color: var(--text-sub); }
+.pl-tools__guard svg { flex: none; margin-top: 1px; color: var(--positive); }

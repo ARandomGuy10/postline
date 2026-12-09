@@ -86,7 +86,40 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `critic` Second opinion | Claude | none | |
 | `review` Your review | You | | |
 | `schedule` Schedule | Postline | | `spread` next/daily/gaps |
-| `custom` Custom step | Claude | picked in `cfg.tools`: search, read, postline | `tools` |
+| `custom` Custom step | Claude | search, read, postline until changed | |
+
+## Tools
+
+Any Claude step can change its tools with `cfg.tools`; without it the step
+uses its type's tools from the table above. A run is one Claude Code session,
+so it gets every tool any step that is on picked, and the plan tells Claude
+which step uses which.
+
+| tool | what Claude gets on the owner's computer |
+|---|---|
+| `search` | WebSearch |
+| `read` | WebFetch |
+| `postline` | curl to Postline's `/agent` API (always there) |
+| `files` | Read, Write, Edit, Glob, Grep in the run's own empty folder |
+| `code` | Bash for scripts (always there; in strict mode adds python3, node, jq) |
+| `agents` | Agent (helper subagents) |
+| `skills` | Skill, limited to the names in `cfg.skills` |
+| `connectors` | the owner's MCP servers and claude.ai connectors, limited to the names in `cfg.connectors` |
+
+- `cfg.skills` and `cfg.connectors`: up to 20 names each, as Claude Code shows
+  them (`marketing:draft-content`, `claude.ai Notion`). Letters, numbers,
+  spaces and `. : @ / + -` only. A step with `skills` or `connectors` on and no
+  names isn't ready to run.
+- The runner reports the skills and connectors it finds on the computer
+  (`PUT /agent/runner/inventory`, shown as `ai.inventory` in
+  `GET /api/settings`), so the editor can offer them.
+- A guard hook (`runner/guard.mjs`) blocks any connector or skill no step
+  picked, any connector tool that posts, publishes, schedules, sends or
+  messages, and anything but reads on social, scheduler and email
+  connectors. Approving and scheduling stay with the owner.
+- Cloud routines use the connectors attached to the routine in claude.ai; the
+  plan names the ones a step picked. The Anthropic API key engine has no tools
+  beyond what Postline gives it.
 
 ## Templates
 

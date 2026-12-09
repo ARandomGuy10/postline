@@ -1,12 +1,13 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
 import {
-  nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TOOLS, STEP_TYPES, stepBrief, stepTools,
+  nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepBrief, stepTools,
   TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, toast, type IconName } from "../ui";
 import { ApiError, type Project } from "../../lib/api";
 import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
 import { useConfig, useSavePipeline, useStartRun } from "../../lib/queries";
+import { StepTools } from "./StepTools";
 import { fixed, insertStep, moveStep, newId, orderOk, stepName } from "./model";
 import "./PipelineEditor.css";
 
@@ -15,7 +16,6 @@ const ICON: Record<StepType, IconName> = {
   visual: "image", video: "film", score: "gauge", rules: "safe", facts: "quote", critic: "users", review: "user", schedule: "send", custom: "braces",
 };
 const KIND_NAME: Record<StepKind, string> = { research: "Research", ideas: "Ideas", create: "Create", check: "Check", you: "You", publish: "Publish" };
-const TOOL_ICON = { search: "search", read: "page", postline: "data" } as const;
 const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }));
 const HOOKS = [{ value: "number", label: "Number first" }, { value: "question", label: "Question" }, { value: "contrarian", label: "Contrarian" }, { value: "story", label: "Story" }] as const;
@@ -374,6 +374,7 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
   const info = STEP_INFO[s.type];
   const c = s.cfg;
   const tools = stepTools(s);
+  const cfg = useConfig();
   const themes = <Shared label="Themes" onOpenSettings={onOpenSettings}>{rules.themes.length ? rules.themes.join(", ") : <span className="pl-insp__err">No themes yet</span>}</Shared>;
 
   let body: ReactNode = null;
@@ -488,14 +489,6 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
           <Field label="What Claude does" count={s.instructions.length} max={2000}>
             <TextArea rows={6} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="For example: find the 5 most upvoted Reddit threads this week about {themes} and note the questions people keep asking" />
           </Field>
-          <Field label="Tools it may use">
-            <div className="pl-insp__chips">
-              {STEP_TOOLS.map((t) => {
-                const on = (c.tools ?? []).includes(t);
-                return <Chip key={t} pressed={on} onClick={() => onCfg({ tools: on ? (c.tools ?? []).filter((x) => x !== t) : [...(c.tools ?? []), t] })}>{TOOL_NAME[t]}</Chip>;
-              })}
-            </div>
-          </Field>
         </>
       );
       break;
@@ -515,13 +508,15 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
           <FoldRow label="What Claude does" value={s.instructions ? "With your lines" : undefined} defaultOpen={!!s.instructions}>
             <div className="pl-insp__brief">
               <p>{stepBrief(s, bar)}</p>
-              <p className="pl-insp__tools">
-                {tools.length ? tools.map((t) => <span key={t}><Icon name={TOOL_ICON[t]} size={14} />{TOOL_NAME[t]}</span>) : <span>No tools: works from what earlier steps found</span>}
-              </p>
               <Field label="Your own instructions, optional" count={s.instructions.length} max={2000}>
                 <TextArea rows={3} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="Anything to add, like: no emojis, always end with a question" />
               </Field>
             </div>
+          </FoldRow>
+        )}
+        {info.who === "claude" && (
+          <FoldRow label="Tools" value={tools.length ? tools.map((t) => TOOL_NAME[t]).join(", ") : "None, works from earlier steps"} defaultOpen={s.type === "custom"}>
+            <StepTools tools={tools} cfg={c} onCfg={onCfg} inventory={cfg.data?.ai.inventory ?? null} engine={cfg.data?.ai.engine} />
           </FoldRow>
         )}
       </div>

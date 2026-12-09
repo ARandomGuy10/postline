@@ -3,16 +3,19 @@
 // on your Claude plan. Asks Postline for queued runs every 20 seconds; for each
 // one it starts `claude -p` with the same prompt the cloud routine uses, and
 // streams what Claude does (searches, API calls, notes, errors) to the run log
-// in Postline. Claude works in an empty temporary folder with only Bash, web
-// search and web fetch. No dependencies; needs Node 20+ and Claude Code.
+// in Postline. Claude works in an empty temporary folder with the tools the
+// pipeline's steps picked: web, files, code, helper agents, and the owner's own
+// skills and connectors when a step names them. A guard hook (runner/guard.mjs)
+// blocks connectors and skills no step picked and anything that posts or sends.
+// No dependencies; needs Node 20+ and Claude Code.
 //
 //   node --env-file=runner/.env runner/postline-runner.mjs
 //
 // See runner/README.md for the .env values.
 
-import { spawn } from "node:child_process";
-import { mkdtemp, readFile, rm } from "node:fs/promises";
-import { tmpdir } from "node:os";
+import { execFile, spawn } from "node:child_process";
+import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from "node:fs/promises";
+import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
@@ -81,20 +84,67 @@ export function toEvents(msg) {
   return out;
 }
 
-function claudeArgs(prompt) {
-  const base = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--tools", "Bash,WebSearch,WebFetch"];
-  // project: the run folder is empty, so the user's own settings and hooks are skipped
-  // (a hook that rewrites commands, for one, breaks the allow rule below).
-  base.push("--setting-sources", "project", "--strict-mcp-config");
-  if (MODE === "strict") base.push("--permission-mode", "dontAsk", "--allowedTools", "Bash(curl *)", "WebSearch", "WebFetch");
-  else base.push("--permission-mode", "auto");
+// Step tools (packages/shared/src/pipeline.ts STEP_TOOLS) to Claude Code's built-in tools.
+// Bash is always there: Claude reaches Postline with curl.
+const BUILTIN = {
+  search: ["WebSearch"],
+  read: ["WebFetch"],
+  postline: [],
+  files: ["Read", "Write", "Edit", "Glob", "Grep"],
+  code: [],
+  agents: ["Agent"],
+  skills: ["Skill"],
+  connectors: [],
+};
+// Runs queued before steps picked tools get what every run had then.
+const OLD_TOOLSET = { tools: ["search", "read", "postline"], connectors: [], skills: [] };
+
+/** The run's toolset from its payload, with anything unexpected dropped. */
+export function toolsetOf(payload) {
+  const t = payload?.toolset;
+  if (!t || !Array.isArray(t.tools)) return OLD_TOOLSET;
+  const names = (xs) => (Array.isArray(xs) ? xs.filter((x) => typeof x === "string" && /^[\w .:@/+-]{1,80}$/.test(x)) : []);
+  return { tools: t.tools.filter((x) => x in BUILTIN), connectors: names(t.connectors), skills: names(t.skills) };
+}
+
+export function claudeArgs(prompt, toolset = OLD_TOOLSET, mode = MODE) {
+  const builtins = ["Bash", ...new Set(toolset.tools.flatMap((t) => BUILTIN[t] ?? []))];
+  const base = ["-p", prompt, "--output-format", "stream-json", "--verbose", "--tools", builtins.join(",")];
+  // The owner's own setup (user settings: MCP servers, claude.ai connectors,
+  // skills, plugins) only loads when a step picked a connector or a skill.
+  // Otherwise the run is sealed off: only the run folder's project settings,
+  // which hold Postline's guard hook, and no MCP servers at all.
+  const own = toolset.connectors.length > 0 || toolset.skills.length > 0;
+  if (own) base.push("--setting-sources", "user,project,local");
+  else base.push("--setting-sources", "project", "--strict-mcp-config");
+  if (!toolset.skills.length) base.push("--disallowedTools", "Skill");
+  if (!toolset.connectors.length) base.push("--disallowedTools", "mcp__*");
+  if (mode === "strict") {
+    const allow = ["Bash(curl *)", ...builtins.filter((b) => b !== "Bash")];
+    if (toolset.tools.includes("code")) allow.push("Bash(python3 *)", "Bash(node *)", "Bash(jq *)");
+    for (const c of toolset.connectors) allow.push(`mcp__${mcpName(c)}`);
+    base.push("--permission-mode", "dontAsk", "--allowedTools", ...allow);
+  } else base.push("--permission-mode", "auto");
   if (env.CLAUDE_MODEL) base.push("--model", env.CLAUDE_MODEL);
   return base;
 }
 
-function runClaude(runId, prompt, cwd) {
+/** Claude Code's server part of an MCP tool name ("claude.ai Notion" -> "claude_ai_Notion"). */
+export const mcpName = (s) => s.replace(/[^A-Za-z0-9_-]/g, "_");
+
+/** Puts Postline's guard hook in the run folder, where `--setting-sources project` finds it. */
+async function installGuard(cwd, toolset) {
+  await mkdir(join(cwd, ".claude"), { recursive: true });
+  const policy = join(cwd, ".claude", "postline-guard.json");
+  await writeFile(policy, JSON.stringify({ connectors: toolset.connectors, skills: toolset.skills }));
+  const command = `${JSON.stringify(process.execPath)} ${JSON.stringify(join(here, "guard.mjs"))} ${JSON.stringify(policy)}`;
+  const settings = { hooks: { PreToolUse: [{ matcher: "mcp__.*|Skill", hooks: [{ type: "command", command, timeout: 10 }] }] } };
+  await writeFile(join(cwd, ".claude", "settings.json"), JSON.stringify(settings, null, 2));
+}
+
+function runClaude(runId, prompt, cwd, toolset) {
   return new Promise((resolve) => {
-    const child = spawn(CLAUDE, claudeArgs(prompt), { cwd, env: { ...env, POSTLINE_API: API }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(CLAUDE, claudeArgs(prompt, toolset), { cwd, env: { ...env, POSTLINE_API: API }, stdio: ["ignore", "pipe", "pipe"] });
     let queue = [];
     let last = "";
     let stderr = "";
@@ -141,9 +191,12 @@ async function work(run) {
 ${JSON.stringify(run.payload)}
 </routine-fire-payload>`;
   const cwd = await mkdtemp(join(tmpdir(), "postline-run-"));
-  log(`Run ${run.id}: ${run.kind} started (${MODE} mode)`);
+  const toolset = toolsetOf(run.payload);
+  await installGuard(cwd, toolset);
+  const extra = [...toolset.connectors, ...toolset.skills];
+  log(`Run ${run.id}: ${run.kind} started (${MODE} mode; tools ${toolset.tools.join(", ")}${extra.length ? `; ${extra.join(", ")}` : ""})`);
   try {
-    const { code, out } = await runClaude(run.id, prompt, cwd);
+    const { code, out } = await runClaude(run.id, prompt, cwd, toolset);
     if (code === 0) {
       // The prompt has Claude close the run itself. If it is still open, Claude
       // stopped without reporting back, which usually means it couldn't do the work.
@@ -164,6 +217,73 @@ ${JSON.stringify(run.payload)}
   }
 }
 
+// What Claude Code has on this computer, so the step picker in Studio can offer it.
+const INVENTORY_MS = 60 * 60 * 1000;
+const okName = (n) => /^[\w .:@/+-]{1,80}$/.test(n);
+
+/** Parses `claude mcp list`: lines like "claude.ai Notion: https://… - ✓ Connected". */
+export function parseMcpList(text) {
+  const out = [];
+  for (const line of String(text).split("\n")) {
+    const m = /^(.+?): .* - (✓|✔|✗|✘|!|⚠)\s*(.*)$/.exec(line.trim());
+    if (m && okName(m[1])) out.push({ name: m[1], ok: m[2] === "✓" || m[2] === "✔" });
+  }
+  return out;
+}
+
+/** Reads `name:` and `description:` from a SKILL.md's front matter. */
+export function skillMeta(md) {
+  const fm = /^---\n([\s\S]*?)\n---/.exec(String(md))?.[1] ?? "";
+  const field = (k) => new RegExp(`^${k}:\\s*(.*)$`, "m").exec(fm)?.[1]?.trim().replace(/^["']|["']$/g, "") ?? "";
+  return { name: field("name"), desc: field("description").slice(0, 200) };
+}
+
+async function skillsIn(dir, prefix) {
+  const out = [];
+  const entries = await readdir(dir, { withFileTypes: true }).catch(() => []);
+  for (const e of entries) {
+    if (!e.isDirectory()) continue;
+    const md = await readFile(join(dir, e.name, "SKILL.md"), "utf8").catch(() => null);
+    if (md === null) continue;
+    const meta = skillMeta(md);
+    const name = `${prefix}${meta.name || e.name}`;
+    if (okName(name)) out.push({ name, desc: meta.desc });
+  }
+  return out;
+}
+
+async function findSkills() {
+  const home = join(homedir(), ".claude");
+  const skills = await skillsIn(join(home, "skills"), "");
+  // Plugin skills are called "<plugin>:<skill>".
+  const installed = JSON.parse((await readFile(join(home, "plugins", "installed_plugins.json"), "utf8").catch(() => "{}")) || "{}");
+  for (const [id, entries] of Object.entries(installed.plugins ?? {})) {
+    const plugin = id.split("@")[0];
+    for (const e of Array.isArray(entries) ? entries : [entries]) {
+      if (e?.installPath) skills.push(...(await skillsIn(join(e.installPath, "skills"), `${plugin}:`)));
+    }
+  }
+  const seen = new Set();
+  return skills.filter((s) => !seen.has(s.name) && seen.add(s.name)).slice(0, 300);
+}
+
+function mcpList() {
+  return new Promise((resolve) => {
+    execFile(CLAUDE, ["mcp", "list"], { timeout: 90_000, maxBuffer: 1 << 20 }, (err, stdout) => resolve(err && !stdout ? "" : stdout));
+  });
+}
+
+async function reportInventory() {
+  try {
+    const [list, skills] = await Promise.all([mcpList(), findSkills()]);
+    const connectors = parseMcpList(list).slice(0, 100);
+    await api("PUT", "/agent/runner/inventory", { at: new Date().toISOString(), connectors, skills });
+    log(`Told Postline about ${connectors.length} connectors and ${skills.length} skills on this computer`);
+  } catch (err) {
+    log(`Couldn't report connectors and skills: ${err.message}`);
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const k of ["POSTLINE_API", "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET"]) {
     if (!env[k]) {
@@ -179,7 +299,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
 
   log(`Postline runner watching ${API} (${MODE} mode)`);
+  let lastInventory = 0;
   while (!stopping) {
+    if (Date.now() - lastInventory > INVENTORY_MS) {
+      lastInventory = Date.now();
+      await reportInventory();
+    }
     try {
       const { run } = await api("POST", "/agent/runs/claim");
       if (run) {

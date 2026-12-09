@@ -106,6 +106,24 @@ describe("runs for Claude Code on the owner's computer", () => {
     expect(cfg.ai.localSeen).toBeTruthy();
   });
 
+  it("stores what the runner found on the computer, for the tool picker", async () => {
+    const inventory = {
+      at: new Date().toISOString(),
+      connectors: [{ name: "claude.ai Notion", ok: true }, { name: "exa", ok: false }],
+      skills: [{ name: "marketing:draft-content", desc: "Drafts <b>posts</b>" }],
+    };
+    const json = { "Content-Type": "application/json" };
+    const put = await call("/agent/runner/inventory", { method: "PUT", actor: "routine", headers: json, body: JSON.stringify(inventory) });
+    expect(put.status).toBe(200);
+    const cfg = (await (await call("/api/settings")).json()) as { ai: { inventory: typeof inventory } };
+    expect(cfg.ai.inventory.connectors.map((c) => c.name)).toEqual(["claude.ai Notion", "exa"]);
+    expect(cfg.ai.inventory.skills[0]!.desc).toBe("Drafts posts");
+    // Names that could carry markup or prompt text are refused, and the browser can't write it.
+    const bad = { ...inventory, connectors: [{ name: "<img src=x>", ok: true }] };
+    expect((await call("/agent/runner/inventory", { method: "PUT", actor: "routine", headers: json, body: JSON.stringify(bad) })).status).toBe(400);
+    expect((await call("/agent/runner/inventory", { method: "PUT", headers: json, body: JSON.stringify(inventory) })).status).toBe(403);
+  });
+
   it("never hands a routine-fired run to the runner, and is closed to the browser", async () => {
     await env.DB.prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES ('r1', 'default', ?, 'create', 'requested', 'me', '{}', ?)")
       .bind(NWT, new Date().toISOString())
