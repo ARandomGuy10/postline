@@ -11,7 +11,7 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
 2. [Getting started](#getting-started): welcome and setup
 3. [Every day](#every-day): Today, Review, Board, Calendar, the post drawer, search
-4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, step tools, runs
+4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, notes, slop check, step tools, runs
 5. [Where posts go](#where-posts-go): the scheduler outbox and unschedule
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
 7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
@@ -182,6 +182,29 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 | --- | --- |
 | ![Pipeline](screens/studio-pipeline.jpg) | ![Step library](screens/step-library.jpg) |
 
+### Studio: Notes
+
+**Where:** Studio > **Notes**.
+
+**What it does:** your own raw material. Write a line about something you did, saw or think this week (and a link if you like), and the next run's **From your notes** step turns it into a post that keeps your take and your details, so it doesn't read like what any AI could write. A note shows as New until a draft uses it, then Used with a link to that draft.
+
+**How to use it:**
+- Type in "What happened this week?" and press **Save note** (or Cmd/Ctrl+Enter). Your phone's dictation works in the box.
+- Filter New, Used, Archived or All, and search. The "..." menu edits, archives, deletes, or puts a used note back with **Use again**.
+- New pipelines start with the From your notes step. For an older pipeline, the Notes tab says so and links to the pipeline; add the step from the library (Research group).
+- The post drawer shows **Built on your notes** for drafts made from notes.
+- From your own Claude over MCP: "add a note to Postline: shipped X today, the tricky part was Y" (`add_note`).
+
+![Notes](screens/notes.jpg)
+
+### Slop check
+
+**Where:** the **Slop check** step in the pipeline (Check group), and **Sounds generic** in Review and the post drawer.
+
+**What it does:** catches phrasing that reads as AI-written, which platforms like LinkedIn now show to fewer people. The step has Claude rewrite it before you see the draft. If any slips through, Review and the post drawer name the exact words and why: stock phrases ("in today's fast-paced world"), hype words ("game-changer"), "not just X, it's Y" setups, piles of em dashes, hashtags or hype emojis, and "Thoughts?" endings. The list updates as you edit. It only flags: it never changes the score or blocks approving.
+
+![Slop check](screens/slop-check.jpg)
+
 ### Step tools
 
 **Where:** any Claude step > **Tools**.
@@ -308,8 +331,8 @@ Everything works at phone width. Review's actions move to a bottom bar.
 
 | Feature | What it will do | Status |
 | --- | --- | --- |
-| **Notes inbox** | Drop in voice memos, notes, links and commits; Claude drafts from your real material instead of generic research | In progress |
-| **Slop check** | A pipeline step that flags and rewrites generic, AI-sounding drafts before they reach you | In progress |
+| **Ask me one thing** | When a draft has no real detail from you, Claude asks one question and you answer it in Review | Planned |
+| **Phone manager** | Talk to Postline from your phone (text or voice): add notes, see what's waiting, change a draft. Claude app first, then ChatGPT and a Telegram bot | Planned |
 | **Results** | Reach and engagement per project, best posts, and what the writer learned. Today the screen explains it fills in once posts go out | Waiting on metrics |
 | **Always-on manager** | Timers, automatic top-ups, check-ins 24 and 72 hours after posting, a daily digest, approve from your phone | Planned |
 | **Sign in with OAuth for agents** | Add Postline as a connector in claude.ai and the Claude apps without a token | Planned |

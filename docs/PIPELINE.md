@@ -81,6 +81,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `repurpose` Repurpose | Claude | Postline data | |
 | `visual` Visual brief | Claude | none | |
 | `video` Video script | Claude | none | |
+| `slop` Slop check | Claude | none | |
 | `score` Score | Claude | Postline data | `below` drop/rewrite/show |
 | `rules` Guardrail check | Claude | none | |
 | `facts` Fact check | Claude | web search, read pages | |

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { ProjectRules } from "./rules";
+import { slopBrief } from "./slop";
 
 // A project's pipeline: an ordered list of steps the owner builds in Studio,
 // plus when it starts on its own. Every project starts from the basic steps.
@@ -22,7 +23,7 @@ export const STEP_TYPES = [
   "notes", "web", "trends", "watch", "source",
   "angles", "calendar",
   "draft", "repurpose", "visual", "video",
-  "score", "rules", "facts", "critic",
+  "slop", "score", "rules", "facts", "critic",
   "review",
   "schedule",
   "custom",
@@ -83,6 +84,7 @@ export const STEP_INFO: Record<StepType, StepInfo> = {
   repurpose: { kind: "create", name: "Repurpose", desc: "Turns each draft into a version per platform", who: "claude", tools: ["postline"] },
   visual: { kind: "create", name: "Visual brief", desc: "Writes the image or chart each post needs", who: "claude", tools: [] },
   video: { kind: "create", name: "Video script", desc: "Short script and shot list for reels and shorts", who: "claude", tools: [] },
+  slop: { kind: "check", name: "Slop check", desc: "Rewrites phrasing that reads as AI-written before you see it", who: "claude", tools: [] },
   score: { kind: "check", name: "Score", desc: "Scores each draft and sends the ones above your bar to you", who: "claude", unique: true, tools: ["postline"] },
   rules: { kind: "check", name: "Guardrail check", desc: "Checks banned claims, links, hashtags and limits", who: "claude", tools: [] },
   facts: { kind: "check", name: "Fact check", desc: "Every number needs a source, or the draft is fixed", who: "claude", tools: ["search", "read"] },
@@ -194,13 +196,13 @@ export const TEMPLATES: Template[] = [
     id: "basic",
     name: "Research to post",
     desc: "Research, angles, drafts, checks, you, schedule",
-    steps: [step("notes", "notes"), step("web", "web"), step("angles", "angles"), step("draft", "draft"), step("visual", "visual", { on: false }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("notes", "notes"), step("web", "web"), step("angles", "angles"), step("draft", "draft"), step("visual", "visual", { on: false }), step("slop", "slop"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "notes",
     name: "From your notes",
     desc: "Your own notes and links become posts in your voice",
-    steps: [step("notes", "notes"), step("angles", "angles", { instructions: "One angle per note, unless two notes clearly belong together." }), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("notes", "notes"), step("angles", "angles", { instructions: "One angle per note, unless two notes clearly belong together." }), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("slop", "slop"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "trends",
@@ -320,6 +322,8 @@ export function stepBrief(s: Step, bar: number): string {
       return "For every image post, write a visual brief in the research notes, in the style of rules.visuals: what it shows, the one number or idea on it, and the alt text.";
     case "video":
       return "For every video post, write a script under 45 seconds and a shot list in the research notes, in the style of rules.visuals.";
+    case "slop":
+      return slopBrief();
     case "score":
       return `Score each draft against the rubric. Drafts scoring ${bar} or more go to the owner's review. ${BELOW[c.below ?? "rewrite"]}`;
     case "rules":

@@ -6,7 +6,7 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 Ranked 2026-12-09 by how much each helps the user plus how much it makes someone buy (each out of 10, estimates). Roadmap pages: "Postline bets by buyer value" (https://claude.ai/artifact/D6UAHrWgBgBmi6B9Piic5y), round 1 by impact vs effort (https://claude.ai/artifact/JEAwzZcYb4bPb76JPNQSQK).
 
-- **Real stuff in, not slop out (18, building).** Notes inbox shipped (see below). Next chunk: a Slop check step plus a cheap built-in check that flags stock AI phrasing on drafts before review. Later: Claude asks one question when a draft has no real detail from you.
+- **Real stuff in, not slop out (18).** Notes inbox and Slop check shipped (see below). Left: Claude asks you one question when a draft has no real detail, and you answer it in Review; voice memos.
 - **Phone manager you talk to (18).** Surya, 2026-12-09: nobody wants to work from a laptop. Message Postline from the phone (text or voice) and it adjusts: add a note, "what's waiting for me", "make Tuesday's post shorter", approve. Cheapest first step: OAuth for the MCP server (below), so the Claude mobile app with its voice mode drives Postline using the buyer's own plan. Not Claude-only (Surya): plan the same for ChatGPT (its connectors/apps) and a Telegram bot for anyone, so no buyer is locked to one assistant.
 - **OAuth for the MCP server**, so claude.ai and the Claude apps can add Postline as a connector without pasting a token. Unlocks the phone manager and a listing in the Claude connector directory.
 - **Always-on manager (17).** Top-ups that keep N days covered already ship. Left: result check-ins at +24h/+72h, one daily digest, approve from a phone notification. See the always-on proposal.
@@ -24,6 +24,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-09 | 37 | Slop check: a "Slop check" step (in new pipelines, before Score) and a free built-in check (`packages/shared/src/slop.ts`) that shows "Sounds generic" with the exact words in Review and the post drawer, live while you edit |
 | 2026-12-09 | 35 | Notes: Studio > Notes inbox for what you did, saw or think (migration 0010), a "From your notes" step (first in new pipelines, plus a template), runs get unused notes in context and mark the ones a draft used, the post drawer shows them, MCP `add_note`/`list_notes`/`update_note`/`delete_note` |
 | 2026-12-09 | 33 | The whole app over MCP: agent tokens (Settings > Agents, revocable, migration 0009), `POST /mcp` with 31 tools, `docs/MCP.md`. Agents can't approve, schedule, set keys or turn on sending |
 | 2026-12-09 | 32 | Every Claude step picks its tools: web, files, code, helper agents, your skills and connectors by name. Runner reports what's on the computer, loads your setup only when asked, guard hook blocks posting |
