@@ -4,6 +4,8 @@ Postline: a private, single-user dashboard where Claude routines research, draft
 
 The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `docs/VERIFIED.md` lists where the build differs from it.
 
+Docs for users and buyers: `README.md`, `docs/FEATURES.md` (every shipped feature with screenshots in `docs/screens/`), `docs/SETUP.md`, `docs/COMMANDS.md`, `docs/ARCHITECTURE.md`. When a PR ships or changes a feature, update `docs/FEATURES.md` (and its screenshot) in the same PR.
+
 ## Hard rules
 - **Never push a non-approved post to the scheduler.** Only the cron moves `approved` to `scheduled`, and only through `transition()`.
 - `transition()` in `apps/api/src/db/posts.ts` is the only writer of `posts.stage`. It checks `packages/shared/src/stages.ts`, the version (409 on mismatch) and writes `post_events` in the same batch.
