@@ -1,0 +1,26 @@
+.pl-notes { display: grid; gap: var(--space-4); max-width: 820px; }
+.pl-notes__composer { display: grid; gap: var(--space-3); padding: var(--space-5); }
+.pl-notes__composer h2, .pl-notes__head h2 { font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.pl-notes__composer-foot { display: flex; gap: var(--space-3); align-items: flex-start; justify-content: space-between; flex-wrap: wrap; }
+.pl-notes__composer-foot > :first-child { flex: 1 1 260px; min-width: 0; }
+.pl-notes__warn { display: flex; gap: var(--space-2); align-items: center; flex-wrap: wrap; color: var(--text-sub); font-size: var(--text-sm); }
+.pl-notes__warn span { flex: 1 1 220px; }
+.pl-notes__list { display: grid; gap: var(--space-3); padding: var(--space-5); }
+.pl-notes__head { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.pl-notes__head h2 { margin-right: auto; }
+.pl-notes__filters { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.pl-notes__head .pl-search { flex: 0 1 240px; }
+.pl-notes__rows { display: grid; list-style: none; margin: 0; padding: 0; }
+.pl-notes__row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--space-3); align-items: start; padding: var(--space-3) 0; border-top: 1px solid var(--border); }
+.pl-notes__row:first-child { border-top: 0; }
+.pl-notes__main { display: grid; gap: 4px; min-width: 0; }
+.pl-notes__body { white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-notes__link { display: inline-flex; gap: 6px; align-items: center; color: var(--text-sub); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.pl-notes__meta { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; color: var(--text-sub); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pl-notes__new { color: var(--text); font-weight: var(--weight-bold); }
+.pl-notes__edit { display: grid; gap: var(--space-2); grid-column: 1 / -1; }
+.pl-notes__edit-actions { display: flex; gap: var(--space-2); justify-content: flex-end; }
+@media (max-width: 600px) {
+  .pl-notes__composer, .pl-notes__list { padding: var(--space-4); }
+  .pl-notes__head .pl-search { flex: 1 1 100%; }
+}

@@ -1,4 +1,5 @@
 import { notFound } from "../lib/errors";
+import { freshNotes } from "./notes";
 
 // Projects and social accounts. Every query is scoped to one workspace.
 
@@ -68,6 +69,7 @@ export async function agentContext(db: D1Database, ws: string, projectId: string
       .bind(ws, projectId),
   ]);
   return {
+    notes: await freshNotes(db, ws, projectId),
     accounts: accounts!.results,
     recentPosted: recent!.results,
     openPosts: open!.results,

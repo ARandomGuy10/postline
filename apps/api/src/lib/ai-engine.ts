@@ -4,6 +4,7 @@ import { z } from "zod";
 import { SCORE_KEYS, SCORE_WEIGHTS, scoreInputSchema, type ScoreInput } from "@postline/shared";
 import type { Env } from "../env";
 import { createPost, editPost, getPost } from "../db/posts";
+import { markNotesUsed } from "../db/notes";
 import { agentContext, projectBy } from "../db/projects";
 import { K, getSecret } from "./config";
 import { getSetting } from "../db/settings";
@@ -80,6 +81,8 @@ const draftOut = z.object({
       altText: z.string(),
       angle: z.string(),
       notes: z.string(),
+      /** Ids from context.notes this post is built on; empty when none. */
+      noteIds: z.array(z.string()),
       score: scoreOut,
     }),
   ),
@@ -113,6 +116,7 @@ Writing rules:
 - At most rules.hashtags.max hashtags.
 - Never invent endorsements, quotes from real people, user counts, reviews, results or statistics. Never promise returns or give financial advice. Never break anything in rules.banned.
 - Don't repeat angles from openPosts or recentPosted. Lean on what learnings say worked.
+- context.notes are the owner's own notes: things they did, saw or think. When there are any, build posts on them first, keep the owner's take and details, and list the note ids a post uses in noteIds. Never invent experiences the owner didn't write down.
 - For image and video posts, describe the visual in notes (in the style of rules.visuals) and write altText for it. Never use real user data.
 - hook is the first line, the scroll-stopper; body is the full post text with the hook included. thread is empty unless format is "thread".
 
@@ -182,6 +186,7 @@ Rewrite every post in sentBack so it addresses its review_note (return them in r
       "routine",
     );
     drafted++;
+    if (p.noteIds?.length) await markNotesUsed(db, ws, project.id, p.noteIds.slice(0, 10), post.id);
     const score = cleanScore(p.score);
     if (score && (await applyScore(db, ws, post.id, score)).promoted) passed++;
   }

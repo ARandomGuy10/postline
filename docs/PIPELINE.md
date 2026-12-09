@@ -70,6 +70,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 
 | type | who | tools | settings (`cfg`) |
 |---|---|---|---|
+| `notes` From your notes | Claude | Postline data | |
 | `web` Web research | Claude | web search, read pages | `searches` 1-20, `fresh` 7d/30d/1y, `prefer` and `avoid` sites, `focus` |
 | `trends` Trend scan | Claude | web search, read pages | |
 | `watch` Watch accounts | Claude | web search, read pages | `handles` |
@@ -87,6 +88,10 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `review` Your review | You | | |
 | `schedule` Schedule | Postline | | `spread` next/daily/gaps |
 | `custom` Custom step | Claude | search, read, postline until changed | |
+
+## Your notes
+
+Notes are the owner's raw material: a line about something they did, saw or think, with an optional link. Add them in Studio > Notes, over MCP (`add_note`) or with `POST /api/notes`. A run gets the project's unused notes as `context.notes` (newest 30). The `notes` step builds posts on them; when a draft uses notes, the run sends their ids as `noteIds` with `POST /agent/posts`, and they move from New to Used. The post drawer shows the notes a post came from.
 
 ## Tools
 

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { draftsPerRun, standingFocus, type Pipeline, type Weekday } from "@postline/shared";
 import { useNavigate, useSearchParams } from "react-router";
+import { NotesPanel } from "../components/notes/NotesPanel";
 import { Button, EmptyState, FoldRow, SectionLabel, Sk, SkLines, Tabs, tabPanelProps, type Tab } from "../components/ui";
 import { PipelineEditor } from "../components/pipeline/PipelineEditor";
 import { ProjectSettings } from "../components/pipeline/ProjectSettings";
@@ -99,16 +100,17 @@ function describe(key: string, d: StudioData, p: Project, { go, runResearch, edi
   }
 }
 
-type TabId = "live" | "pipeline" | "project";
+type TabId = "live" | "pipeline" | "notes" | "project";
 const TABS: readonly Tab<TabId>[] = [
   { id: "live", label: "Live", icon: "activity" },
   { id: "pipeline", label: "Pipeline", icon: "flow" },
+  { id: "notes", label: "Notes", icon: "note" },
   { id: "project", label: "Project settings", icon: "settings" },
 ];
 
 /**
  * Studio, for the project picked in the main menu: Live (the agents and runs),
- * Pipeline (build the steps) and Project settings (who the project is).
+ * Pipeline (build the steps), Notes (your own raw material) and Project settings (who the project is).
  */
 export function Studio() {
   const { project, projects, loading } = useProject();
@@ -134,6 +136,8 @@ export function Studio() {
           <Sk h={420} r={14} />
         ) : tab === "pipeline" ? (
           <PipelineEditor key={current.id} project={current} onOpenSettings={() => pick("project")} onWatch={openLog} />
+        ) : tab === "notes" ? (
+          <NotesPanel key={current.id} project={current} onEditPipeline={() => pick("pipeline")} />
         ) : tab === "project" ? (
           <ProjectSettings key={current.id} project={current} onArchived={() => nav("/p/all/today")} />
         ) : (

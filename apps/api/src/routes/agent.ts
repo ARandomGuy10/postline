@@ -5,6 +5,7 @@ import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
+import { markNotesUsed } from "../db/notes";
 import { addRunEvents, claimLocalRun, createScheduledRun, updateRun } from "../db/runs";
 import { putSetting } from "../db/settings";
 import { K } from "../lib/config";
@@ -72,6 +73,8 @@ const newPost = z.object({
   thread: z.array(plainText(1000)).max(25).optional(),
   altText: plainText(1000).optional(),
   research,
+  /** The owner's notes (ids from context.notes) this post is built on. They stop showing up as new. */
+  noteIds: z.array(z.string().max(40)).max(10).optional(),
 });
 
 agent.post("/posts", async (c) => {
@@ -98,6 +101,7 @@ agent.post("/posts", async (c) => {
     },
     "routine",
   );
+  if (body.noteIds?.length) await markNotesUsed(c.env.DB, ws, project.id, body.noteIds, post.id);
   return c.json({ post }, 201);
 });
 

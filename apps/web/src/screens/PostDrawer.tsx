@@ -100,6 +100,18 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
             <div style={{ display: "grid", gap: 16 }}><RuleCheck check={score.ruleCheck} /><ScoreBreakdown score={score} /></div>
           </FoldRow>
         )}
+        {!!data.notes?.length && (
+          <FoldRow label="Built on your notes" value={data.notes.length} defaultOpen>
+            <div className="pl-history">
+              {data.notes.map((n) => (
+                <p key={n.id}>
+                  {n.body}
+                  {n.url && <> <a href={n.url} target="_blank" rel="noreferrer noopener"><Icon name="external" size={14} /> Link</a></>}
+                </p>
+              ))}
+            </div>
+          </FoldRow>
+        )}
         <FoldRow label="Research" value={research.sources.length ? `${research.sources.length} sources` : "None"}>
           <div className="pl-history">
             {research.angle && <p>{research.angle}</p>}

@@ -4,13 +4,27 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 ## Next up
 
-- **OAuth for the MCP server**, so claude.ai and the Claude apps can add Postline as a connector without pasting a token.
+Ranked 2026-12-09 by how much each helps the user plus how much it makes someone buy (each out of 10, estimates). Roadmap pages: "Postline bets by buyer value" (https://claude.ai/artifact/D6UAHrWgBgBmi6B9Piic5y), round 1 by impact vs effort (https://claude.ai/artifact/JEAwzZcYb4bPb76JPNQSQK).
+
+- **Real stuff in, not slop out (18, building).** Notes inbox shipped (see below). Next chunk: a Slop check step plus a cheap built-in check that flags stock AI phrasing on drafts before review. Later: Claude asks one question when a draft has no real detail from you.
+- **Phone manager you talk to (18).** Surya, 2026-12-09: nobody wants to work from a laptop. Message Postline from the phone (text or voice) and it adjusts: add a note, "what's waiting for me", "make Tuesday's post shorter", approve. Cheapest first step: OAuth for the MCP server (below), so the Claude mobile app with its voice mode drives Postline using the buyer's own plan. Not Claude-only (Surya): plan the same for ChatGPT (its connectors/apps) and a Telegram bot for anyone, so no buyer is locked to one assistant.
+- **OAuth for the MCP server**, so claude.ai and the Claude apps can add Postline as a connector without pasting a token. Unlocks the phone manager and a listing in the Claude connector directory.
+- **Always-on manager (17).** Top-ups that keep N days covered already ship. Left: result check-ins at +24h/+72h, one daily digest, approve from a phone notification. See the always-on proposal.
+- **Learns from what lands (16).** Metrics from the scheduler, approved-vs-draft diffs and reject reasons become weekly suggested changes (voice, themes, score weights) shown as a diff you accept. More like this / Less like this on posted posts.
+- **Reply co-pilot (16).** Daily list of conversations worth joining and comments on your posts, each with a drafted reply; you send. Needs platform read access and a terms review.
+- **Install in one command (15).** Deploy script or button plus built-in passkey login, so buyers skip Cloudflare Access and the terminal.
+- **Repurpose anything (15).** Paste a blog, YouTube or podcast link, get a week of posts. Mostly a template plus a link input on runs.
+- **Our own scheduler (13, Surya wants it next after the above).** Stop relying on Buffer: post directly through platform APIs as another `Scheduler` adapter, starting with the owner's own accounts (OAuth per platform, token refresh, our own queue and posting times). Bluesky, Mastodon and Threads are free; LinkedIn needs app review; X is pay per use (about $0.015 a plain post, $0.20 with a link, Nov 2026).
+- **Visual posts (14).** Carousels and quote cards rendered from the theme as images. Needs media storage (R2 is off).
+- **Postline in everyone's assistant (13).** A Claude plugin with a skill (draft posts in my voice, what's waiting), then the same for ChatGPT and others.
+- **Other AI engines (Surya, 2026-12-09):** start with Claude, but buyers must be able to bring ChatGPT/Codex and others. Keep every engine and assistant behind the existing interfaces.
 - **Things only Surya can do:** switch on Settings > Scheduler > "Send approved posts" (posts publicly); `git pull` on the Mac so the runner gets the step reporting in `routines/create.md`; paste the new `routines/create.md` into the claude.ai create routine.
 
 ## Shipped recently
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-09 | 35 | Notes: Studio > Notes inbox for what you did, saw or think (migration 0010), a "From your notes" step (first in new pipelines, plus a template), runs get unused notes in context and mark the ones a draft used, the post drawer shows them, MCP `add_note`/`list_notes`/`update_note`/`delete_note` |
 | 2026-12-09 | 33 | The whole app over MCP: agent tokens (Settings > Agents, revocable, migration 0009), `POST /mcp` with 31 tools, `docs/MCP.md`. Agents can't approve, schedule, set keys or turn on sending |
 | 2026-12-09 | 32 | Every Claude step picks its tools: web, files, code, helper agents, your skills and connectors by name. Runner reports what's on the computer, loads your setup only when asked, guard hook blocks posting |
 | 2026-12-08 | 28 | Live rail shows the run's own pipeline steps; Claude reports each step it starts (`run_events.step`, migration 0008) |

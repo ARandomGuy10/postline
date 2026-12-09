@@ -5,7 +5,7 @@ import {
   Sun, Text, TrendingUp, Undo2, Video, X, CalendarDays, Workflow, Play, LoaderCircle, Palette, Layers, Droplet, Contrast, Plus, CircleCheck,
   AtSign, Camera, Music2, Briefcase, MessageCircle, Lock, Clock, Minus,
   Activity, Radar, BookOpen, Gauge, Send, PenLine, Eye,
-  GripVertical, Trash2, Copy, Zap, User, Lightbulb, Repeat, Split, Film, Quote, Users, ClipboardPaste, LayoutGrid, Braces, ArrowUp, ArrowDown, Globe, FileText, Database, Folder, SquareTerminal, WandSparkles, Bot, KeyRound,
+  GripVertical, Trash2, Copy, Zap, User, Lightbulb, Repeat, Split, Film, Quote, Users, ClipboardPaste, LayoutGrid, Braces, ArrowUp, ArrowDown, Globe, FileText, Database, Folder, SquareTerminal, WandSparkles, Bot, KeyRound, NotebookPen, ScanText, Archive, ArchiveRestore,
   type LucideIcon,
 } from "lucide-react";
 
@@ -21,6 +21,7 @@ const ICONS = {
   grip: GripVertical, trash: Trash2, copy: Copy, zap: Zap, user: User, bulb: Lightbulb, repeat: Repeat, split: Split, film: Film,
   quote: Quote, users: Users, paste: ClipboardPaste, grid: LayoutGrid, braces: Braces, up: ArrowUp, down: ArrowDown, globe: Globe,
   page: FileText, data: Database, folder: Folder, terminal: SquareTerminal, wand: WandSparkles, bot: Bot, key: KeyRound,
+  note: NotebookPen, scan: ScanText, archive: Archive, unarchive: ArchiveRestore,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

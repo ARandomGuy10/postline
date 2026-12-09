@@ -25,7 +25,7 @@ Errors come back as `{ "error": { "code", "message" } }`. A 409 `version_conflic
 ## Steps
 
 1. `PATCH /agent/runs/{runId}` with `{ "status": "running" }`.
-2. `GET /agent/context?project={projectId}`. It returns `project.rules` (persona, tone, currencies, cadence, visuals, themes, banned, links, hashtags, platform limits), `project.scoreThreshold`, `accounts`, `recentPosted` (last 30 with metrics), `openPosts` (already in the pipeline, do not duplicate these angles), `sentBack` (drafts the owner returned with a `review_note`), and `learnings` (what worked recently).
+2. `GET /agent/context?project={projectId}`. It returns `project.rules` (persona, tone, currencies, cadence, visuals, themes, banned, links, hashtags, platform limits), `project.scoreThreshold`, `accounts`, `recentPosted` (last 30 with metrics), `openPosts` (already in the pipeline, do not duplicate these angles), `sentBack` (drafts the owner returned with a `review_note`), `learnings` (what worked recently) and `notes` (the owner's own notes: things they did, saw or think, not used by a post yet).
 3. **Sent-back drafts first.** For each item in `sentBack`, rewrite it to address `review_note`, then `PATCH /agent/posts/{id}` with `{ "version", "hook", "body", "altText" }` and score it (step 6).
 4. **Research.** Use web search for current, specific angles that fit `rules.themes`, the `focus` if given, and the `learnings`. Prefer recent data, dated events and concrete numbers from reputable sources. Keep each source's title and URL.
 5. **Write `count` new posts**, following `rules.cadence.mix` for formats (for example 1 video + 1 image per day means half video, half image). For each, `POST /agent/posts`:
@@ -36,7 +36,8 @@ Errors come back as `{ "error": { "code", "message" } }`. A 409 `version_conflic
          "hook": "first line, the scroll-stopper",
          "body": "the full post text, hook included",
          "altText": "for image/video posts: what the visual shows",
-         "research": { "angle": "...", "notes": "why this, what the visual should show", "sources": [{ "title": "...", "url": "..." }] }
+         "research": { "angle": "...", "notes": "why this, what the visual should show", "sources": [{ "title": "...", "url": "..." }] },
+         "noteIds": ["<ids from context.notes this post is built on, if any>"]
        }
 
    Writing rules:
@@ -45,6 +46,7 @@ Errors come back as `{ "error": { "code", "message" } }`. A 409 `version_conflic
    - Respect `rules.platforms.<platform>.maxChars` for the whole body. For X that is 280.
    - Links: follow `rules.links.linkPlacement`. With "first reply", put no link in the body.
    - At most `rules.hashtags.max` hashtags.
+   - When `notes` has any, build posts on them first: keep the owner's take and details, and never invent experiences, results or opinions the notes don't contain.
    - Never invent endorsements, quotes from real people, user counts, reviews, or results. Never promise returns or give financial advice. Never break anything in `rules.banned`.
    - Visuals (until media upload is available): describe the intended visual in `research.notes` in the style given by `rules.visuals`. Never use real user data.
 

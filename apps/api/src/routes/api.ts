@@ -8,6 +8,7 @@ import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
 import { accountInProject, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
+import { addNote, deleteNote, getNote, listNotes, notesForPost, updateNote } from "../db/notes";
 import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
@@ -82,9 +83,10 @@ api.get("/posts", async (c) => {
 });
 
 api.get("/posts/:id", async (c) => {
-  const detail = await postDetail(c.env.DB, c.get("workspaceId"), c.req.param("id"));
+  const ws = c.get("workspaceId");
+  const detail = await postDetail(c.env.DB, ws, c.req.param("id"));
   if (!detail) throw notFound("Post");
-  return c.json(detail);
+  return c.json({ ...detail, notes: await notesForPost(c.env.DB, ws, c.req.param("id")) });
 });
 
 const transitionBody = z.object({
@@ -203,4 +205,50 @@ api.get("/runs/:id", async (c) => {
   const ws = c.get("workspaceId");
   const [events, postCount, posts] = await Promise.all([listRunEvents(c.env.DB, ws, run.id), countRunPosts(c.env.DB, ws, run.id), listRunPosts(c.env.DB, ws, run.id)]);
   return c.json({ run, events, postCount, posts });
+});
+
+// The owner's notes: raw material (what they did, saw or think) that a
+// "From your notes" step builds posts on. Agents may add and list them too.
+const noteStatus = z.enum(["new", "used", "archived", "all"]);
+const noteUrl = z.union([z.url().max(2000), z.literal("")]).optional().transform((v) => v || null);
+
+api.get("/notes", async (c) => {
+  const q = parse(
+    z.object({
+      project: z.string().optional(),
+      status: noteStatus.default("all"),
+      q: z.string().trim().max(200).optional(),
+      page: z.coerce.number().int().min(1).default(1),
+      pageSize: z.coerce.number().pipe(z.union([z.literal(10), z.literal(25), z.literal(50)])).default(25),
+    }),
+    c.req.query(),
+  );
+  const ws = c.get("workspaceId");
+  const projectId = q.project && q.project !== "all" ? (await projectBy(c.env.DB, ws, q.project)).id : undefined;
+  const { notes, total } = await listNotes(c.env.DB, ws, { projectId, status: q.status, q: q.q, page: q.page, pageSize: q.pageSize });
+  return c.json({ notes, total, page: q.page, pageSize: q.pageSize });
+});
+
+api.post("/notes", async (c) => {
+  const body = parse(z.object({ project: z.string().min(1), body: plainText(2000).pipe(z.string().min(1, "Write something first")), url: noteUrl }), await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, body.project);
+  return c.json({ note: await addNote(c.env.DB, ws, project.id, body.body, body.url ?? null) }, 201);
+});
+
+api.patch("/notes/:id", async (c) => {
+  const body = parse(
+    z.object({ body: plainText(2000).pipe(z.string().min(1)).optional(), url: noteUrl, archived: z.boolean().optional(), used: z.boolean().optional() }),
+    await c.req.json().catch(() => ({})),
+  );
+  const ws = c.get("workspaceId");
+  if (!(await getNote(c.env.DB, ws, c.req.param("id")))) throw notFound("Note");
+  const raw = (await c.req.json().catch(() => ({}))) as Record<string, unknown>;
+  const note = await updateNote(c.env.DB, ws, c.req.param("id"), { ...body, url: "url" in raw ? body.url : undefined });
+  return c.json({ note });
+});
+
+api.delete("/notes/:id", async (c) => {
+  if (!(await deleteNote(c.env.DB, c.get("workspaceId"), c.req.param("id")))) throw notFound("Note");
+  return c.json({ ok: true });
 });
