@@ -2,6 +2,25 @@
 
 Postline runs an MCP server on `POST /mcp`, so your own Claude (Claude Code, Claude Desktop, any MCP client) can run the app: projects, settings, accounts, pipelines, runs, drafts and review. Approving and scheduling stay a click in the app.
 
+## Why do I need a token?
+
+Your Postline sits behind a login (Cloudflare Access), so only you can open it. That login happens in a browser. An agent such as Claude Code has no browser to log in with, so it needs a key of its own to prove it's working for you. That key is the agent token.
+
+A separate key, instead of sharing your login, keeps you safe in two ways:
+
+- **It can do less than you.** An agent token can't approve or schedule posts, see or change keys, connect the scheduler or turn on sending. If an agent is tricked by something it reads (a web page, a comment), it still can't make anything go public.
+- **You can cut it off on its own.** Revoke one token in Settings > Agents and only that agent loses access. Your own login, other agents and your pipeline runs keep working.
+
+Make one token per place you use it ("Claude Code on my Mac", "Claude Desktop"), so you can see which one was last used and revoke just that one.
+
+### Can I connect without a token?
+
+Not yet. Sign in with OAuth is planned: you'd add Postline as a connector and click "Allow" once in a browser, like connecting Notion or Gmail. That will also make it work in claude.ai and the Claude apps, not only Claude Code. Until then, the token is a one-time copy and paste.
+
+### Is the token safe to keep?
+
+Treat it like a password. Postline stores only a fingerprint of it (a SHA-256 hash), so it's shown once and can't be read back, even by someone with your database. If it leaks, revoke it and make a new one.
+
 ## Connect
 
 1. Settings > Agents > New token. Name it after where you'll use it. The token is shown once.
