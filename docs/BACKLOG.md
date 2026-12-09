@@ -24,6 +24,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-09 | 39 | Skills: every Claude step can follow up to 5 skills, from 6 built-in content skills (hooks, principles, grader, platform rewrite, short video, CTAs) or your own SKILL.md (paste or link, migration 0011). Text goes in the run plan, so it works on every engine. MCP `list_skills`/`add_skill`/... |
 | 2026-12-09 | 37 | Slop check: a "Slop check" step (in new pipelines, before Score) and a free built-in check (`packages/shared/src/slop.ts`) that shows "Sounds generic" with the exact words in Review and the post drawer, live while you edit |
 | 2026-12-09 | 35 | Notes: Studio > Notes inbox for what you did, saw or think (migration 0010), a "From your notes" step (first in new pipelines, plus a template), runs get unused notes in context and mark the ones a draft used, the post drawer shows them, MCP `add_note`/`list_notes`/`update_note`/`delete_note` |
 | 2026-12-09 | 33 | The whole app over MCP: agent tokens (Settings > Agents, revocable, migration 0009), `POST /mcp` with 31 tools, `docs/MCP.md`. Agents can't approve, schedule, set keys or turn on sending |
