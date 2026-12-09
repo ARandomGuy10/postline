@@ -1,5 +1,6 @@
 import { compilePlan, runSteps, runToolset, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, standingFocus, type Pipeline } from "@postline/shared";
 import type { ProjectRow } from "../db/projects";
+import { skillLookup } from "../db/skills";
 import { ApiError } from "./errors";
 
 /** The pipeline with its writing step set to `n` drafts, the format mix scaled to match. */
@@ -19,15 +20,16 @@ export function withDraftCount(p: Pipeline, n: number): Pipeline {
 
 /**
  * What a research run starts with: the draft count, the focus and the plan
- * built from the project's steps. Refuses (409) while a step still needs
+ * built from the project's steps and the skills they follow. Refuses (409) while a step still needs
  * filling in, so a half-built pipeline never runs.
  */
-export function runPayload(project: ProjectRow, opts: { count?: number; focus?: string | null } = {}) {
+export async function runPayload(db: D1Database, ws: string, project: ProjectRow, opts: { count?: number; focus?: string | null } = {}) {
   let pipeline = readPipeline(project.pipeline_json);
   const rules = projectRulesSchema.parse(JSON.parse(project.rules_json));
-  const problems = pipelineProblems(pipeline, rules);
+  const skills = await skillLookup(db, ws);
+  const problems = pipelineProblems(pipeline, rules, skills.has);
   if (problems.length) throw new ApiError(409, "pipeline_not_ready", `${project.name}'s pipeline isn't ready: ${problems[0]!.message}`);
   if (opts.count) pipeline = withDraftCount(pipeline, opts.count);
   const focus = opts.focus?.trim() || standingFocus(pipeline) || null;
-  return { count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
+  return { count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold, skills), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
 }

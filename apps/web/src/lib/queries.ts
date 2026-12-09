@@ -114,6 +114,16 @@ export function useSavePipeline() {
 }
 
 export const useSetup = () => useQuery({ queryKey: ["setup"], queryFn: api.setup, staleTime: 60_000 });
+/** Built-in and the owner's skills, for the step Skills picker. */
+export const useSkills = () => useQuery({ queryKey: ["skills"], queryFn: api.skills, select: (d) => d.skills, staleTime: 60_000 });
+export function useAddSkill() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.addSkill, onSuccess: (_d, v) => { if (!v.preview) void qc.invalidateQueries({ queryKey: ["skills"] }); } });
+}
+export function useDeleteSkill() {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: api.deleteSkill, onSettled: () => void qc.invalidateQueries({ queryKey: ["skills"] }) });
+}
 export const useConfig = () => useQuery({ queryKey: ["config"], queryFn: api.config, staleTime: 60_000 });
 
 /** A setup or settings write. Everything derived from setup is refetched after it. */

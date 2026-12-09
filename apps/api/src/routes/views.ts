@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
+import { skillLookup } from "../db/skills";
 import { computeCoverage, pipelineProblems, projectRulesSchema, readPipeline } from "@postline/shared";
 import { notFound } from "../lib/errors";
 import { aiReady, publicConfig, schedulerReady } from "../lib/config";
@@ -105,11 +106,12 @@ views.get("/today", async (c) => {
   const config = await publicConfig(c.env, c.get("workspaceId"));
 
   // A new project's path to its first drafts: finish the pipeline, then try it once.
+  const skills = await skillLookup(c.env.DB, c.get("workspaceId"));
   const ran = new Set((everRun!.results as { project_id: string }[]).map((r) => r.project_id));
   for (const p of projects) {
     const rules = projectRulesSchema.safeParse(JSON.parse(p.rules_json));
     if (!rules.success) continue;
-    const problem = pipelineProblems(readPipeline(p.pipeline_json), rules.data)[0];
+    const problem = pipelineProblems(readPipeline(p.pipeline_json), rules.data, skills.has)[0];
     if (problem) {
       const settings = problem.message.includes("project settings");
       needs.push({

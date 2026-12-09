@@ -66,6 +66,7 @@ Every tool is a thin wrapper over one `/api` route, so the same validation and r
 - Runs: `start_run` (`count: 1` is a test run), `retry_run`, `list_runs`, `get_run`
 - Posts: `list_posts`, `get_post`, `edit_post`, `move_post` (send to review, send back with a note, reject, restore)
 - Notes: `list_notes`, `add_note`, `update_note` (edit, archive, put back as new), `delete_note`. Tell your Claude "add a note to Postline: shipped X today, the tricky part was Y" and the next run builds a post on it
+- Skills: `list_skills`, `get_skill`, `add_skill` (SKILL.md text, a link, or fields; `preview: true` to check first), `update_skill`, `delete_skill` (refused while a step uses it). Put a skill's id in a step's `cfg.skillIds` and save the pipeline
 - Settings: `get_settings`, `set_ai_engine`
 
 The same token also works on the REST API (`Authorization: Bearer plk_...` on `/api/*`), for scripts.

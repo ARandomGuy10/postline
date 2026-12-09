@@ -1,4 +1,4 @@
-import type { Pipeline, RunnerInventory, Platform, ProjectRules, Stage } from "@postline/shared";
+import type { Pipeline, RunnerInventory, Platform, ProjectRules, Skill, Stage } from "@postline/shared";
 
 export interface SetupState {
   workspace: { name: string };
@@ -26,6 +26,9 @@ export interface Note {
   archived_at: string | null;
 }
 export type NoteStatus = "new" | "used" | "archived" | "all";
+
+export type SkillItem = Skill & { createdAt: string | null; updatedAt: string | null };
+export interface SkillSource { text?: string; url?: string; name?: string; description?: string; body?: string; preview?: boolean }
 
 export interface Project {
   id: string;
@@ -173,6 +176,9 @@ export const api = {
   updateNote: (id: string, body: { body?: string; url?: string; archived?: boolean; used?: boolean }) =>
     request<{ note: Note }>(`/api/notes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: "DELETE" }),
+  skills: () => request<{ skills: SkillItem[] }>("/api/skills"),
+  addSkill: (body: SkillSource) => request<{ skill: SkillItem }>("/api/skills", { method: "POST", body: JSON.stringify(body) }),
+  deleteSkill: (id: string) => request<{ ok: true }>(`/api/skills/${id}`, { method: "DELETE" }),
   transition: (id: string, body: { to: Stage; version: number; note?: string }) =>
     request<{ post: Post }>(`/api/posts/${id}/transition`, { method: "POST", body: JSON.stringify(body) }),
   edit: (id: string, body: { version: number; hook?: string; body?: string; altText?: string | null; accountId?: string | null }) =>

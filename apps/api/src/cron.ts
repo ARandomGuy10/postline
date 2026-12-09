@@ -32,7 +32,7 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
         projectId: p.id,
         kind: "create",
         requestedBy: "schedule",
-        payload: runPayload(await projectBy(env.DB, p.workspace_id, p.id)),
+        payload: await runPayload(env.DB, p.workspace_id, await projectBy(env.DB, p.workspace_id, p.id)),
       });
       started++;
     } catch (err) {
