@@ -11,7 +11,7 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
-| 2026-12-09 | 32 | The whole app over MCP: agent tokens (Settings > Agents, revocable, migration 0009), `POST /mcp` with 31 tools, `docs/MCP.md`. Agents can't approve, schedule, set keys or turn on sending |
+| 2026-12-09 | 33 | The whole app over MCP: agent tokens (Settings > Agents, revocable, migration 0009), `POST /mcp` with 31 tools, `docs/MCP.md`. Agents can't approve, schedule, set keys or turn on sending |
 | 2026-12-08 | 28 | Live rail shows the run's own pipeline steps; Claude reports each step it starts (`run_events.step`, migration 0008) |
 | 2026-12-08 | 27 | Retry a failed or empty run from its log, with a note for Claude (`POST /api/runs/:id/retry`) |
 | 2026-12-08 | 26 | Unschedule (back to Review) and scheduler refusals on Today (`posts.send_error`, migration 0007) |
