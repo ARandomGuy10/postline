@@ -1,6 +1,7 @@
 export interface Env {
   DB: D1Database;
-  MEDIA: R2Bucket;
+  /** Media storage (R2). Not bound yet: R2 stays off until media upload ships. */
+  MEDIA?: R2Bucket;
   ENVIRONMENT: string;
   DISPLAY_TZ: string;
   ACCESS_TEAM_DOMAIN: string;
