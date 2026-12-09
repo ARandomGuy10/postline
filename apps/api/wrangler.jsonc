@@ -26,7 +26,6 @@
       "migrations_dir": "migrations"
     }
   ],
-  "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "postline-media" }],
   "triggers": { "crons": ["7 * * * *"] },
   "vars": {
     "ENVIRONMENT": "production",

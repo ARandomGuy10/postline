@@ -1,6 +1,6 @@
 # Setting up Postline
 
-Postline runs in your own Cloudflare account. At single-user size it fits in Cloudflare's free tier. Plan on about 30 minutes the first time.
+Postline runs in your own Cloudflare account. At single-user size it fits in Cloudflare's free tier, and it doesn't use R2 or any other paid product. Plan on about 30 minutes the first time.
 
 ## What you need
 
@@ -29,7 +29,6 @@ npx wrangler d1 create postline
 Copy `apps/api/wrangler.jsonc` over `apps/api/wrangler.live.jsonc` (the file in the repo holds another install's ids) and in the copy:
 
 - set `database_id` to the id the command printed;
-- remove the `r2_buckets` line (media storage isn't used yet, and R2 asks for billing details);
 - set `DISPLAY_TZ` to your time zone, for example `Europe/London` (posting slots and schedules use it);
 - set `SCHEDULER` to `buffer` or `postiz` (you can change the scheduler in the app later; for self-hosted Postiz also set `SCHEDULER_URL`).
 

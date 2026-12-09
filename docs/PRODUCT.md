@@ -29,7 +29,7 @@ Licence: sold through a private GitHub repo invite, honour system. Install targe
 - [ ] **Name and branding** from `APP_NAME` only; neutral default theme; no Surya-specific copy.
 - [ ] **Licence** (commercial, single install), docs site, setup video.
 - [ ] **API-key AI engine** (`AiEngine` with Claude API and routines adapters), default for new installs.
-- [ ] **R2 optional** until media upload ships; the app must deploy without it.
+- [x] **R2 optional** until media upload ships; the app deploys without it (no R2 binding in `wrangler.jsonc`).
 
 ## Keeping hosted SaaS cheap
 
