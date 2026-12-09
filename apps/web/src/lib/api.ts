@@ -15,6 +15,18 @@ export interface WorkspaceConfig {
   ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
+export interface Note {
+  id: string;
+  project_id: string;
+  body: string;
+  url: string | null;
+  created_at: string;
+  used_at: string | null;
+  used_post_id: string | null;
+  archived_at: string | null;
+}
+export type NoteStatus = "new" | "used" | "archived" | "all";
+
 export interface Project {
   id: string;
   name: string;
@@ -154,7 +166,13 @@ export const api = {
   accounts: (project?: string) => request<{ accounts: Account[] }>(`/api/accounts${qs({ project })}`),
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>
     request<{ posts: Post[]; total: number; page: number; pageSize: number }>(`/api/posts${qs(o)}`),
-  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[] }>(`/api/posts/${id}`),
+  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; notes?: Pick<Note, "id" | "body" | "url">[] }>(`/api/posts/${id}`),
+  notes: (o: { project: string; status: NoteStatus; q?: string; page: number; pageSize: number }) =>
+    request<{ notes: Note[]; total: number }>(`/api/notes?${new URLSearchParams({ project: o.project, status: o.status, q: o.q ?? "", page: String(o.page), pageSize: String(o.pageSize) })}`),
+  addNote: (body: { project: string; body: string; url?: string }) => request<{ note: Note }>("/api/notes", { method: "POST", body: JSON.stringify(body) }),
+  updateNote: (id: string, body: { body?: string; url?: string; archived?: boolean; used?: boolean }) =>
+    request<{ note: Note }>(`/api/notes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: "DELETE" }),
   transition: (id: string, body: { to: Stage; version: number; note?: string }) =>
     request<{ post: Post }>(`/api/posts/${id}/transition`, { method: "POST", body: JSON.stringify(body) }),
   edit: (id: string, body: { version: number; hook?: string; body?: string; altText?: string | null; accountId?: string | null }) =>

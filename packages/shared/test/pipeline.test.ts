@@ -52,7 +52,8 @@ describe("pipeline", () => {
   it("builds the run plan from the Claude steps that are on", () => {
     const p = { ...DEFAULT_PIPELINE, steps: DEFAULT_PIPELINE.steps.map((s) => (s.type === "draft" ? { ...s, instructions: "No emojis." } : s)) };
     const plan = compilePlan(p, 75);
-    expect(plan).toContain("1. Web research (use: web search, read pages):");
+    expect(plan).toContain("1. From your notes (use: your postline data):");
+    expect(plan).toContain("2. Web research (use: web search, read pages):");
     expect(plan).toContain("No emojis.");
     expect(plan).toContain("scoring 75 or more");
     expect(plan).not.toContain("Visual brief");

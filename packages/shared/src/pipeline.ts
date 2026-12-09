@@ -19,7 +19,7 @@ export const STEP_KINDS = ["research", "ideas", "create", "check", "you", "publi
 export type StepKind = (typeof STEP_KINDS)[number];
 
 export const STEP_TYPES = [
-  "web", "trends", "watch", "source",
+  "notes", "web", "trends", "watch", "source",
   "angles", "calendar",
   "draft", "repurpose", "visual", "video",
   "score", "rules", "facts", "critic",
@@ -72,6 +72,7 @@ export const TOOL_DESC: Record<StepTool, string> = {
 export const toolRefSchema = z.string().trim().min(1).max(80).regex(/^[\w .:@/+-]+$/, "Letters, numbers, spaces and . : @ / + - only");
 
 export const STEP_INFO: Record<StepType, StepInfo> = {
+  notes: { kind: "research", name: "From your notes", desc: "Builds posts on what you did, saw or think, from your notes", who: "claude", tools: ["postline"] },
   web: { kind: "research", name: "Web research", desc: "Searches the web for fresh angles on your themes", who: "claude", tools: ["search", "read"] },
   trends: { kind: "research", name: "Trend scan", desc: "What's rising on X, Reddit and YouTube this week", who: "claude", tools: ["search", "read"] },
   watch: { kind: "research", name: "Watch accounts", desc: "Reads what competitors and peers posted lately", who: "claude", tools: ["search", "read"] },
@@ -193,7 +194,13 @@ export const TEMPLATES: Template[] = [
     id: "basic",
     name: "Research to post",
     desc: "Research, angles, drafts, checks, you, schedule",
-    steps: [step("web", "web"), step("angles", "angles"), step("draft", "draft"), step("visual", "visual", { on: false }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("notes", "notes"), step("web", "web"), step("angles", "angles"), step("draft", "draft"), step("visual", "visual", { on: false }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+  },
+  {
+    id: "notes",
+    name: "From your notes",
+    desc: "Your own notes and links become posts in your voice",
+    steps: [step("notes", "notes"), step("angles", "angles", { instructions: "One angle per note, unless two notes clearly belong together." }), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "trends",
@@ -289,6 +296,8 @@ const BELOW = { drop: "Score honestly; drafts under the bar simply stay out of r
 export function stepBrief(s: Step, bar: number): string {
   const c = s.cfg;
   switch (s.type) {
+    case "notes":
+      return "Start from context.notes, the owner's own notes: things they did, saw or think. Give each a post angle that keeps their take and concrete details, in their words where those are good. When you save a draft built on notes, send their ids in noteIds. Never invent experiences, results or opinions the notes don't contain. If there are no notes, skip this step.";
     case "web":
       return `Use web search (about ${c.searches ?? 6} searches) for current, specific angles on rules.themes from ${FRESH[c.fresh ?? "30d"]}${c.prefer?.length ? `, preferring ${c.prefer.join(", ")}` : ""}${c.avoid?.length ? `, never using ${c.avoid.join(", ")}` : ""}.${c.focus ? ` Lean into: ${c.focus}.` : ""} Keep each source's title and URL.`;
     case "trends":

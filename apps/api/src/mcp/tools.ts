@@ -322,6 +322,44 @@ export const TOOLS: Tool[] = [
     run: ({ postId, ...rest }, api) => api("POST", `/api/posts/${enc(String(postId))}/transition`, rest),
   },
 
+  // Notes: the owner's raw material
+  {
+    name: "list_notes",
+    title: "List notes",
+    description: "The owner's notes for a project: things they did, saw or think, which a 'From your notes' step turns into posts. status new = not used by a draft yet.",
+    input: z.object({
+      project: projectOrAll,
+      status: z.enum(["new", "used", "archived", "all"]).optional(),
+      q: z.string().max(200).optional().describe("Search text"),
+      page: z.number().int().min(1).optional(),
+      pageSize: z.union([z.literal(10), z.literal(25), z.literal(50)]).optional(),
+    }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/notes${qs({ project: a.project ?? "all", status: a.status, q: a.q, page: a.page, pageSize: a.pageSize })}`),
+  },
+  {
+    name: "add_note",
+    title: "Add note",
+    description: "Saves something the owner did, saw or thinks (and an optional link) as raw material for the project's next posts. Use the owner's own words; don't invent experiences for them.",
+    input: z.object({ project, body: z.string().min(1).max(2000), url: z.string().url().max(2000).optional() }),
+    run: (a, api) => api("POST", "/api/notes", { project: a.project, body: a.body, url: a.url }),
+  },
+  {
+    name: "update_note",
+    title: "Update note",
+    description: "Edits a note, archives it (runs stop using it), or puts a used note back as new.",
+    input: z.object({ noteId: z.string().min(1), body: z.string().min(1).max(2000).optional(), archived: z.boolean().optional(), used: z.boolean().optional() }),
+    run: ({ noteId, ...rest }, api) => api("PATCH", `/api/notes/${enc(String(noteId))}`, rest),
+  },
+  {
+    name: "delete_note",
+    title: "Delete note",
+    description: "Deletes a note for good.",
+    input: z.object({ noteId: z.string().min(1) }),
+    destructive: true,
+    run: (a, api) => api("DELETE", `/api/notes/${enc(String(a.noteId))}`),
+  },
+
   // Settings
   {
     name: "get_settings",
