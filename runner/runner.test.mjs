@@ -34,3 +34,48 @@ test("never logs the service token", () => {
   assert.ok(!leaked.includes("s3cr3t-value"));
   assert.ok(!leaked.includes("abc123def456"));
 });
+
+const { verdict } = await import("./guard.mjs");
+const { claudeArgs, parseMcpList, skillMeta, toolsetOf } = await import("./postline-runner.mjs");
+
+test("guard allows only picked connectors and skills, and never posting", () => {
+  const policy = { connectors: ["claude.ai Notion", "Buffer", "exa"], skills: ["marketing:seo-audit"] };
+  assert.equal(verdict("mcp__claude_ai_Notion__notion-search", {}, policy), null);
+  assert.equal(verdict("mcp__exa__web_search_exa", {}, policy), null);
+  assert.match(verdict("mcp__Vercel__list_projects", {}, policy), /isn't picked/);
+  // A scheduler connector is read-only, whatever the tool is called.
+  assert.equal(verdict("mcp__Buffer__list_posts", {}, policy), null);
+  assert.match(verdict("mcp__Buffer__create_post", {}, policy), /only read/);
+  assert.match(verdict("mcp__Buffer__upload_asset", {}, policy), /only read/);
+  // Anywhere else, verbs that reach people are blocked.
+  assert.match(verdict("mcp__exa__send_email", {}, policy), /posts, sends or schedules/);
+  assert.match(verdict("mcp__claude_ai_Notion__publish_page", {}, policy), /posts, sends or schedules/);
+  assert.equal(verdict("Skill", { skill: "marketing:seo-audit" }, policy), null);
+  assert.match(verdict("Skill", { skill: "deploy" }, policy), /isn't picked/);
+  assert.equal(verdict("Bash", { command: "curl x" }, policy), null);
+});
+
+test("runner maps step tools to Claude Code and seals runs that pick nothing of the owner's", () => {
+  const sealed = claudeArgs("p", toolsetOf({}), "auto");
+  assert.equal(sealed[sealed.indexOf("--tools") + 1], "Bash,WebSearch,WebFetch");
+  assert.ok(sealed.includes("--strict-mcp-config"));
+  assert.equal(sealed[sealed.indexOf("--setting-sources") + 1], "project");
+
+  const open = claudeArgs("p", toolsetOf({ toolset: { tools: ["search", "files", "agents", "connectors", "bogus"], connectors: ["claude.ai Notion", "bad\nname"], skills: [] } }), "auto");
+  assert.equal(open[open.indexOf("--tools") + 1], "Bash,WebSearch,Read,Write,Edit,Glob,Grep,Agent");
+  assert.equal(open[open.indexOf("--setting-sources") + 1], "user,project,local");
+  assert.ok(!open.includes("--strict-mcp-config"));
+  assert.ok(!open.includes("mcp__*"));
+
+  const strict = claudeArgs("p", toolsetOf({ toolset: { tools: ["search", "connectors"], connectors: ["claude.ai Notion"], skills: [] } }), "strict");
+  assert.ok(strict.includes("mcp__claude_ai_Notion"));
+  assert.ok(strict.includes("dontAsk"));
+});
+
+test("runner reads what the computer has", () => {
+  assert.deepEqual(parseMcpList("Checking MCP server health...\n\nclaude.ai Notion: https://mcp.notion.com/mcp - ✓ Connected\nexa: npx exa - ✗ Failed to connect"), [
+    { name: "claude.ai Notion", ok: true },
+    { name: "exa", ok: false },
+  ]);
+  assert.deepEqual(skillMeta("---\nname: seo\ndescription: \"Does SEO\"\n---\nbody"), { name: "seo", desc: "Does SEO" });
+});

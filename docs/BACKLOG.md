@@ -11,6 +11,7 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-09 | 32 | Every Claude step picks its tools: web, files, code, helper agents, your skills and connectors by name. Runner reports what's on the computer, loads your setup only when asked, guard hook blocks posting |
 | 2026-12-08 | 28 | Live rail shows the run's own pipeline steps; Claude reports each step it starts (`run_events.step`, migration 0008) |
 | 2026-12-08 | 27 | Retry a failed or empty run from its log, with a note for Claude (`POST /api/runs/:id/retry`) |
 | 2026-12-08 | 26 | Unschedule (back to Review) and scheduler refusals on Today (`posts.send_error`, migration 0007) |
@@ -23,6 +24,8 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off (each a prompt plus tools), a library of 16 step types plus Custom, 4 templates, per-step instructions, the score bar on the Score step, "keep N days covered", a ready check before runs, Test with 1 draft, Copy and Paste as JSON, `GET /api/pipeline/schema` and `docs/PIPELINE.md`.
 
 - **Pipeline over MCP.** Tools for an owner's Claude session: get, validate and save a pipeline, update project settings, start a run, read a run. Own token, revocable in Settings; never approve, schedule or post.
+- **Images onto posts.** Steps can already use an image connector or code to make a picture; storing it and attaching it to the draft needs media storage (R2 is off).
+- **Postline tool over MCP.** Point the `postline` step tool at the app's MCP server instead of curl, once it ships.
 - **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
 - **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
 - **Template picker for a new project** in setup, and "describe the pipeline in a sentence".

@@ -1,3 +1,4 @@
+import { runnerInventorySchema, type RunnerInventory } from "@postline/shared";
 import type { Env } from "../env";
 import { getSetting, putSetting, deleteSetting, settingsFor } from "../db/settings";
 import { decryptSetting, encryptSetting } from "./secrets";
@@ -26,7 +27,19 @@ export const K = {
   routineToken: (k: RoutineKind) => `routines.${k}.token`,
   /** When the runner on the owner's computer last asked for work (ISO). */
   localSeen: "local.lastSeen",
+  /** The connectors and skills the runner found on the owner's computer (JSON, RunnerInventory). */
+  localInventory: "local.inventory",
 } as const;
+
+function readInventory(json: string | undefined): RunnerInventory | null {
+  if (!json) return null;
+  try {
+    const r = runnerInventorySchema.safeParse(JSON.parse(json));
+    return r.success ? r.data : null;
+  } catch {
+    return null;
+  }
+}
 
 /** What the browser may see: choices and whether each key is set, never the keys. */
 export async function publicConfig(env: Env, ws: string) {
@@ -46,6 +59,7 @@ export async function publicConfig(env: Env, ws: string) {
       model: s[K.aiModel] ?? null,
       hasKey: has(K.aiKey),
       localSeen: s[K.localSeen] ?? null,
+      inventory: readInventory(s[K.localInventory]),
       routines: Object.fromEntries(
         ROUTINE_KINDS.map((k) => [
           k,

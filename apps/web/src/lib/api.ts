@@ -1,4 +1,4 @@
-import type { Pipeline, Platform, ProjectRules, Stage } from "@postline/shared";
+import type { Pipeline, RunnerInventory, Platform, ProjectRules, Stage } from "@postline/shared";
 
 export interface SetupState {
   workspace: { name: string };
@@ -12,7 +12,7 @@ export type AiEngine = "anthropic" | "routines" | "local";
 export type RoutineKind = "create" | "rescore" | "weekly";
 export interface WorkspaceConfig {
   scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean; autoSend: boolean };
-  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
+  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
 export interface Project {

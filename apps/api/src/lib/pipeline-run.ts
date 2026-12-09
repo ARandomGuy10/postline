@@ -1,4 +1,4 @@
-import { compilePlan, runSteps, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, standingFocus, type Pipeline } from "@postline/shared";
+import { compilePlan, runSteps, runToolset, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, standingFocus, type Pipeline } from "@postline/shared";
 import type { ProjectRow } from "../db/projects";
 import { ApiError } from "./errors";
 
@@ -29,5 +29,5 @@ export function runPayload(project: ProjectRow, opts: { count?: number; focus?: 
   if (problems.length) throw new ApiError(409, "pipeline_not_ready", `${project.name}'s pipeline isn't ready: ${problems[0]!.message}`);
   if (opts.count) pipeline = withDraftCount(pipeline, opts.count);
   const focus = opts.focus?.trim() || standingFocus(pipeline) || null;
-  return { count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold), steps: runSteps(pipeline) };
+  return { count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
 }
