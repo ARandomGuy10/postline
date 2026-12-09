@@ -38,19 +38,19 @@ export function NotesPanel({ project, onEditPipeline }: { project: Project; onEd
   const pick = (s: NoteStatus) => { setStatus(s); setPage(1); };
 
   return (
-    <div className="pl-notes">
+    <div className="pl-nb">
       <Composer project={project} onSaved={() => { if (status !== "new" && status !== "all") pick("new"); refresh(); }} />
       {!hasStep && (
-        <p className="pl-notes__warn">
+        <p className="pl-nb__warn">
           <Icon name="alert" size={16} />
           <span>Runs won't use your notes until the pipeline has a From your notes step.</span>
           <Button onClick={onEditPipeline}>Open pipeline</Button>
         </p>
       )}
-      <section className="pl-glasscard pl-notes__list" aria-labelledby="notes-h">
-        <div className="pl-notes__head">
+      <section className="pl-glasscard pl-nb__list" aria-labelledby="notes-h">
+        <div className="pl-nb__head">
           <h2 id="notes-h">Your notes</h2>
-          <div className="pl-notes__filters" role="group" aria-label="Show">
+          <div className="pl-nb__filters" role="group" aria-label="Show">
             {FILTERS.map((f) => <Chip key={f.id} pressed={status === f.id} onClick={() => pick(f.id)}>{f.label}</Chip>)}
           </div>
           <SearchBox value={q} onChange={(v) => { setQ(v); setPage(1); }} label="Search notes" />
@@ -62,7 +62,7 @@ export function NotesPanel({ project, onEditPipeline }: { project: Project; onEd
             : status === "new" ? <EmptyState title="No new notes">Write one line above about something you did, saw or think this week. The next run builds a post on it.</EmptyState>
             : <EmptyState title="Nothing here yet">Notes move here once a draft uses them or you archive them.</EmptyState>
         ) : (
-          <ul className="pl-notes__rows">
+          <ul className="pl-nb__rows">
             {notes.data.notes.map((n) => (
               <NoteRow
                 key={n.id}
@@ -93,7 +93,7 @@ function Composer({ project, onSaved }: { project: Project; onSaved: () => void 
   });
   const save = () => body.trim() && !add.isPending && add.mutate({ project: project.slug, body: body.trim(), url: url.trim() || undefined });
   return (
-    <section className="pl-glasscard pl-notes__composer" aria-labelledby="note-new-h">
+    <section className="pl-glasscard pl-nb__composer" aria-labelledby="note-new-h">
       <h2 id="note-new-h">What happened this week?</h2>
       <TextArea
         aria-labelledby="note-new-h"
@@ -104,7 +104,7 @@ function Composer({ project, onSaved }: { project: Project; onSaved: () => void 
         placeholder="Something you did, saw or think. Your words are kept, so write it like you'd say it"
         onKeyDown={(e) => { if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) { e.preventDefault(); save(); } }}
       />
-      <div className="pl-notes__composer-foot">
+      <div className="pl-nb__composer-foot">
         <FoldRow label="Add a link" value={url ? "1" : undefined}>
           <TextInput aria-label="Link" value={url} onChange={setUrl} placeholder="https://" inputMode="url" />
         </FoldRow>
@@ -126,25 +126,25 @@ function NoteRow({ n, onEdit, onArchive, onReuse, onDelete }: { n: Note; onEdit:
     { label: "Delete", icon: "trash", danger: true, onSelect: onDelete },
   ];
   return (
-    <li className="pl-notes__row">
+    <li className="pl-nb__row">
       {editing ? (
-        <div className="pl-notes__edit">
+        <div className="pl-nb__edit">
           <TextArea aria-label="Note" value={draft} onChange={setDraft} rows={3} maxLength={2000} />
-          <div className="pl-notes__edit-actions">
+          <div className="pl-nb__edit-actions">
             <Button onClick={() => setEditing(false)}>Cancel</Button>
             <Button variant="primary" disabled={!draft.trim()} onClick={() => { onEdit(draft.trim()); setEditing(false); }}>Save</Button>
           </div>
         </div>
       ) : (
-        <div className="pl-notes__main">
-          <p className="pl-notes__body">{n.body}</p>
+        <div className="pl-nb__main">
+          <p className="pl-nb__body">{n.body}</p>
           {n.url && (
-            <a className="pl-notes__link" href={n.url} target="_blank" rel="noreferrer noopener">
+            <a className="pl-nb__link" href={n.url} target="_blank" rel="noreferrer noopener">
               <Icon name="link" size={14} />
               <span>{n.url.replace(/^https?:\/\//, "")}</span>
             </a>
           )}
-          <p className="pl-notes__meta">
+          <p className="pl-nb__meta">
             <span>{fmtAgo(n.created_at)}</span>
             {n.archived_at ? (
               <span>Archived</span>
@@ -155,7 +155,7 @@ function NoteRow({ n, onEdit, onArchive, onReuse, onDelete }: { n: Note; onEdit:
                 <span>Used</span>
               )
             ) : (
-              <span className="pl-notes__new">New, waiting for the next run</span>
+              <span className="pl-nb__new">New, waiting for the next run</span>
             )}
           </p>
         </div>
