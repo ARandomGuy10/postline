@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, pipelineProblems, pipelineSchema, readPipeline, standingFocus, step, TEMPLATES } from "../src/pipeline";
+import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, pipelineProblems, pipelineSchema, readPipeline, standingFocus, step, TEMPLATES } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -84,5 +84,15 @@ describe("pipeline", () => {
     // Mon 7 Dec 2026, 10:30 UTC; Thursday 08:00 in Amsterdam (UTC+1) is 07:00 UTC.
     expect(nextRun(p, new Date("2026-12-07T10:30:00Z"), "Europe/Amsterdam")?.toISOString()).toBe("2026-12-10T07:00:00.000Z");
     expect(nextRun(DEFAULT_PIPELINE, new Date(), "Europe/Amsterdam")).toBeNull();
+  });
+
+  it("uses the owner's own brief in place of the default, except on custom steps", () => {
+    const web = step("web", "web", { cfg: { searches: 4 } });
+    expect(stepBrief(web, 70)).toBe(defaultStepBrief(web, 70));
+    const own = { ...web, cfg: { ...web.cfg, brief: "Only read Hacker News." } };
+    expect(stepBrief(own, 70)).toBe("Only read Hacker News.");
+    expect(compilePlan({ ...DEFAULT_PIPELINE, steps: [own] }, 70)).toContain("Only read Hacker News.");
+    const custom = step("custom", "custom", { instructions: "Do X", cfg: { brief: "ignored" } });
+    expect(stepBrief(custom, 70)).toBe("Do X");
   });
 });

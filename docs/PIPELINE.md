@@ -65,6 +65,9 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - `name`: the step's own name; empty uses the type's name.
 - `instructions`: extra lines for Claude on top of the step's default prompt.
   For `custom`, it is the whole prompt.
+- `cfg.brief` (any Claude step but `custom`): the owner's own version of the
+  step's prompt. When set it replaces the default prompt (which is built from
+  the step's type and settings); leave it out to use the default.
 
 ## Step types
 

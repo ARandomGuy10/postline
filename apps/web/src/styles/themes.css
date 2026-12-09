@@ -120,6 +120,7 @@
   --lane-edge: transparent;
   --mask-solid: #000;
   --thumb: #ffffff;
+  --thumb-ink: #141518;     /* the check on a switch thumb: dark on the white thumb, whatever the accent */
   --island: var(--surface-alt);
   --island-ink: var(--text);
   --island-sub: var(--text-sub);

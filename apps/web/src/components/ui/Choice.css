@@ -1,15 +1,18 @@
 .pl-switch {
   position: relative; width: 50px; height: 30px; flex: none; border: 0; border-radius: var(--radius-pill); padding: 0; cursor: pointer;
-  background: var(--well); box-shadow: var(--well-shadow);
-  transition: background-color var(--dur-med) var(--ease-out);
+  background: var(--well); box-shadow: var(--well-shadow), inset 0 0 0 1px var(--border);
+  transition: background-color var(--dur-med) var(--ease-out), box-shadow var(--dur-med) var(--ease-out);
 }
+/* Off: a smaller, faint thumb on the left. On: a full thumb on the right, with a check in the accent's own ink. */
 .pl-switch > i {
-  position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: var(--thumb);
-  box-shadow: var(--lift-shadow); transition: transform var(--dur-med) var(--ease-out);
+  position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--text-faint); color: transparent; box-shadow: none; transform: scale(0.72);
+  transition: transform var(--dur-med) var(--ease-out), background-color var(--dur-med) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.pl-switch[aria-checked="true"] { background: var(--gloss), var(--accent); }
-.pl-switch[aria-checked="true"] > i { transform: translateX(20px); }
-.pl-switch:active > i { scale: 1.08; }
+.pl-switch[aria-checked="true"] { background: var(--gloss), var(--accent); box-shadow: var(--gloss-shadow); }
+.pl-switch[aria-checked="true"] > i { transform: translateX(20px); background: var(--thumb); color: var(--thumb-ink); box-shadow: var(--lift-shadow); }
+.pl-switch:active > i { transform: scale(0.82); }
+.pl-switch[aria-checked="true"]:active > i { transform: translateX(20px) scale(1.08); }
 
 .pl-setg { display: grid; gap: var(--space-3); }
 .pl-setg__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }

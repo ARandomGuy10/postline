@@ -74,7 +74,7 @@ export const TOOL_DESC: Record<StepTool, string> = {
 export const toolRefSchema = z.string().trim().min(1).max(80).regex(/^[\w .:@/+-]+$/, "Letters, numbers, spaces and . : @ / + - only");
 
 export const STEP_INFO: Record<StepType, StepInfo> = {
-  notes: { kind: "research", name: "From your notes", desc: "Builds posts on what you did, saw or think, from your notes", who: "claude", tools: ["postline"] },
+  notes: { kind: "research", name: "From your notes", desc: "Turns the notes you jot in the Notes tab into post ideas", who: "claude", tools: ["postline"] },
   web: { kind: "research", name: "Web research", desc: "Searches the web for fresh angles on your themes", who: "claude", tools: ["search", "read"] },
   trends: { kind: "research", name: "Trend scan", desc: "What's rising on X, Reddit and YouTube this week", who: "claude", tools: ["search", "read"] },
   watch: { kind: "research", name: "Watch accounts", desc: "Reads what competitors and peers posted lately", who: "claude", tools: ["search", "read"] },
@@ -125,6 +125,8 @@ export const stepConfigSchema = z
     skills: z.array(toolRefSchema).max(20),
     // any Claude step: Postline skills (built-in ids or the owner's), followed as written know-how
     skillIds: z.array(skillIdSchema).max(STEP_SKILLS_MAX, `At most ${STEP_SKILLS_MAX} skills per step`),
+    // any Claude step but custom: the owner's own version of what Claude does, replacing the default brief
+    brief: z.string().trim().max(2000),
   })
   .partial();
 export type StepConfig = z.infer<typeof stepConfigSchema>;
@@ -298,12 +300,20 @@ const FRESH = { "7d": "the last 7 days", "30d": "the last 30 days", "1y": "the l
 const HOOKS = { question: "a question", number: "a number first", contrarian: "a contrarian take", story: "a short story" } as const;
 const BELOW = { drop: "Score honestly; drafts under the bar simply stay out of review.", rewrite: "If a draft scores under the bar, rewrite it once and score it again.", show: "Score honestly." } as const;
 
-/** What Claude does for a step by default, before the owner's own instructions. Shown in the editor and sent with each run. */
+/** What Claude does for a step: the owner's own version when they wrote one, else the default. Shown in the editor and sent with each run. */
 export function stepBrief(s: Step, bar: number): string {
+  return (s.type !== "custom" && s.cfg.brief?.trim()) || defaultStepBrief(s, bar);
+}
+
+/** The steps whose default brief is built from their settings, so the owner's own version stops following those settings. */
+export const BRIEF_FROM_SETTINGS: ReadonlySet<StepType> = new Set(["web", "watch", "source", "angles", "draft", "score"]);
+
+/** What Claude does for a step by default, from its type and settings. */
+export function defaultStepBrief(s: Step, bar: number): string {
   const c = s.cfg;
   switch (s.type) {
     case "notes":
-      return "Start from context.notes, the owner's own notes: things they did, saw or think. Give each a post angle that keeps their take and concrete details, in their words where those are good. When you save a draft built on notes, send their ids in noteIds. Never invent experiences, results or opinions the notes don't contain. If there are no notes, skip this step.";
+      return "Read the owner's notes (context.notes): short lines about things they did, saw or think. Give each one a post angle that keeps their take and concrete details, in their own words where those are good. When you save a draft built on notes, send their ids in noteIds so the notes show as used. Never invent experiences, results or opinions the notes don't contain. If there are no notes, skip this step.";
     case "web":
       return `Use web search (about ${c.searches ?? 6} searches) for current, specific angles on rules.themes from ${FRESH[c.fresh ?? "30d"]}${c.prefer?.length ? `, preferring ${c.prefer.join(", ")}` : ""}${c.avoid?.length ? `, never using ${c.avoid.join(", ")}` : ""}.${c.focus ? ` Lean into: ${c.focus}.` : ""} Keep each source's title and URL.`;
     case "trends":

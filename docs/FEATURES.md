@@ -165,7 +165,9 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 
 **How to use it:**
 
-- **Turn steps on or off** with the switch, **drag** to reorder, tap a step to edit its settings on the right (for example searches per run, how fresh, sites to prefer or skip).
+- **Turn steps on or off** with the switch (on shows a check), **drag** by the handle on the left to reorder, tap a step to edit its settings on the right (for example searches per run, how fresh, sites to prefer or skip).
+- **What Claude does** (every Claude step): the step's prompt, in a box you can edit. Your version replaces the default for that step; **Reset to default** brings it back. For steps whose prompt is built from their settings (Web research, Watch accounts, From a link, Pick angles, Write drafts, Score), your version stops following those settings, and the panel says so.
+- **From your notes** explains itself in the panel: you jot a note in the Notes tab, the next run gives it a post angle, and the note shows as used. It also says how many new notes the next run will get, with a link to Notes.
 - **Add a step** from a library of 16 plus a Custom step:
   - Research: Web research, Trend scan, Watch accounts, From a link
   - Plan: Pick angles, Fill the calendar

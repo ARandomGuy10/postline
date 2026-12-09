@@ -2,11 +2,11 @@ import { useId, type CSSProperties, type ReactNode } from "react";
 import { Icon } from "./Icon";
 import "./Choice.css";
 
-/** On/off switch (role="switch"). */
+/** On/off switch (role="switch"). On: accent track, full thumb with a check. Off: dim well, smaller faint thumb. */
 export function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={checked} aria-label={label} className="pl-switch" onClick={() => onChange(!checked)}>
-      <i />
+      <i><Icon name="check" size={14} /></i>
     </button>
   );
 }
