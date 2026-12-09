@@ -13,4 +13,6 @@ curl -H 'x-dev-actor: me' http://localhost:8787/api/projects
 npm run check
 ```
 
+Run Postline from your own Claude (Claude Code and other MCP apps): see `docs/MCP.md`, including why an agent needs its own token.
+
 See `CLAUDE.md` for the rules and `docs/VERIFIED.md` for what was checked against current docs.
