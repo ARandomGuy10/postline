@@ -205,7 +205,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_pipeline_schema",
     title: "Pipeline schema",
-    description: "JSON Schema of a pipeline, every step type (what it does, its tools and settings) and the templates. Read this before building a pipeline.",
+    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills, connectors) and name the skills and connectors it may use. Read this before building a pipeline.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/pipeline/schema"),

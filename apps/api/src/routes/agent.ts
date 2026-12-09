@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { FORMATS, scoreInputSchema } from "@postline/shared";
+import { FORMATS, runnerInventorySchema, scoreInputSchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
@@ -162,6 +162,14 @@ agent.post("/runs/claim", async (c) => {
   await putSetting(c.env.DB, ws, K.localSeen, new Date().toISOString());
   const run = await claimLocalRun(c.env.DB, ws);
   return c.json({ run: run ? { id: run.id, kind: run.kind, projectId: run.project_id, payload: JSON.parse(run.input_json ?? "{}") } : null });
+});
+
+// The runner reports which connectors and skills Claude Code has on the owner's
+// computer, so the step tool picker can offer them. Names only, nothing secret.
+agent.put("/runner/inventory", async (c) => {
+  const body = parse(runnerInventorySchema, await c.req.json().catch(() => ({})));
+  await putSetting(c.env.DB, c.get("workspaceId"), K.localInventory, JSON.stringify(body));
+  return c.json({ ok: true, connectors: body.connectors.length, skills: body.skills.length });
 });
 
 agent.patch("/runs/:id", async (c) => {
