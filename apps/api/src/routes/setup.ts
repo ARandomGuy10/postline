@@ -2,7 +2,8 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, ulid, type ProjectRules } from "@postline/shared";
 import type { AppEnv } from "../env";
-import { requireActor } from "../auth/access";
+import { AGENT_TOKEN_PREFIX, ownerOnly, requireActor } from "../auth/access";
+import { createAgentToken, listAgentTokens, revokeAgentToken } from "../db/agent-tokens";
 import { completeSetup, getWorkspace, renameWorkspace, setupCounts } from "../db/workspaces";
 import {
   accountExists,
@@ -24,9 +25,10 @@ import { parse, plainText } from "../lib/text";
 
 // First-run setup and everything it creates: the workspace name, projects,
 // social accounts, and the scheduler and AI settings. Same routes back the
-// Settings screen later. Browser only (actor = me).
+// Settings screen later. The owner, and the owner's agents except where a
+// route says ownerOnly: keys, the scheduler and turning on sending stay in the app.
 export const setup = new Hono<AppEnv>();
-setup.use("*", requireActor("me"));
+setup.use("*", requireActor("me", "agent"));
 
 const json = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json().catch(() => ({}));
 
@@ -190,14 +192,14 @@ const secret = z.string().trim().min(8).max(500);
 setup.get("/settings", async (c) => c.json(await publicConfig(c.env, c.get("workspaceId"))));
 
 // Sending approved posts to the scheduler is off until the owner switches it on.
-setup.put("/settings/auto-send", async (c) => {
+setup.put("/settings/auto-send", ownerOnly, async (c) => {
   const body = parse(z.object({ on: z.boolean() }), await json(c));
   const ws = c.get("workspaceId");
   await putSetting(c.env.DB, ws, K.autoSend, body.on ? "on" : "off");
   return c.json(await publicConfig(c.env, ws));
 });
 
-setup.put("/settings/scheduler", async (c) => {
+setup.put("/settings/scheduler", ownerOnly, async (c) => {
   const body = parse(
     z.object({
       provider: z.enum(SCHEDULERS),
@@ -228,6 +230,7 @@ setup.put("/settings/ai", async (c) => {
     await json(c),
   );
   const ws = c.get("workspaceId");
+  if (c.get("actor") !== "me" && (body.apiKey || body.routines)) throw new ApiError(403, "owner_only", "Only you can set keys and routine tokens, in the app");
   await putSetting(c.env.DB, ws, K.aiEngine, body.engine);
   if (body.model) await putSetting(c.env.DB, ws, K.aiModel, body.model);
   if (body.apiKey) await putSecret(c.env, ws, K.aiKey, body.apiKey);
@@ -240,10 +243,29 @@ setup.put("/settings/ai", async (c) => {
   return c.json(await publicConfig(c.env, ws));
 });
 
-setup.delete("/settings/keys/:name", async (c) => {
+setup.delete("/settings/keys/:name", ownerOnly, async (c) => {
   const keys: Record<string, string> = { scheduler: K.schedulerKey, ai: K.aiKey, ...Object.fromEntries(ROUTINE_KINDS.map((k) => [`routine-${k}`, K.routineToken(k)])) };
   const key = keys[c.req.param("name")];
   if (!key) throw new ApiError(404, "not_found", "No such key");
   await deleteSetting(c.env.DB, c.get("workspaceId"), key);
   return c.json(await publicConfig(c.env, c.get("workspaceId")));
+});
+
+// Agent tokens: let the owner's own agents (Claude Code, Claude Desktop...) drive
+// the app over MCP (/mcp) or this REST API. Only the owner can mint or revoke
+// them; an agent can't mint itself more. The token is shown once, here.
+
+setup.get("/agent-tokens", ownerOnly, async (c) => c.json({ tokens: await listAgentTokens(c.env.DB, c.get("workspaceId")) }));
+
+setup.post("/agent-tokens", ownerOnly, async (c) => {
+  const body = parse(z.object({ name: plainText(40).pipe(z.string().min(1)) }), await json(c));
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  const token = AGENT_TOKEN_PREFIX + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const row = await createAgentToken(c.env.DB, c.get("workspaceId"), body.name, token);
+  return c.json({ token: row, secret: token }, 201);
+});
+
+setup.delete("/agent-tokens/:id", ownerOnly, async (c) => {
+  if (!(await revokeAgentToken(c.env.DB, c.get("workspaceId"), c.req.param("id")))) throw new ApiError(404, "not_found", "No live token with that id");
+  return c.body(null, 204);
 });

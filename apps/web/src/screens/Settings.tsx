@@ -3,6 +3,7 @@ import { useLocation, useSearchParams } from "react-router";
 import { AccentPicker, AngleDial, Icon, SceneTiles, Segmented, SettingGroup, Tabs, tabPanelProps, type Tab } from "../components/ui";
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
+import { AgentsSection } from "./settings/AgentsSection";
 import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
@@ -12,14 +13,15 @@ const SURFACE_HINT: Record<Appearance["surface"], string> = {
   solid: "Opaque panels, no frost",
 };
 
-type TabId = "appearance" | "projects" | "connections";
+type TabId = "appearance" | "projects" | "connections" | "agents";
 const TABS: readonly Tab<TabId>[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "projects", label: "Projects", icon: "layers" },
   { id: "connections", label: "Scheduler and AI", icon: "plug" },
+  { id: "agents", label: "Agents", icon: "bot" },
 ];
 // Old links point at a section (#scheduler, #ai, #projects); each lives on one tab.
-const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects" };
+const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", agents: "agents" };
 
 const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
 
@@ -121,6 +123,7 @@ export function Settings() {
       <div className="pl-settings__panel" {...tabPanelProps(tab)}>
         {tab === "appearance" && <AppearanceTab a={a} />}
         {tab === "projects" && <ProjectsSection />}
+        {tab === "agents" && <AgentsSection />}
         {tab === "connections" && (
           <div className="pl-setsec__pair">
             <SchedulerSection />

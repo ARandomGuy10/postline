@@ -8,7 +8,8 @@ The full spec is the Claude Doc "Social pipeline app: spec and build prompt". `d
 - **Never push a non-approved post to the scheduler.** Only the cron moves `approved` to `scheduled`, and only through `transition()`.
 - `transition()` in `apps/api/src/db/posts.ts` is the only writer of `posts.stage`. It checks `packages/shared/src/stages.ts`, the version (409 on mismatch) and writes `post_events` in the same batch.
 - Routines can only write `research`, `draft`, `scored` (and metrics, learnings, run status). They get 403 for anything else.
-- The actor (`me` / `routine` / `system`) comes from the verified Access JWT or from the Worker itself, never from a request body.
+- The actor (`me` / `routine` / `system`) comes from the verified Access JWT or from the Worker itself, never from a request body. Agent tokens (`Authorization: Bearer plk_...`, hashed in `agent_tokens`) make the request actor `agent`: it gets `/api` and `/mcp` but never `/agent`, can't move posts to `AGENT_FORBIDDEN` stages, and `ownerOnly` routes (keys, scheduler, sending, tokens) refuse it. Its moves are stored as actor `me` with `via = 'agent:<name>'`. See `docs/MCP.md`.
+- MCP tools (`apps/api/src/mcp/tools.ts`) only call `/api` routes; no SQL or business rules in them.
 - Scheduler calls live only in adapters under `apps/api/src/scheduler/` that implement `Scheduler` (`types.ts`, picked by `schedulerFor()` in `index.ts`); nothing else knows which scheduler is used. Routine fires live only in `RoutineClient`; Anthropic API calls only in `lib/ai-engine.ts`, which writes posts through the same functions as the `/agent` routes (actor `routine`), so it can never approve or schedule.
 - UI copy says "Scheduler", never a vendor name, except on the scheduler settings screen.
 - Platform secrets are Worker secrets. Per-workspace keys (scheduler, routines) will be stored in D1 encrypted with a Worker secret. Nothing secret in the web bundle or the repo.

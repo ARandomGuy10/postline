@@ -32,6 +32,8 @@ export interface TransitionInput {
   to: Stage;
   actor: Actor;
   note?: string | null;
+  /** Set when the owner's agent made the move: "agent:<token name>". Stored on the audit event. */
+  via?: string | null;
   /** Optimistic lock. Required for me; the cron and routines may omit it. */
   version?: number;
   /** Extra columns to set in the same statement (e.g. scheduler_post_id when scheduling). */
@@ -77,10 +79,10 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
 
   const event = db
     .prepare(
-      `INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at)
-       SELECT ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
+      `INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at, via)
+       SELECT ?, ?, ?, ?, ?, ?, ?, ? WHERE changes() = 1`,
     )
-    .bind(ulid(), post.id, post.stage, input.to, input.actor, note, now);
+    .bind(ulid(), post.id, post.stage, input.to, input.actor, note, now, input.via ?? null);
 
   const [res] = await db.batch([update, event]);
   if (!res?.meta.changes) throw new ApiError(409, "version_conflict", "Changed elsewhere. Reload");

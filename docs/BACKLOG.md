@@ -4,13 +4,14 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 ## Next up
 
-- **Pipeline over MCP** (below, under Pipelines). Waiting for Surya's go: it adds a new kind of access token.
+- **OAuth for the MCP server**, so claude.ai and the Claude apps can add Postline as a connector without pasting a token.
 - **Things only Surya can do:** switch on Settings > Scheduler > "Send approved posts" (posts publicly); `git pull` on the Mac so the runner gets the step reporting in `routines/create.md`; paste the new `routines/create.md` into the claude.ai create routine.
 
 ## Shipped recently
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-09 | 33 | The whole app over MCP: agent tokens (Settings > Agents, revocable, migration 0009), `POST /mcp` with 31 tools, `docs/MCP.md`. Agents can't approve, schedule, set keys or turn on sending |
 | 2026-12-09 | 32 | Every Claude step picks its tools: web, files, code, helper agents, your skills and connectors by name. Runner reports what's on the computer, loads your setup only when asked, guard hook blocks posting |
 | 2026-12-08 | 28 | Live rail shows the run's own pipeline steps; Claude reports each step it starts (`run_events.step`, migration 0008) |
 | 2026-12-08 | 27 | Retry a failed or empty run from its log, with a note for Claude (`POST /api/runs/:id/retry`) |
@@ -23,9 +24,8 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off (each a prompt plus tools), a library of 16 step types plus Custom, 4 templates, per-step instructions, the score bar on the Score step, "keep N days covered", a ready check before runs, Test with 1 draft, Copy and Paste as JSON, `GET /api/pipeline/schema` and `docs/PIPELINE.md`.
 
-- **Pipeline over MCP.** Tools for an owner's Claude session: get, validate and save a pipeline, update project settings, start a run, read a run. Own token, revocable in Settings; never approve, schedule or post.
 - **Images onto posts.** Steps can already use an image connector or code to make a picture; storing it and attaching it to the draft needs media storage (R2 is off).
-- **Postline tool over MCP.** Point the `postline` step tool at the app's MCP server instead of curl, once it ships.
+- **Postline tool over MCP.** Point the `postline` step tool at the app's MCP server (`/mcp`, shipped in PR 33) instead of curl.
 - **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
 - **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
 - **Template picker for a new project** in setup, and "describe the pipeline in a sentence".
@@ -50,5 +50,5 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 ## Product and selling
 
 - **Built-in login** (passkey or owner password) as an alternative to Cloudflare Access, so buyers don't need a Zero Trust plan or a card on file.
-- **MCP server** so a user can drive Postline from any Claude chat ("draft 3 posts for X"). Approving stays a click in the app.
+- **Drafts from an agent**: let an agent token write drafts straight into Postline ("draft 3 posts for X") instead of starting a run. Approving stays a click in the app.
 - **R2 media storage**, once media upload is built (R2 is not enabled on the live account yet).

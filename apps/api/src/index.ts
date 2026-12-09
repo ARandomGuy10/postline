@@ -5,6 +5,7 @@ import { agent } from "./routes/agent";
 import { views } from "./routes/views";
 import { setup } from "./routes/setup";
 import { cron } from "./cron";
+import { mountMcp } from "./mcp/server";
 import { ApiError } from "./lib/errors";
 
 const app = new Hono<AppEnv>();
@@ -14,6 +15,7 @@ app.route("/api", views);
 app.route("/api", api);
 app.route("/api", setup);
 app.route("/agent", agent);
+mountMcp(app);
 
 app.notFound((c) => c.json({ error: { code: "not_found", message: "No such route" } }, 404));
 app.onError((err, c) => {

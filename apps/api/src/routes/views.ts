@@ -7,7 +7,7 @@ import { aiReady, publicConfig, schedulerReady } from "../lib/config";
 
 // Read-only summaries for the dashboard's Today and Studio screens.
 export const views = new Hono<AppEnv>();
-views.use("*", requireActor("me"));
+views.use("*", requireActor("me", "agent"));
 
 const DAY = 86_400_000;
 export const HORIZON_DAYS = 14;

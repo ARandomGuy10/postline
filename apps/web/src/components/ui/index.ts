@@ -18,3 +18,4 @@ export { EmptyHero, Ghost } from "./EmptyHero";
 export { AngleDial } from "./AngleDial";
 export { Tabs, tabPanelProps, type Tab } from "./Tabs";
 export { TagInput } from "./TagInput";
+export { CopyField } from "./CopyField";
