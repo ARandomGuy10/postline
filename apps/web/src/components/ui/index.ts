@@ -6,7 +6,7 @@ export { Select, type Option } from "./Select";
 export { Drawer, Sheet, FullView } from "./Overlay";
 export { Field, TextField, TextInput, TextArea, SearchBox, Segmented } from "./Field";
 export { Sk, SkLines, EmptyState, Pager, PAGE_SIZES, type PageSize, FoldRow, ProgressBar, ProjectDot, accentVar, Chip, StageLabel, BrandMark, SectionLabel } from "./Misc";
-export { ScoreBar, ScoreBreakdown, RuleCheck } from "./Score";
+export { ScoreBar, ScoreBreakdown, RuleCheck, SlopFlags } from "./Score";
 export { PlatformPreview } from "./PlatformPreview";
 export { Coverage } from "./Coverage";
 export { Toaster, toast } from "./Toast";

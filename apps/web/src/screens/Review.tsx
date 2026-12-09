@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { Stage } from "@postline/shared";
-import { Button, EmptyState, FoldRow, Icon, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SkLines, toast } from "../components/ui";
+import { Button, EmptyState, FoldRow, Icon, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SlopFlags, SkLines, toast } from "../components/ui";
 import { SendBackSheet } from "../components/SendBackSheet";
 import type { Post } from "../lib/api";
 import { fmtDay, plural } from "../lib/format";
@@ -140,6 +140,7 @@ export function Review() {
             <span>{post.score !== null ? `${verdict(post.score, threshold)}. Your bar is ${threshold}.` : "Not scored yet"}</span>
           </div>
           <RuleCheck check={score?.ruleCheck ?? null} persona={project?.rules.persona?.name} />
+          <SlopFlags text={[post.body, ...(post.thread_json ? (JSON.parse(post.thread_json) as string[]) : [])].join("\n")} />
           {tip && tip.points < tip.max && (
             <p className="pl-why__tip"><b>One thing to improve</b>{tip.reason || `${tip.label} is the weakest part`}</p>
           )}

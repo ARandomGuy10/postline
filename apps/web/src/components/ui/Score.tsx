@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ParsedScore } from "../../lib/score";
+import { slopCheck } from "@postline/shared";
 import { Icon } from "./Icon";
 import "./Score.css";
 
@@ -42,6 +43,21 @@ export function RuleCheck({ check, persona }: { check: ParsedScore["ruleCheck"] 
       <div>
         {check.passed ? `Safe to post${persona ? `, written as ${persona}` : ""}` : "Breaks a project rule"}
         {!check.passed && check.failures.length > 0 && <ul>{check.failures.map((f) => <li key={f}>{f}</li>)}</ul>}
+      </div>
+    </div>
+  );
+}
+
+/** Phrasing that reads as AI-written (see slopCheck in shared). Renders nothing when the text is clean. */
+export function SlopFlags({ text }: { text: string }) {
+  const flags = slopCheck(text);
+  if (!flags.length) return null;
+  return (
+    <div className="pl-slop" role="note">
+      <Icon name="scan" />
+      <div>
+        Sounds generic
+        <ul>{flags.map((f) => <li key={f.match}><b>{f.match}</b>, {f.why}</li>)}</ul>
       </div>
     </div>
   );

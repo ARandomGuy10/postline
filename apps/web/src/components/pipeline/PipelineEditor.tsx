@@ -13,7 +13,7 @@ import "./PipelineEditor.css";
 
 const ICON: Record<StepType, IconName> = {
   notes: "note", web: "globe", trends: "results", watch: "eye", source: "link", angles: "bulb", calendar: "calendar", draft: "write", repurpose: "split",
-  visual: "image", video: "film", score: "gauge", rules: "safe", facts: "quote", critic: "users", review: "user", schedule: "send", custom: "braces",
+  visual: "image", video: "film", slop: "scan", score: "gauge", rules: "safe", facts: "quote", critic: "users", review: "user", schedule: "send", custom: "braces",
 };
 const KIND_NAME: Record<StepKind, string> = { research: "Research", ideas: "Ideas", create: "Create", check: "Check", you: "You", publish: "Publish" };
 const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };

@@ -12,3 +12,6 @@
 .pl-rules { display: flex; gap: var(--space-2); font-size: var(--text-md); color: var(--positive); }
 .pl-rules[data-passed="false"] { color: var(--negative); }
 .pl-rules ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--text-sub); font-size: var(--text-sm); }
+.pl-slop { display: flex; gap: var(--space-2); font-size: var(--text-md); color: var(--caution); }
+.pl-slop ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--text-sub); font-size: var(--text-sm); }
+.pl-slop b { color: var(--text); font-weight: var(--weight-medium); }

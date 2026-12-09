@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PRE_SCHEDULER } from "@postline/shared";
-import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, RuleCheck, ScoreBreakdown, Select, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
+import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, RuleCheck, ScoreBreakdown, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { fmtDayTime } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -92,6 +92,7 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
       <Field label="Body" count={length} max={limit} htmlFor="pd-body">
         <TextArea id="pd-body" rows={7} value={body} onChange={setBody} />
       </Field>
+      <SlopFlags text={[hook, body].join("\n")} />
       {post.format !== "text" && post.format !== "thread" && <TextField label="Alt text" multiline rows={2} value={alt} onChange={setAlt} max={1000} />}
       {post.review_note && <p className="pl-pd__locked">Your note: {post.review_note}</p>}
       <div className="pl-pd__folds">
