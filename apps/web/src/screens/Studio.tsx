@@ -135,7 +135,7 @@ export function Studio() {
         {!current ? (
           <Sk h={420} r={14} />
         ) : tab === "pipeline" ? (
-          <PipelineEditor key={current.id} project={current} onOpenSettings={() => pick("project")} onWatch={openLog} />
+          <PipelineEditor key={current.id} project={current} onOpenSettings={() => pick("project")} onOpenNotes={() => pick("notes")} onWatch={openLog} />
         ) : tab === "notes" ? (
           <NotesPanel key={current.id} project={current} onEditPipeline={() => pick("pipeline")} />
         ) : tab === "project" ? (

@@ -1,10 +1,11 @@
 import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
 import {
-  nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepBrief, stepTools,
+  BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools,
   TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, toast, type IconName } from "../ui";
-import { ApiError, type Project } from "../../lib/api";
+import { api, ApiError, type Project } from "../../lib/api";
 import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
 import { useConfig, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
 import { StepTools } from "./StepTools";
@@ -62,7 +63,7 @@ const withSkills = (text: string, s: Step) => {
  * an inspector for the selected step, and the trigger that starts it.
  * Shared project settings (themes, voice, guardrails) show here read-only.
  */
-export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: Project; onOpenSettings: () => void; onWatch: (runId: string) => void }) {
+export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }: { project: Project; onOpenSettings: () => void; onOpenNotes: () => void; onWatch: (runId: string) => void }) {
   const [p, setP] = useState<Pipeline>(project.pipeline);
   const [bar, setBar] = useState(project.score_threshold);
   const [sel, setSel] = useState<string>(project.pipeline.steps[0]?.id ?? "trigger");
@@ -176,12 +177,13 @@ export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: 
           </div>
           <ol className="pl-spine" aria-label="Steps, in order">
             <li className="pl-node pl-node--trigger" data-sel={sel === "trigger" || undefined}>
+              <span className="pl-node__grip" />
               <span className="pl-node__dot"><Icon name="zap" size={18} /></span>
               <button type="button" className="pl-node__card" onClick={() => setSel("trigger")}>
                 <b>Starts</b>
                 <span className="pl-node__sum">{triggerText(p)}</span>
               </button>
-              <span className="pl-node__side"><span className="pl-node__who"><Icon name="repeat" size={14} />Trigger</span></span>
+              <span className="pl-node__side" />
             </li>
             {p.steps.map((s, i) => {
               const info = STEP_INFO[s.type];
@@ -208,6 +210,7 @@ export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: 
                   onDragOver={(e) => onDragOver(e, s)}
                   onDrop={(e) => onDrop(e, s)}
                 >
+                  <span className="pl-node__grip" aria-hidden="true">{!fixed(s) && <Icon name="grip" size={16} />}</span>
                   <span className="pl-node__dot"><Icon name={ICON[s.type]} size={18} /></span>
                   <button
                     type="button"
@@ -220,18 +223,21 @@ export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: 
                     }}
                     aria-describedby={err ? `err-${s.id}` : undefined}
                   >
-                    <b>{stepName(s)}{fixed(s) && s.type === "review" && <Icon name="lock" size={14} />}</b>
+                    <b>
+                      {stepName(s)}
+                      {fixed(s) && s.type === "review" && <Icon name="lock" size={14} />}
+                      <span className="pl-node__who" data-who={info.who}>{WHO[info.who]}</span>
+                    </b>
                     <span className="pl-node__sum" id={err ? `err-${s.id}` : undefined}>{err ?? (s.on ? withSkills(summary(s, rules, bar), s) : "Off")}</span>
                   </button>
                   <span className="pl-node__side">
-                    <span className="pl-node__who" data-who={info.who}>{WHO[info.who]}</span>
                     {!fixed(s) && <Switch checked={s.on} onChange={(on) => setStep(s.id, { on })} label={`${stepName(s)} on`} />}
-                    {!fixed(s) && <span className="pl-node__grip" aria-hidden="true"><Icon name="grip" size={16} /></span>}
                   </span>
                 </li>,
               ];
             })}
             <li className="pl-node pl-node--loop">
+              <span className="pl-node__grip" />
               <span className="pl-node__dot"><Icon name="book" size={18} /></span>
               <div className="pl-node__card">
                 <b>Learnings feed the next run</b>
@@ -271,6 +277,8 @@ export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: 
                 if (orderOk(steps)) { setP({ ...p, steps }); setSel(id); }
               }}
               onOpenSettings={onOpenSettings}
+              onOpenNotes={onOpenNotes}
+              projectSlug={project.slug}
             />
           )}
         </aside>
@@ -373,9 +381,54 @@ function Shared({ label, children, onOpenSettings }: { label: string; children: 
   );
 }
 
-function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings }: {
+/** How the "From your notes" step works, and how many notes the next run would get. */
+function NotesStepBody({ projectSlug, onOpenNotes }: { projectSlug: string; onOpenNotes: () => void }) {
+  const fresh = useQuery({ queryKey: ["notes", projectSlug, "new", "", 1, 10], queryFn: () => api.notes({ project: projectSlug, status: "new", page: 1, pageSize: 10 }) });
+  const n = fresh.data?.total;
+  return (
+    <>
+      <ol className="pl-insp__how" data-kind="research">
+        <li><b>You jot a note</b><span>One line in the Notes tab about something you did, saw or think</span></li>
+        <li><b>The next run reads new notes</b><span>Claude gives each one a post angle in your words, and never makes up what isn't there</span></li>
+        <li><b>The note shows as used</b><span>Linked to its draft, so it isn't used twice</span></li>
+      </ol>
+      <div className="pl-insp__shared">
+        <span className="pl-field__label">Next run</span>
+        <div>{n === undefined ? "Checking your notes" : n === 0 ? "No new notes yet, so this step is skipped" : `${n}${n >= 10 ? "+" : ""} new ${n === 1 ? "note" : "notes"} to build on`}</div>
+        <Button variant="ghost" size="sm" icon="note" onClick={onOpenNotes}>{n ? "Open notes" : "Write a note"}</Button>
+      </div>
+    </>
+  );
+}
+
+/** What Claude does: the default brief, editable. Editing it replaces the default for this step; Reset brings the default back. */
+function BriefEditor({ s, bar, onCfg, onChange }: { s: Step; bar: number; onCfg: (patch: StepConfig) => void; onChange: (patch: Partial<Step>) => void }) {
+  const def = defaultStepBrief(s, bar);
+  const own = s.cfg.brief;
+  return (
+    <div className="pl-insp__brief">
+      <Field label="Claude follows this" count={(own ?? def).length} max={2000}>
+        <TextArea rows={6} value={own ?? def} onChange={(v) => { const t = v.slice(0, 2000); onCfg({ brief: t.trim() && t.trim() !== def ? t : undefined }); }} aria-label="What Claude does" />
+      </Field>
+      {own !== undefined && (
+        <div className="pl-insp__reset">
+          <small>{BRIEF_FROM_SETTINGS.has(s.type) ? "Your version. The settings above no longer change it" : "Your version"}</small>
+          <Button variant="ghost" size="sm" icon="rescore" onClick={() => onCfg({ brief: undefined })}>Reset to default</Button>
+        </div>
+      )}
+      {s.instructions && (
+        <Field label="Also" count={s.instructions.length} max={2000}>
+          <TextArea rows={2} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} />
+        </Field>
+      )}
+    </div>
+  );
+}
+
+function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
   s: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string;
-  onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void; onOpenSettings: () => void;
+  onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void;
+  onOpenSettings: () => void; onOpenNotes: () => void; projectSlug: string;
 }) {
   const info = STEP_INFO[s.type];
   const c = s.cfg;
@@ -386,6 +439,9 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
 
   let body: ReactNode = null;
   switch (s.type) {
+    case "notes":
+      body = <NotesStepBody projectSlug={projectSlug} onOpenNotes={onOpenNotes} />;
+      break;
     case "web":
       body = (
         <>
@@ -512,13 +568,8 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
         {problem && <p className="pl-insp__err"><Icon name="alert" size={16} />{problem}</p>}
         {body}
         {info.who === "claude" && s.type !== "custom" && (
-          <FoldRow label="What Claude does" value={s.instructions ? "With your lines" : undefined} defaultOpen={!!s.instructions}>
-            <div className="pl-insp__brief">
-              <p>{stepBrief(s, bar)}</p>
-              <Field label="Your own instructions, optional" count={s.instructions.length} max={2000}>
-                <TextArea rows={3} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="Anything to add, like: no emojis, always end with a question" />
-              </Field>
-            </div>
+          <FoldRow label="What Claude does" value={c.brief !== undefined ? "Your version" : s.instructions ? "With your lines" : "Default"} defaultOpen={c.brief !== undefined || !!s.instructions}>
+            <BriefEditor s={s} bar={bar} onCfg={onCfg} onChange={onChange} />
           </FoldRow>
         )}
         {info.who === "claude" && (
