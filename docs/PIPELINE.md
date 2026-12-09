@@ -127,6 +127,37 @@ which step uses which.
   plan names the ones a step picked. The Anthropic API key engine has no tools
   beyond what Postline gives it.
 
+## Skills (`cfg.skillIds`)
+
+Any Claude step can follow up to 5 Postline skills: written know-how such as
+how to write a hook or grade a post. Unlike `cfg.skills` (Claude Code skills on
+the owner's computer, by name), these are stored in Postline and their text
+goes into the run plan, so they work on every engine: API key, routines and
+the runner.
+
+- Built-in ids: `principles` (Attention principles), `hooks` (Hook writer),
+  `grader` (Post grader), `repurpose` (Platform rewrite), `short-video` (Short
+  video script), `cta` (Calls to action). Text in
+  `packages/shared/src/skills.ts`; `GET /api/pipeline/schema` lists them and
+  the ones suggested per step type.
+- The owner's own: `POST /api/skills` with `{ "text": "<SKILL.md>" }`,
+  `{ "url": "https://github.com/.../SKILL.md" }` (GitHub page links become raw
+  links; 64 KB at most) or `{ "name", "description", "body" }`. Add
+  `"preview": true` to parse without saving. Name and description come from
+  the front matter. Body at most 12,000 characters, HTML stripped. Also
+  `GET /api/skills`, `GET|PATCH|DELETE /api/skills/{id}`. Delete is refused
+  (409) while a step uses the skill; a pipeline naming a missing skill isn't
+  ready to run.
+- In the plan, each step line says `(follow skills: Hook writer, ...)` and the
+  skills' text follows the steps once each (40,000 characters per run at
+  most; later ones are named but left out). The plan tells Claude a skill
+  never overrides the steps, the writing rules or the API rules, so a skill
+  that asks to post, schedule or message anyone is ignored, and the API
+  refuses those anyway.
+- New projects' Write drafts step starts with `hooks` and `principles`; the
+  Repurpose template's Repurpose step with `repurpose`. Saved pipelines don't
+  change.
+
 ## Templates
 
 `basic` (Research to post), `trends` (Trend jacking), `repurpose` (Repurpose a

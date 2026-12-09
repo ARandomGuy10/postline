@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, pipelineProblems, pipelineSchema, projectRulesSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
+import { AGENT_FORBIDDEN, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, pipelineSchema, projectRulesSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -9,6 +9,8 @@ import { requireActor } from "../auth/access";
 import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
 import { accountInProject, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
 import { addNote, deleteNote, getNote, listNotes, notesForPost, updateNote } from "../db/notes";
+import { addSkill, countSkills, deleteSkill, getSkill, listSkills, skillLookup, updateSkill } from "../db/skills";
+import { fetchSkillText } from "../lib/skill-import";
 import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
@@ -35,7 +37,7 @@ api.get("/projects", async (c) => {
 
 // For agents building a pipeline: the JSON Schema of a pipeline, every step type and the templates.
 api.get("/pipeline/schema", (c) =>
-  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, docs: "docs/PIPELINE.md in the Postline repo" }),
+  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, skills: BUILTIN_SKILLS.map(({ id, name, description }) => ({ id, name, description })), suggestedSkills: SUGGESTED_SKILLS, docs: "docs/PIPELINE.md in the Postline repo" }),
 );
 
 // The project's pipeline (steps and when it starts) and the score bar, which the Score step edits.
@@ -47,7 +49,7 @@ api.put("/projects/:id/pipeline", async (c) => {
   await setPipeline(c.env.DB, ws, project.id, JSON.stringify(pipeline));
   const saved = await updateProject(c.env.DB, ws, project.id, { scoreThreshold });
   const rules = projectRulesSchema.safeParse(JSON.parse(saved.rules_json));
-  const problems = rules.success ? pipelineProblems(readPipeline(saved.pipeline_json), rules.data) : [];
+  const problems = rules.success ? pipelineProblems(readPipeline(saved.pipeline_json), rules.data, (await skillLookup(c.env.DB, ws)).has) : [];
   return c.json({ pipeline: readPipeline(saved.pipeline_json), scoreThreshold: saved.score_threshold, problems });
 });
 
@@ -63,7 +65,7 @@ api.post("/pipeline/validate", async (c) => {
     const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
     themes = rules.success ? rules.data.themes : [];
   }
-  const problems = pipelineProblems(parsed.data, { themes });
+  const problems = pipelineProblems(parsed.data, { themes }, (await skillLookup(c.env.DB, c.get("workspaceId"))).has);
   return c.json({ ok: problems.length === 0, errors: null, problems, pipeline: parsed.data });
 });
 
@@ -161,7 +163,7 @@ api.post("/runs", async (c) => {
   } else if (body.projectId) {
     const project = await projectBy(c.env.DB, ws, body.projectId);
     projectId = project.id;
-    if (body.kind === "create") payload = runPayload(project, { count: body.count, focus: body.focus });
+    if (body.kind === "create") payload = await runPayload(c.env.DB, ws, project, { count: body.count, focus: body.focus });
   }
   const run = await startRun(c.env, { workspaceId: ws, projectId, kind: body.kind, requestedBy: c.get("actor") === "agent" ? viaOf(c)! : "me", payload });
   return c.json({ run }, 201);
@@ -180,7 +182,7 @@ api.post("/runs/:id/retry", async (c) => {
   if (old.kind === "create") {
     if (!old.project_id) throw new ApiError(400, "invalid_input", "This run has no project");
     const project = await projectBy(c.env.DB, ws, old.project_id);
-    const base = runPayload(project, { count: input.count });
+    const base = await runPayload(c.env.DB, ws, project, { count: input.count });
     const hint = old.error ? `The last run failed with: ${old.error.slice(0, 200)}` : null;
     const focus = [input.focus ?? base.focus, body.note, hint].filter(Boolean).join(". ");
     payload = { ...base, focus: focus || null };
@@ -250,5 +252,76 @@ api.patch("/notes/:id", async (c) => {
 
 api.delete("/notes/:id", async (c) => {
   if (!(await deleteNote(c.env.DB, c.get("workspaceId"), c.req.param("id")))) throw notFound("Note");
+  return c.json({ ok: true });
+});
+
+// Skills: know-how a pipeline step follows (cfg.skillIds). Postline's built-in
+// skills plus the owner's own, added from SKILL.md text or a link. Agents may
+// manage them too; a skill is only instructions and never adds rights.
+const MAX_OWN_SKILLS = 200;
+const skillSource = z.object({
+  text: z.string().max(48_000).optional(),
+  url: z.url().max(2000).optional(),
+  name: z.string().optional(),
+  description: z.string().optional(),
+  body: z.string().optional(),
+  /** Parse and return the skill without saving it. */
+  preview: z.boolean().optional(),
+});
+
+api.get("/skills", async (c) => {
+  const q = (c.req.query("q") ?? "").trim().toLowerCase();
+  const all = await listSkills(c.env.DB, c.get("workspaceId"));
+  const skills = q ? all.filter((s) => `${s.name} ${s.description}`.toLowerCase().includes(q)) : all;
+  return c.json({ skills });
+});
+
+api.get("/skills/:id", async (c) => {
+  const skill = await getSkill(c.env.DB, c.get("workspaceId"), c.req.param("id"));
+  if (!skill) throw notFound("Skill");
+  return c.json({ skill });
+});
+
+api.post("/skills", async (c) => {
+  const src = parse(skillSource, await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  let sourceUrl: string | null = null;
+  let parsed = { name: src.name ?? "", description: src.description ?? "", body: src.body ?? "" };
+  if (src.url) {
+    const got = await fetchSkillText(src.url);
+    sourceUrl = src.url;
+    parsed = parseSkillMd(got.text);
+  } else if (src.text) {
+    parsed = parseSkillMd(src.text);
+  }
+  // Fields given alongside text or a link win over what the file says.
+  const input = parse(skillInputSchema, { name: src.name || parsed.name, description: src.description ?? parsed.description, body: src.body || parsed.body });
+  if (src.preview) return c.json({ skill: { ...input, sourceUrl } });
+  if ((await countSkills(c.env.DB, ws)) >= MAX_OWN_SKILLS) throw new ApiError(409, "too_many_skills", `You have ${MAX_OWN_SKILLS} skills. Delete one first`);
+  return c.json({ skill: await addSkill(c.env.DB, ws, input, sourceUrl) }, 201);
+});
+
+api.patch("/skills/:id", async (c) => {
+  const patch = parse(skillInputSchema.partial(), await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const id = c.req.param("id");
+  if ((await getSkill(c.env.DB, ws, id))?.builtIn) throw new ApiError(403, "builtin_skill", "Built-in skills can't be changed. Add your own copy instead");
+  const skill = await updateSkill(c.env.DB, ws, id, patch);
+  if (!skill) throw notFound("Skill");
+  return c.json({ skill });
+});
+
+// Refuses while a pipeline step still uses the skill, and says which, so nothing breaks silently.
+api.delete("/skills/:id", async (c) => {
+  const ws = c.get("workspaceId");
+  const id = c.req.param("id");
+  const skill = await getSkill(c.env.DB, ws, id);
+  if (!skill) throw notFound("Skill");
+  if (skill.builtIn) throw new ApiError(403, "builtin_skill", "Built-in skills can't be deleted");
+  const usedBy = (await listProjects(c.env.DB, ws)).flatMap((p) =>
+    readPipeline(p.pipeline_json).steps.filter((s) => stepSkillIds(s).includes(id)).map((s) => `${p.name}: ${s.name || STEP_INFO[s.type].name}`),
+  );
+  if (usedBy.length) throw new ApiError(409, "skill_in_use", `Still used by ${usedBy.join(", ")}. Remove it from those steps first`);
+  await deleteSkill(c.env.DB, ws, id);
   return c.json({ ok: true });
 });

@@ -154,7 +154,7 @@ agent.post("/runs", async (c) => {
   const ws = c.get("workspaceId");
   const project = body.projectId ? await projectBy(c.env.DB, ws, body.projectId) : null;
   // A create run gets the project's draft count, focus and plan, like a run started in the app.
-  const payload = project && body.kind === "create" ? runPayload(project) : null;
+  const payload = project && body.kind === "create" ? await runPayload(c.env.DB, ws, project) : null;
   const run = await createScheduledRun(c.env.DB, ws, body.kind, project?.id ?? null, payload);
   return c.json({ run, input: payload ? { ...payload, runId: run.id } : null }, 201);
 });

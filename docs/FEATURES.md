@@ -11,7 +11,7 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
 2. [Getting started](#getting-started): welcome and setup
 3. [Every day](#every-day): Today, Review, Board, Calendar, the post drawer, search
-4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, notes, slop check, step tools, runs
+4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, notes, slop check, step tools, skills, runs
 5. [Where posts go](#where-posts-go): the scheduler outbox and unschedule
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
 7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
@@ -214,6 +214,16 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 A run stays sealed off from your personal Claude setup unless a step asks for a skill or connector. Even then, a guard blocks anything that posts, publishes, schedules, sends or messages, so a run can read your Buffer analytics but never create a post there.
 
 ![Step tools](screens/step-tools.jpg)
+
+### Skills
+
+**Where:** any Claude step > **Skills**.
+
+**What it does:** gives a step written know-how to follow. Postline ships six content skills: **Hook writer** (three first lines, keeps the strongest), **Attention principles** (one reader, every line earns the next, specific over vague), **Post grader** (a strict weighted grade and the three fixes that matter), **Platform rewrite** (one idea written natively per platform), **Short video script** and **Calls to action**. Each step suggests the ones that fit it. Add your own by pasting a SKILL.md or giving a link (a GitHub link works); Postline reads its name and description and keeps a copy. Tap the eye to read any skill in full.
+
+It works with every AI engine: Postline sends the skill's text with the run, so you don't need Claude Code or the skill installed anywhere. A skill only shapes the writing: it can't post, send or schedule, and a step can follow up to five. New projects' Write drafts step starts with Hook writer and Attention principles. Your agents can manage skills too (`list_skills`, `add_skill`).
+
+![Skills](screens/step-skills.jpg)
 
 ### Studio: Project settings
 

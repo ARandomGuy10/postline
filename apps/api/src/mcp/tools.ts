@@ -205,7 +205,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_pipeline_schema",
     title: "Pipeline schema",
-    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills, connectors) and name the skills and connectors it may use. Read this before building a pipeline.",
+    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). Read this before building a pipeline.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/pipeline/schema"),
@@ -358,6 +358,53 @@ export const TOOLS: Tool[] = [
     input: z.object({ noteId: z.string().min(1) }),
     destructive: true,
     run: (a, api) => api("DELETE", `/api/notes/${enc(String(a.noteId))}`),
+  },
+
+  // Skills
+  {
+    name: "list_skills",
+    title: "List skills",
+    description: "Skills a pipeline step can follow (cfg.skillIds on any Claude step, at most 5 per step): Postline's built-in content skills (hooks, principles, grader, repurpose, short-video, cta) and the owner's own. Each has an id, name, when to use it, and its text.",
+    input: z.object({ q: z.string().max(100).optional() }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/skills${qs({ q: a.q })}`),
+  },
+  {
+    name: "get_skill",
+    title: "Get skill",
+    description: "One skill with its full text.",
+    input: z.object({ skillId: z.string().min(1) }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/skills/${enc(String(a.skillId))}`),
+  },
+  {
+    name: "add_skill",
+    title: "Add skill",
+    description: "Adds the owner's own skill from SKILL.md text (text), a link to a SKILL.md (url; GitHub page links work), or fields (name, description, body). Name and description come from the file's front matter unless given. preview: true parses without saving. Then put its id in a step's cfg.skillIds and save the pipeline.",
+    input: z.object({
+      text: z.string().max(48000).optional(),
+      url: z.string().url().max(2000).optional(),
+      name: z.string().max(60).optional(),
+      description: z.string().max(200).optional(),
+      body: z.string().max(12000).optional(),
+      preview: z.boolean().optional(),
+    }),
+    run: (a, api) => api("POST", "/api/skills", a),
+  },
+  {
+    name: "update_skill",
+    title: "Update skill",
+    description: "Edits one of the owner's skills (built-in ones can't change). Runs started afterwards use the new text.",
+    input: z.object({ skillId: z.string().min(1), name: z.string().max(60).optional(), description: z.string().max(200).optional(), body: z.string().max(12000).optional() }),
+    run: ({ skillId, ...rest }, api) => api("PATCH", `/api/skills/${enc(String(skillId))}`, rest),
+  },
+  {
+    name: "delete_skill",
+    title: "Delete skill",
+    description: "Deletes one of the owner's skills. Refused while a pipeline step still uses it; the error names the steps.",
+    input: z.object({ skillId: z.string().min(1) }),
+    destructive: true,
+    run: (a, api) => api("DELETE", `/api/skills/${enc(String(a.skillId))}`),
   },
 
   // Settings

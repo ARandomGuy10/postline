@@ -6,8 +6,9 @@ import {
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, toast, type IconName } from "../ui";
 import { ApiError, type Project } from "../../lib/api";
 import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
-import { useConfig, useSavePipeline, useStartRun } from "../../lib/queries";
+import { useConfig, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
 import { StepTools } from "./StepTools";
+import { skillNames, StepSkills } from "./StepSkills";
 import { fixed, insertStep, moveStep, newId, orderOk, stepName } from "./model";
 import "./PipelineEditor.css";
 
@@ -50,6 +51,11 @@ function summary(s: Step, r: Project["rules"], bar: number): string {
     default: return STEP_INFO[s.type].desc;
   }
 }
+
+const withSkills = (text: string, s: Step) => {
+  const n = s.cfg.skillIds?.length ?? 0;
+  return n ? `${text} · ${n} skill${n > 1 ? "s" : ""}` : text;
+};
 
 /**
  * Studio > Pipeline: the project's steps on one spine, a library to add more,
@@ -215,7 +221,7 @@ export function PipelineEditor({ project, onOpenSettings, onWatch }: { project: 
                     aria-describedby={err ? `err-${s.id}` : undefined}
                   >
                     <b>{stepName(s)}{fixed(s) && s.type === "review" && <Icon name="lock" size={14} />}</b>
-                    <span className="pl-node__sum" id={err ? `err-${s.id}` : undefined}>{err ?? (s.on ? summary(s, rules, bar) : "Off")}</span>
+                    <span className="pl-node__sum" id={err ? `err-${s.id}` : undefined}>{err ?? (s.on ? withSkills(summary(s, rules, bar), s) : "Off")}</span>
                   </button>
                   <span className="pl-node__side">
                     <span className="pl-node__who" data-who={info.who}>{WHO[info.who]}</span>
@@ -375,6 +381,7 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
   const c = s.cfg;
   const tools = stepTools(s);
   const cfg = useConfig();
+  const skills = useSkills();
   const themes = <Shared label="Themes" onOpenSettings={onOpenSettings}>{rules.themes.length ? rules.themes.join(", ") : <span className="pl-insp__err">No themes yet</span>}</Shared>;
 
   let body: ReactNode = null;
@@ -517,6 +524,11 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
         {info.who === "claude" && (
           <FoldRow label="Tools" value={tools.length ? tools.map((t) => TOOL_NAME[t]).join(", ") : "None, works from earlier steps"} defaultOpen={s.type === "custom"}>
             <StepTools tools={tools} cfg={c} onCfg={onCfg} inventory={cfg.data?.ai.inventory ?? null} engine={cfg.data?.ai.engine} />
+          </FoldRow>
+        )}
+        {info.who === "claude" && (
+          <FoldRow label="Skills" value={skillNames(c.skillIds ?? [], skills.data) ?? "None"} defaultOpen={(c.skillIds ?? []).length > 0}>
+            <StepSkills type={s.type} ids={c.skillIds ?? []} onChange={(skillIds) => onCfg({ skillIds })} />
           </FoldRow>
         )}
       </div>
