@@ -1,0 +1,321 @@
+# Postline features
+
+Postline is your social media manager that never posts without you. Claude researches, drafts and scores posts for each of your projects. You approve them in a few taps. Approved posts go to your scheduler, which posts them at your usual times.
+
+This guide lists everything that works today, where to find it, and how to use it. Features still being built are at the end, under [Coming next](#coming-next).
+
+Screenshots use the demo data from `npm run db:seed:local` (two example projects).
+
+## Contents
+
+1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
+2. [Getting started](#getting-started): welcome and setup
+3. [Every day](#every-day): Today, Review, Board, Calendar, the post drawer, search
+4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, step tools, runs
+5. [Where posts go](#where-posts-go): the scheduler outbox and unschedule
+6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
+7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
+8. [Making it yours](#making-it-yours): appearance, projects, keyboard, phone
+9. [Safety built in](#safety-built-in)
+10. [Coming next](#coming-next)
+
+## The daily loop in one picture
+
+```mermaid
+flowchart LR
+  A[Claude researches] --> B[Claude drafts]
+  B --> C[Claude scores and checks]
+  C --> D{You review}
+  D -- Approve --> E[Scheduler queue]
+  D -- Send back with a note --> B
+  D -- Reject --> F[Archived]
+  E --> G[Posted]
+```
+
+Claude can only ever move a post as far as "ready for review". Approving, scheduling and posting are yours (and the hourly outbox, only after you approve).
+
+---
+
+## Getting started
+
+### Welcome and setup
+
+**Where:** opens by itself the first time you visit, at `/setup`. The app sends you back here until setup is done.
+
+**What it does:** walks you through four short steps: your workspace, your first project (what it is and which themes to post about), your social accounts, your scheduler and how Claude should run. Each key you paste is encrypted before it's saved and can't be read back from the browser.
+
+**How to use it:** press Get started and fill in each step. Anything you skip becomes a to-do on Today, so you can finish later. With one project and Claude connected, the last screen takes you straight to that project's pipeline so you can try a first run.
+
+| Welcome | Your first project | Done |
+| --- | --- | --- |
+| ![Welcome](screens/welcome.jpg) | ![Project step](screens/setup-project.jpg) | ![Setup done](screens/setup-done.jpg) |
+
+---
+
+## Every day
+
+### Today
+
+**Where:** the house icon in the rail (or the first tab on a phone). Also the page you land on.
+
+**What it does:** answers one question in big type: how long are you covered? "You're covered until Fri 11 Dec" counts the days every posting slot on every account is filled. Under it:
+
+- **Four numbers:** posts ready to review, posts in your scheduler, the average score of what's waiting, and empty slots in the next 14 days.
+- **Coverage, next 14 days:** one row per account. Filled squares are in your scheduler, outlined ones are approved and waiting, striped ones are empty slots.
+- **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused.
+- **Up next:** what goes out soonest.
+- **The pill at the top** shows a run while Claude is working. Tap it to watch.
+
+**How to use it:** press **Start review** (the one primary button). Use the **+** top right to start a research run by hand, and the magnifier to search.
+
+![Today](screens/today.jpg)
+
+### Review
+
+**Where:** the inbox icon, or Start review on Today.
+
+**What it does:** shows one post at a time as it will look on the platform, with its score on the right: the number, whether it clears your bar, whether it passed your guardrails, and "one thing to improve". Fold open **Why 78** for the score parts, **Sources** for what Claude read, and **Research notes**.
+
+**How to use it:**
+
+| Action | Key | What happens |
+| --- | --- | --- |
+| Approve | `A` | Moves to Approved. A toast offers Undo. |
+| Edit | `E` | Fix the text in place, then approve. |
+| Send back | `S` | Asks for a note and returns the post to Drafts with it, for Claude to rework. |
+| Reject | `X` | Archives it (restorable). A toast offers Undo. |
+| Next / previous | `J` / `K` | Move through the queue. |
+| Leave | `Esc` | Back to where you were. |
+
+The bottom bar says how far approving everything would cover you. On a phone the actions sit in a bottom bar under your thumb.
+
+![Review](screens/review.jpg)
+
+**The score:** six parts add up to 100: hook strength (25), fit with project themes (20), format fit for the platform (15), novelty against your last 30 posts (15), similarity to past top performers (15), clarity (10). The server recomputes it, so a run can't inflate it. Drafts under the bar never reach you unless you ask for them in the Score step.
+
+### Board
+
+**Where:** the columns icon.
+
+**What it does:** every post in five columns in plain words: Ideas, Drafts, Needs review, Queued, Posted. Each card shows the account, score and where it's waiting. **Run research** (top right) starts a new run.
+
+**How to use it:** tap any card to open the post drawer. Columns scroll on their own.
+
+![Board](screens/board.jpg)
+
+### Calendar
+
+**Where:** the calendar icon.
+
+**What it does:** a week view of what's scheduled, per day and time, with arrows to move between weeks. Each post says where it is ("In your scheduler", "Waiting for a slot").
+
+![Calendar](screens/calendar.jpg)
+
+### The post drawer
+
+**Where:** tap any post on the Board, Calendar, Today or search.
+
+**What it does:** edit the account, hook, body and alt text; see the score, research and the full history of who moved the post and when. The **...** menu holds the rarer moves, such as **Unschedule** for a post already in your scheduler (it's removed from the scheduler and goes back to Review).
+
+| Drawer | Unschedule |
+| --- | --- |
+| ![Post drawer](screens/drawer.jpg) | ![Unschedule](screens/unschedule.jpg) |
+
+### Search
+
+**Where:** the magnifier top right.
+
+**What it does:** finds posts by hook or text across every stage, from ideas to posted. Type two letters to start.
+
+![Search](screens/search.jpg)
+
+### Project switcher
+
+**Where:** the top of the rail. Pick one project or **All projects**. Every screen follows that choice, so Studio always shows the project you picked.
+
+---
+
+## Making Claude work your way
+
+### Studio: Live
+
+**Where:** the sparkle icon, then **Live**.
+
+**What it does:** your team as agents (Researcher, Writer, Designer, Critic, You, Scheduler, Analyst) with what each is doing and what's waiting on whom. Below, the last runs, the project's themes, drafts per run and schedule.
+
+![Studio live](screens/studio-live.jpg)
+
+### Watching a run
+
+**Where:** tap the pill at the top of any screen while a run is going, or a run in Studio > Live.
+
+**What it does:** a live view of the run. The rail on the left lists this pipeline's own steps and lights up the one Claude is on. The feed groups what Claude did (searches, pages read, drafts written) under each step, with counts for research, writing and scoring.
+
+If a run fails or ends with no drafts, the error shows with **Note for Claude** and **Try again**. Try again uses your current pipeline, so a fix you just made applies.
+
+| Live run | Failed run with retry |
+| --- | --- |
+| ![Live steps](screens/live-steps.jpg) | ![Retry a run](screens/retry-run.jpg) |
+
+### Studio: Pipeline
+
+**Where:** Studio > **Pipeline**.
+
+**What it does:** the steps a research run follows, top to bottom. Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order.
+
+**How to use it:**
+
+- **Turn steps on or off** with the switch, **drag** to reorder, tap a step to edit its settings on the right (for example searches per run, how fresh, sites to prefer or skip).
+- **Add a step** from a library of 16 plus a Custom step:
+  - Research: Web research, Trend scan, Watch accounts, From a link
+  - Plan: Pick angles, Fill the calendar
+  - Write: Write drafts, Repurpose, Visual brief, Video script
+  - Check: Score, Guardrail check, Fact check, Second opinion
+  - You: Your review, then Schedule (always there, always last)
+- **Start from a template:** Research to post, Trend jacking, Repurpose a link, Evergreen series.
+- **Starts:** only when you press Run now, on chosen weekdays and time, and/or **keep N days covered** (Postline tops up when your calendar runs low, at most twice a day).
+- **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet).
+- **Test with 1 draft** for a cheap trial, **Run now** for a full run.
+- **... > Copy as JSON / Paste a pipeline** so another Claude can build a pipeline for you (see `docs/PIPELINE.md`).
+
+| Pipeline | Step library |
+| --- | --- |
+| ![Pipeline](screens/studio-pipeline.jpg) | ![Step library](screens/step-library.jpg) |
+
+### Step tools
+
+**Where:** any Claude step > **Tools**.
+
+**What it does:** pick what Claude may use in that step: web search, read pages, your Postline data, files, run code, helper agents, your own Claude skills and your connectors, by name. If you use the computer runner, the skills and connectors on your computer show up as tap-to-add chips.
+
+A run stays sealed off from your personal Claude setup unless a step asks for a skill or connector. Even then, a guard blocks anything that posts, publishes, schedules, sends or messages, so a run can read your Buffer analytics but never create a post there.
+
+![Step tools](screens/step-tools.jpg)
+
+### Studio: Project settings
+
+**Where:** Studio > **Project settings**.
+
+**What it does:** who the project is, in one place every step reads: brand and voice (what it is, who it's for, persona, voice, visual style), themes, accounts and their posting limits, guardrails (banned claims, links, hashtags, currencies) and archive.
+
+![Project settings](screens/studio-project.jpg)
+
+### Start a run by hand
+
+**Where:** the **+** top right, or Run research on the Board, or Run now in Studio.
+
+**What it does:** pick a project, how many ideas (3, 6, 10), and an optional focus ("tax season", "launch week"). Claude starts right away.
+
+![New ideas](screens/new-ideas.jpg)
+
+---
+
+## Where posts go
+
+### Scheduler outbox
+
+**Where:** Settings > **Scheduler and AI** > Scheduler.
+
+**What it does:** connect Buffer or Postiz with an API key (the key is encrypted and never shown again). Once **Send approved posts** is on, the hourly job sends approved posts into your scheduler's queue, so they go out at the posting times you already set there. When the scheduler reports a post as sent, Postline marks it Posted with its link.
+
+- Off by default. Until you switch it on, Today tells you how many approved posts are waiting.
+- If the scheduler refuses a post, it stays approved, Today shows the reason, and it's retried next hour.
+- Threads and image or video posts without media stay approved for now.
+
+![Scheduler settings](screens/send-approved.jpg)
+
+### Unschedule
+
+Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler first, then goes back to Review (not Approved, so it doesn't go straight back out). If the scheduler can't be reached, nothing changes.
+
+---
+
+## Choosing how Claude runs
+
+**Where:** Settings > **Scheduler and AI** > Claude.
+
+Pick one per workspace:
+
+| Engine | Runs on | Good for |
+| --- | --- | --- |
+| **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. |
+| **Claude Code routines** | claude.ai, on your Claude plan | Scheduled runs on your plan, with web research. Paste the prompts from `routines/`. |
+| **Claude Code on your computer** | Your Mac or PC, on your Claude plan | Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
+
+![Scheduler and AI settings](screens/settings-connections.jpg)
+
+---
+
+## Driving Postline from your own agent (MCP)
+
+**Where:** Settings > **Agents**.
+
+**What it does:** lets your own Claude (Claude Code, Claude Desktop, any MCP app) run Postline for you: read the overview, manage projects and accounts, build and save pipelines, start runs, read and edit drafts, send drafts back. 31 tools in all.
+
+**How to use it:** **New token**, name it after where you'll use it, then paste the one-line `claude mcp add` command it shows. The token is shown once and stored only as a fingerprint. Revoke it any time.
+
+Agents can't approve, schedule, see or change keys, connect the scheduler or turn on sending. Their changes show in a post's history as yours "via agent: name". Full guide: `docs/MCP.md`.
+
+| Agents | Connect sheet |
+| --- | --- |
+| ![Agents](screens/settings-agents.jpg) | ![Connect](screens/agents-connect.jpg) |
+
+---
+
+## Making it yours
+
+### Appearance
+
+**Where:** Settings > **Appearance**, or the moon icon in the rail.
+
+Pick mode (light, dark, auto), style (Glass or Lightbox), palette (Graphite, Ocean, Plum, Forest, Dune, Ember), background (mesh, linear, radial, solid, with a direction), accent colour and surface (clear, frosted, solid). The preview updates as you choose.
+
+![Appearance](screens/settings-appearance.jpg)
+
+### Projects
+
+**Where:** Settings > **Projects**. Add a project, see its accounts and posting rate, open it in Studio to edit.
+
+![Projects](screens/settings-projects.jpg)
+
+### Keyboard
+
+Press `?` (or the keyboard icon) for the list. `G` goes to Today from anywhere.
+
+![Shortcuts](screens/shortcuts.jpg)
+
+### Phone
+
+Everything works at phone width. Review's actions move to a bottom bar.
+
+| Today | Review |
+| --- | --- |
+| ![Today on a phone](screens/phone-today.jpg) | ![Review on a phone](screens/phone-review.jpg) |
+
+---
+
+## Safety built in
+
+- **Nothing posts without your approve tap.** Claude can create ideas, drafts and scores. Only you approve, and only the hourly outbox sends approved posts.
+- **Every move is recorded.** Each post keeps a history of who moved it (you, Claude, the system, or an agent acting for you).
+- **Keys stay secret.** Scheduler and AI keys are encrypted in your database and never sent back to the browser.
+- **Runs are fenced.** Research input is checked and stripped of HTML; a run's own token can't change pipelines or use the app's main API, so a web page Claude reads can't talk it into anything.
+- **Your data, your account.** Postline runs in your own Cloudflare account on the free tier at single-user size.
+
+---
+
+## Coming next
+
+| Feature | What it will do | Status |
+| --- | --- | --- |
+| **Notes inbox** | Drop in voice memos, notes, links and commits; Claude drafts from your real material instead of generic research | In progress |
+| **Slop check** | A pipeline step that flags and rewrites generic, AI-sounding drafts before they reach you | In progress |
+| **Results** | Reach and engagement per project, best posts, and what the writer learned. Today the screen explains it fills in once posts go out | Waiting on metrics |
+| **Always-on manager** | Timers, automatic top-ups, check-ins 24 and 72 hours after posting, a daily digest, approve from your phone | Planned |
+| **Sign in with OAuth for agents** | Add Postline as a connector in claude.ai and the Claude apps without a token | Planned |
+| **More AI engines** | ChatGPT plan (Codex CLI) and OpenAI API alongside Claude | Planned |
+| **Post directly** | Postline's own posting through platform APIs, no scheduler needed | Planned |
+| **Images on posts** | Attach generated images to drafts (needs media storage) | Planned |
+| **Built-in login and one-command install** | No Cloudflare Zero Trust needed; install and update with one command | Planned |
+
+See `docs/BACKLOG.md` for the full list.

@@ -1,0 +1,122 @@
+# Setting up Postline
+
+Postline runs in your own Cloudflare account. At single-user size it fits in Cloudflare's free tier. Plan on about 30 minutes the first time.
+
+## What you need
+
+- A **Cloudflare account** (free). Login uses Cloudflare Zero Trust's free plan, which asks for a card on file but doesn't charge at one user.
+- **Node 22** and **git** on your computer.
+- A **scheduler** account: Buffer (free plan works) or Postiz (hosted or self-hosted), with an API key. You can add it later; until then approved posts wait in Postline.
+- **Claude**, one of:
+  - an Anthropic API key (simplest), or
+  - a Claude plan with Claude Code, for claude.ai routines or the runner on your computer.
+
+## 1. Get the code
+
+```sh
+git clone <your Postline repo> postline
+cd postline
+npm install
+npx wrangler login
+```
+
+## 2. Create the database
+
+```sh
+npx wrangler d1 create postline
+```
+
+Copy `apps/api/wrangler.jsonc` over `apps/api/wrangler.live.jsonc` (the file in the repo holds another install's ids) and in the copy:
+
+- set `database_id` to the id the command printed;
+- remove the `r2_buckets` line (media storage isn't used yet, and R2 asks for billing details);
+- set `DISPLAY_TZ` to your time zone, for example `Europe/London` (posting slots and schedules use it);
+- set `SCHEDULER` to `buffer` or `postiz` (you can change the scheduler in the app later; for self-hosted Postiz also set `SCHEDULER_URL`).
+
+## 3. Set the secrets
+
+```sh
+cd apps/api
+openssl rand -base64 32 | npx wrangler secret put SETTINGS_KEY --config wrangler.live.jsonc
+npx wrangler secret put OWNER_EMAIL --config wrangler.live.jsonc   # the email you log in with
+cd ../..
+```
+
+`SETTINGS_KEY` encrypts the keys you paste into the app. Keep a copy somewhere safe: without it, saved keys can't be read and must be pasted again.
+
+## 4. Deploy
+
+```sh
+npm run deploy:live
+```
+
+This builds the dashboard, applies database migrations and deploys the Worker. It stops before changing anything if a new migration would delete data and isn't listed in `apps/api/migrations/approved-destructive.txt`. Note the address it prints, such as `https://postline.<you>.workers.dev`.
+
+## 5. Turn on the login
+
+The Worker refuses every request until Cloudflare Access is set up, so nobody else can open your Postline.
+
+1. Cloudflare dashboard > **Zero Trust**. Pick a team name if asked (free plan).
+2. **Access > Applications > Add an application > Self-hosted.** Domain: your Worker address. Add a policy: action **Allow**, include **Emails** = your email.
+3. Copy the application's **AUD tag**, and your team domain from **Settings** (`https://<team>.cloudflareaccess.com`).
+4. Put them in `wrangler.live.jsonc` as `ACCESS_AUD` and `ACCESS_TEAM_DOMAIN`, then run `npm run deploy:live` again.
+
+Open your Postline address, log in with the one-time code Access emails you, and the setup screen starts.
+
+## 6. Finish setup in the app
+
+The setup screen asks for your first project, its themes and accounts, your scheduler key and how Claude should run. Anything you skip shows as a to-do on Today. See [FEATURES.md](FEATURES.md#getting-started).
+
+## 7. Optional extras
+
+### Let runs reach Postline (routines or the runner)
+
+Claude routines and the runner on your computer talk to `/agent` with a Cloudflare Access **service token**:
+
+1. Zero Trust > Access > **Service auth** > Create service token. Copy the Client ID and Secret (the secret is shown once).
+2. Your Postline application > Policies > add a policy with action **Service Auth**, include **Service Token** = that token.
+3. Set the Worker variable `ROUTINE_ACCESS_CLIENT_ID` to the Client ID (in `vars` in `wrangler.live.jsonc`) and deploy.
+
+Then follow `routines/README.md` (claude.ai routines) or `runner/README.md` (your computer).
+
+### Let your own agent in (MCP)
+
+Settings > Agents > New token, then add an Access **Bypass** application for `<your-host>/mcp`. The Worker still checks the agent token on every call. Steps in `docs/MCP.md`.
+
+### Switch on sending
+
+Settings > Scheduler and AI > **Send approved posts**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
+
+## Updating
+
+```sh
+git pull
+npm install
+npm run deploy:live
+```
+
+To deploy on every push instead, connect the repo in Cloudflare > Workers > your Worker > Settings > **Builds**, with build command `npm ci` and deploy command `npm run deploy:live`.
+
+## Running it locally (for development)
+
+```sh
+npm install
+cp apps/api/.dev.vars.example apps/api/.dev.vars   # then set SETTINGS_KEY in it
+npm run db:migrate:local
+npm run db:seed:local    # optional: two demo projects and posts
+npm run dev:api          # Worker on :8787
+npm run dev:web          # dashboard on :5173
+```
+
+Locally there's no Access login: the dashboard sends `x-dev-actor: me`, and you can call the API with `curl -H 'x-dev-actor: me' http://localhost:8787/api/projects`. See [COMMANDS.md](COMMANDS.md) for everything else.
+
+## Troubleshooting
+
+| What you see | Why | Fix |
+| --- | --- | --- |
+| Every page answers 401 or 403 | Access isn't set up, or `OWNER_EMAIL`, `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` don't match | Check step 5 and the secret, redeploy |
+| Deploy stops at "destructive migration" | A new migration deletes data | Read it; if it's fine, add its file name to `approved-destructive.txt` |
+| "Connect Claude" stays on Today | No engine set up | Settings > Scheduler and AI > Claude |
+| Runs stay "requested" | Runner engine picked but the runner isn't running | Start the runner, or pick another engine |
+| Approved posts don't move | Sending is off, or the account isn't matched to a scheduler channel | Today says which; Settings > Scheduler and AI |
+| Agents get a login page | `/mcp` is behind Access | Add the Bypass application (step 7) |
