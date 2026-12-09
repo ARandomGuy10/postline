@@ -120,6 +120,8 @@ export interface Studio {
 export interface ActivityRun { id: string; project_id: string; projectName: string; projectSlug: string; kind: "create" | "rescore" | "weekly"; status: "requested" | "running"; started_at: string; session_url: string | null }
 export interface Activity { runs: ActivityRun[]; reviewCount: number }
 
+export interface AgentToken { id: string; name: string; hint: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
+
 export class ApiError extends Error {
   constructor(
     readonly status: number,
@@ -186,6 +188,9 @@ export const api = {
   saveAutoSend: (on: boolean) => request<WorkspaceConfig>("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on }) }),
   saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
+  agentTokens: () => request<{ tokens: AgentToken[] }>("/api/agent-tokens"),
+  createAgentToken: (name: string) => request<{ token: AgentToken; secret: string }>("/api/agent-tokens", { method: "POST", body: JSON.stringify({ name }) }),
+  revokeAgentToken: (id: string) => request<void>(`/api/agent-tokens/${id}`, { method: "DELETE" }),
   retryRun: (v: { id: string; note?: string }) =>
     request<{ run: Run }>(`/api/runs/${v.id}/retry`, { method: "POST", body: JSON.stringify({ note: v.note || undefined }) }),
   startRun: (body: { kind: "create"; projectId: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>

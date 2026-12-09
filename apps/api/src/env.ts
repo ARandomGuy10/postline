@@ -23,9 +23,13 @@ export interface Env {
   ROUTINE_WEEKLY_TOKEN?: string;
 }
 
-export type RequestActor = "me" | "routine";
+/** me = the owner in the browser, routine = a run (service token), agent = the owner's own agent with an agent token. */
+export type RequestActor = "me" | "routine" | "agent";
 
 /** The workspace every query is scoped to. Self-hosted installs have one. */
 export const DEFAULT_WORKSPACE = "default";
 
-export type AppEnv = { Bindings: Env; Variables: { actor: RequestActor; workspaceId: string } };
+/** The agent token a request came with, when actor = agent. */
+export interface AgentCaller { id: string; name: string }
+
+export type AppEnv = { Bindings: Env; Variables: { actor: RequestActor; workspaceId: string; agent?: AgentCaller } };

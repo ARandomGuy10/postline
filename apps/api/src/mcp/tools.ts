@@ -1,0 +1,353 @@
+import { z } from "zod";
+import { FORMATS, PLATFORMS, PROJECT_ACCENTS, STAGES } from "@postline/shared";
+
+// Every MCP tool is a thin wrapper over one or two /api routes, so an agent can
+// do exactly what the owner can in the app (same validation, same rules),
+// minus what agent tokens are refused: approving, scheduling, keys, turning on
+// sending, minting tokens. Think of each entry as a controller method that
+// forwards to the REST layer.
+
+/** Calls the app's own /api as the same agent. Returns parsed JSON or throws ToolError. */
+export type ApiCall = (method: string, path: string, body?: unknown) => Promise<unknown>;
+
+export class ToolError extends Error {}
+
+export interface Tool {
+  name: string;
+  title: string;
+  description: string;
+  input: z.ZodObject;
+  readOnly?: boolean;
+  destructive?: boolean;
+  run: (args: Record<string, unknown>, api: ApiCall) => Promise<unknown>;
+}
+
+const enc = encodeURIComponent;
+const qs = (params: Record<string, unknown>) => {
+  const p = new URLSearchParams();
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== null && v !== "") p.set(k, String(v));
+  const s = p.toString();
+  return s ? `?${s}` : "";
+};
+
+const project = z.string().min(1).describe("Project id or slug (see list_projects)");
+const projectOrAll = z.string().min(1).optional().describe('Project id or slug. Leave out (or "all") for every project');
+const version = z.number().int().positive().describe("The post's current version, from get_post or list_posts. A stale version gets a conflict error: read it again");
+
+// Deterministic order (the spec asks for it): grouped the way the app is, read tools first in each group.
+export const TOOLS: Tool[] = [
+  // Overview
+  {
+    name: "get_today",
+    title: "Today",
+    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, pipelines not ready, posts waiting), review count and the next scheduled posts. Start here.",
+    input: z.object({ project: projectOrAll }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/today${qs({ project: a.project ?? "all" })}`),
+  },
+  {
+    name: "get_setup_status",
+    title: "Setup status",
+    description: "Which setup steps are done (project, accounts, scheduler, AI engine) and the workspace name.",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/setup"),
+  },
+  {
+    name: "get_activity",
+    title: "Activity",
+    description: "Runs going on right now and how many posts wait for review.",
+    input: z.object({ project: projectOrAll }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/activity${qs({ project: a.project ?? "all" })}`),
+  },
+  {
+    name: "get_studio",
+    title: "Studio overview",
+    description: "One project's pipeline at a glance: posts per stage, sent-back drafts, the active run, the last 10 runs and how many learnings exist. Use it for analytics.",
+    input: z.object({ project }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/studio${qs({ project: a.project })}`),
+  },
+  {
+    name: "rename_workspace",
+    title: "Rename workspace",
+    description: "Renames the workspace.",
+    input: z.object({ name: z.string().min(1).max(80) }),
+    run: (a, api) => api("PATCH", "/api/workspace", { name: a.name }),
+  },
+  {
+    name: "complete_setup",
+    title: "Finish setup",
+    description: "Marks first-run setup as done (needs at least one project). Skipped steps stay as to-dos on Today.",
+    input: z.object({}),
+    run: (_a, api) => api("POST", "/api/setup/complete"),
+  },
+
+  // Projects
+  {
+    name: "list_projects",
+    title: "List projects",
+    description: "Every project with its settings (rules: about, audience, persona, tone, themes, guardrails, cadence) and pipeline.",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/projects"),
+  },
+  {
+    name: "get_project",
+    title: "Get project",
+    description: "One project with its settings, pipeline and social accounts.",
+    input: z.object({ project }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/projects/${enc(String(a.project))}`),
+  },
+  {
+    name: "create_project",
+    title: "Create project",
+    description: "Creates a project. `rules` is optional and merged over sensible defaults; a new project starts with the basic pipeline template.",
+    input: z.object({
+      name: z.string().min(1).max(60),
+      accent: z.enum(PROJECT_ACCENTS).optional(),
+      scoreThreshold: z.number().int().min(0).max(100).optional().describe("Drafts scoring under this stay out of review. Default 70"),
+      rules: z.record(z.string(), z.unknown()).optional().describe("Partial project settings, same shape as `rules` in get_project"),
+    }),
+    run: (a, api) => api("POST", "/api/projects", a),
+  },
+  {
+    name: "update_project",
+    title: "Update project settings",
+    description: "Changes a project's name, accent, score bar or settings. `rules` is merged key by key over the current settings (top-level keys you leave out stay as they are; a key you give replaces that whole key).",
+    input: z.object({
+      project,
+      name: z.string().min(1).max(60).optional(),
+      accent: z.enum(PROJECT_ACCENTS).optional(),
+      scoreThreshold: z.number().int().min(0).max(100).optional(),
+      rules: z.record(z.string(), z.unknown()).optional().describe("Partial settings: about, audience, persona, tone, themes, banned, links, hashtags, cadence, visuals, platforms, currencies"),
+    }),
+    run: async (a, api) => {
+      const path = `/api/projects/${enc(String(a.project))}`;
+      let rules: unknown;
+      if (a.rules) {
+        const current = (await api("GET", path)) as { project: { rules: Record<string, unknown> } };
+        rules = { ...current.project.rules, ...(a.rules as Record<string, unknown>) };
+      }
+      return api("PATCH", path, { name: a.name, accent: a.accent, scoreThreshold: a.scoreThreshold, rules });
+    },
+  },
+  {
+    name: "archive_project",
+    title: "Archive project",
+    description: "Archives a project: it disappears from the app and stops running. Ask the owner first.",
+    input: z.object({ project }),
+    destructive: true,
+    run: async (a, api) => {
+      await api("DELETE", `/api/projects/${enc(String(a.project))}`);
+      return { archived: true };
+    },
+  },
+
+  // Accounts and scheduler channels
+  {
+    name: "list_accounts",
+    title: "List social accounts",
+    description: "Social accounts, with the scheduler channel each is linked to.",
+    input: z.object({ project: projectOrAll }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/accounts${qs({ project: a.project ?? "all" })}`),
+  },
+  {
+    name: "add_account",
+    title: "Add social account",
+    description: "Adds a social account (platform + handle) to a project.",
+    input: z.object({
+      project,
+      platform: z.enum(PLATFORMS),
+      handle: z.string().min(1).max(100).describe("Like @yourbrand"),
+      schedulerChannelId: z.string().max(200).optional().describe("From list_scheduler_channels, to link it now"),
+    }),
+    run: (a, api) => api("POST", `/api/projects/${enc(String(a.project))}/accounts`, { platform: a.platform, handle: a.handle, schedulerChannelId: a.schedulerChannelId ?? null }),
+  },
+  {
+    name: "update_account",
+    title: "Update social account",
+    description: "Changes an account's handle or the scheduler channel it posts through (null unlinks it).",
+    input: z.object({ accountId: z.string().min(1), handle: z.string().min(1).max(100).optional(), schedulerChannelId: z.string().max(200).nullable().optional() }),
+    run: (a, api) => api("PATCH", `/api/accounts/${enc(String(a.accountId))}`, { handle: a.handle, schedulerChannelId: a.schedulerChannelId }),
+  },
+  {
+    name: "remove_account",
+    title: "Remove social account",
+    description: "Removes a social account from its project. Ask the owner first.",
+    input: z.object({ accountId: z.string().min(1) }),
+    destructive: true,
+    run: async (a, api) => {
+      await api("DELETE", `/api/accounts/${enc(String(a.accountId))}`);
+      return { removed: true };
+    },
+  },
+  {
+    name: "list_scheduler_channels",
+    title: "List scheduler channels",
+    description: "What the connected scheduler can post to, read live from it.",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/scheduler/channels"),
+  },
+  {
+    name: "match_scheduler_channels",
+    title: "Match accounts to channels",
+    description: "Links every unlinked account to the scheduler channel with the same handle on the same platform.",
+    input: z.object({}),
+    run: (_a, api) => api("POST", "/api/scheduler/match"),
+  },
+
+  // Pipeline
+  {
+    name: "get_pipeline_schema",
+    title: "Pipeline schema",
+    description: "JSON Schema of a pipeline, every step type (what it does, its tools and settings) and the templates. Read this before building a pipeline.",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/pipeline/schema"),
+  },
+  {
+    name: "get_pipeline",
+    title: "Get pipeline",
+    description: "A project's pipeline (steps, when it starts) and score bar.",
+    input: z.object({ project }),
+    readOnly: true,
+    run: async (a, api) => {
+      const { project: p } = (await api("GET", `/api/projects/${enc(String(a.project))}`)) as { project: { id: string; name: string; pipeline: unknown; score_threshold: number } };
+      return { project: { id: p.id, name: p.name }, pipeline: p.pipeline, scoreThreshold: p.score_threshold };
+    },
+  },
+  {
+    name: "validate_pipeline",
+    title: "Check a pipeline",
+    description: "Checks a pipeline without saving: schema errors, then what would stop a run (the editor's ready check). Give a project to check its settings too.",
+    input: z.object({ pipeline: z.record(z.string(), z.unknown()), project: project.optional() }),
+    readOnly: true,
+    run: (a, api) => api("POST", "/api/pipeline/validate", a),
+  },
+  {
+    name: "save_pipeline",
+    title: "Save pipeline",
+    description: "Replaces a project's pipeline (and optionally its score bar). Validate first. The owner's review step is always kept before scheduling.",
+    input: z.object({ project, pipeline: z.record(z.string(), z.unknown()), scoreThreshold: z.number().int().min(0).max(100).optional() }),
+    run: (a, api) => api("PUT", `/api/projects/${enc(String(a.project))}/pipeline`, { pipeline: a.pipeline, scoreThreshold: a.scoreThreshold }),
+  },
+
+  // Runs
+  {
+    name: "start_run",
+    title: "Start a run",
+    description: "Starts the pipeline. kind create = research and draft posts for a project (count 1 makes a test run); rescore = score one post again; weekly = the weekly learning run.",
+    input: z.object({
+      kind: z.enum(["create", "rescore", "weekly"]),
+      project: project.optional().describe("Needed for create; optional for weekly"),
+      postId: z.string().optional().describe("Needed for rescore"),
+      count: z.number().int().min(1).max(12).optional().describe("Drafts to write (create only)"),
+      focus: z.string().max(500).optional().describe("A note for Claude for this run only, like 'lean into the new feature'"),
+    }),
+    run: (a, api) => api("POST", "/api/runs", { kind: a.kind, projectId: a.project, postId: a.postId, count: a.count, focus: a.focus }),
+  },
+  {
+    name: "retry_run",
+    title: "Retry a run",
+    description: "Runs a failed or empty run again with the same settings, plus an optional note for Claude.",
+    input: z.object({ runId: z.string().min(1), note: z.string().max(500).optional() }),
+    run: (a, api) => api("POST", `/api/runs/${enc(String(a.runId))}/retry`, { note: a.note }),
+  },
+  {
+    name: "list_runs",
+    title: "List runs",
+    description: "Recent runs, newest first, with status, summary and error.",
+    input: z.object({ project: project.optional() }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/runs${qs({ project: a.project })}`),
+  },
+  {
+    name: "get_run",
+    title: "Get run",
+    description: "One run with its log (what Claude did, step by step) and the posts it made.",
+    input: z.object({ runId: z.string().min(1) }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/runs/${enc(String(a.runId))}`),
+  },
+
+  // Posts
+  {
+    name: "list_posts",
+    title: "List posts",
+    description: `Posts, filtered and paged. Stages: ${STAGES.join(", ")}. "review" is what waits for the owner.`,
+    input: z.object({
+      project: project.optional(),
+      stage: z.array(z.enum(STAGES)).optional(),
+      q: z.string().max(200).optional().describe("Search text"),
+      page: z.number().int().min(1).optional(),
+      pageSize: z.union([z.literal(10), z.literal(25), z.literal(50)]).optional(),
+    }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/posts${qs({ project: a.project, stage: (a.stage as string[] | undefined)?.join(","), q: a.q, page: a.page, pageSize: a.pageSize })}`),
+  },
+  {
+    name: "get_post",
+    title: "Get post",
+    description: "One post with its research, score breakdown, review note and stage history.",
+    input: z.object({ postId: z.string().min(1) }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/posts/${enc(String(a.postId))}`),
+  },
+  {
+    name: "edit_post",
+    title: "Edit post",
+    description: `Edits a post's text or account. Not for posts already in the scheduler. Formats: ${FORMATS.join(", ")}.`,
+    input: z.object({
+      postId: z.string().min(1),
+      version,
+      hook: z.string().max(300).optional(),
+      body: z.string().max(5000).optional(),
+      thread: z.array(z.string().max(1000)).max(25).optional(),
+      altText: z.string().max(1000).nullable().optional(),
+      accountId: z.string().nullable().optional(),
+    }),
+    run: ({ postId, ...rest }, api) => api("PATCH", `/api/posts/${enc(String(postId))}`, rest),
+  },
+  {
+    name: "move_post",
+    title: "Move post",
+    description:
+      "Moves a post between stages: scored to review (send to the owner), review to draft (send back, needs a note), any stage before the scheduler to archived (reject), archived back (restore). Approving and scheduling are the owner's, in the app; asking for them is refused.",
+    input: z.object({ postId: z.string().min(1), version, to: z.enum(["review", "draft", "archived", "research", "scored"]), note: z.string().max(1000).optional() }),
+    run: ({ postId, ...rest }, api) => api("POST", `/api/posts/${enc(String(postId))}/transition`, rest),
+  },
+
+  // Settings
+  {
+    name: "get_settings",
+    title: "Get settings",
+    description: "Which scheduler and AI engine the workspace uses and whether their keys are set (keys are never returned).",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/settings"),
+  },
+  {
+    name: "set_ai_engine",
+    title: "Choose AI engine",
+    description: "Picks who does the research and drafting: anthropic (API key), routines (claude.ai routines) or local (Claude Code on the owner's computer), and optionally the model. Keys are set by the owner in the app.",
+    input: z.object({ engine: z.enum(["anthropic", "routines", "local"]), model: z.string().max(80).optional() }),
+    run: (a, api) => api("PUT", "/api/settings/ai", a),
+  },
+];
+
+export const TOOL_BY_NAME = new Map(TOOLS.map((t) => [t.name, t]));
+
+export function toolList() {
+  return TOOLS.map((t) => ({
+    name: t.name,
+    title: t.title,
+    description: t.description,
+    inputSchema: z.toJSONSchema(t.input, { io: "input", unrepresentable: "any" }),
+    annotations: { title: t.title, readOnlyHint: !!t.readOnly, destructiveHint: !!t.destructive, idempotentHint: !!t.readOnly, openWorldHint: false },
+  }));
+}

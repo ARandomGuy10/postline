@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { pipelineSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
+import { AGENT_FORBIDDEN, pipelineProblems, pipelineSchema, projectRulesSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -12,11 +12,18 @@ import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun 
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 
-// Routes for Surya's browser. Everything here requires actor = me.
+// Routes for the owner's browser, and for the owner's agents (agent tokens, /mcp)
+// with fewer rights: an agent can't approve or schedule (see AGENT_FORBIDDEN).
 export const api = new Hono<AppEnv>();
-api.use("*", requireActor("me"));
+api.use("*", requireActor("me", "agent"));
 
-api.get("/me", (c) => c.json({ actor: c.get("actor") }));
+api.get("/me", (c) => c.json({ actor: c.get("actor"), ...(c.get("agent") ? { agent: c.get("agent")!.name } : {}) }));
+
+/** "agent:<token name>" for the audit trail when an agent acts, else null. */
+const viaOf = (c: { get: (k: "agent") => { name: string } | undefined }) => {
+  const a = c.get("agent");
+  return a ? `agent:${a.name}` : null;
+};
 
 api.get("/projects", async (c) => {
   const projects = await listProjects(c.env.DB, c.get("workspaceId"));
@@ -32,13 +39,31 @@ api.get("/pipeline/schema", (c) =>
 
 // The project's pipeline (steps and when it starts) and the score bar, which the Score step edits.
 api.put("/projects/:id/pipeline", async (c) => {
-  const body = parse(z.object({ pipeline: pipelineSchema, scoreThreshold: z.number().int().min(0).max(100) }), await c.req.json().catch(() => ({})));
+  const body = parse(z.object({ pipeline: pipelineSchema, scoreThreshold: z.number().int().min(0).max(100).optional() }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, c.req.param("id"));
   const { scoreThreshold, pipeline } = body;
   await setPipeline(c.env.DB, ws, project.id, JSON.stringify(pipeline));
   const saved = await updateProject(c.env.DB, ws, project.id, { scoreThreshold });
-  return c.json({ pipeline: readPipeline(saved.pipeline_json), scoreThreshold: saved.score_threshold });
+  const rules = projectRulesSchema.safeParse(JSON.parse(saved.rules_json));
+  const problems = rules.success ? pipelineProblems(readPipeline(saved.pipeline_json), rules.data) : [];
+  return c.json({ pipeline: readPipeline(saved.pipeline_json), scoreThreshold: saved.score_threshold, problems });
+});
+
+// Checks a pipeline without saving it: schema errors, then what would stop a run
+// (the same ready check the editor shows). Give a project to check its settings too.
+api.post("/pipeline/validate", async (c) => {
+  const body = (await c.req.json().catch(() => ({}))) as { pipeline?: unknown; project?: unknown };
+  const parsed = pipelineSchema.safeParse(body.pipeline);
+  if (!parsed.success) return c.json({ ok: false, errors: z.prettifyError(parsed.error), problems: [] });
+  let themes: string[] = ["(any)"];
+  if (typeof body.project === "string" && body.project) {
+    const project = await projectBy(c.env.DB, c.get("workspaceId"), body.project);
+    const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
+    themes = rules.success ? rules.data.themes : [];
+  }
+  const problems = pipelineProblems(parsed.data, { themes });
+  return c.json({ ok: problems.length === 0, errors: null, problems, pipeline: parsed.data });
 });
 
 const listQuery = z.object({
@@ -72,12 +97,15 @@ api.post("/posts/:id/transition", async (c) => {
   const body = parse(transitionBody, await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const current = await getPost(c.env.DB, ws, c.req.param("id"));
+  if (c.get("actor") === "agent" && AGENT_FORBIDDEN.includes(body.to)) {
+    throw new ApiError(403, "owner_only", `Only you can move a post to ${body.to}, in the app`);
+  }
   if (current?.stage === "scheduled" && body.to === "approved") {
     // Unschedule deletes the post from the scheduler first, then puts it back in review.
     const scheduler = await schedulerFor(c.env, ws);
     return c.json({ post: await unschedule(c.env, ws, current.id, body.version, scheduler) });
   }
-  const post = await transition(c.env.DB, { workspaceId: ws, postId: c.req.param("id"), actor: "me", ...body });
+  const post = await transition(c.env.DB, { workspaceId: ws, postId: c.req.param("id"), actor: "me", via: viaOf(c), ...body });
   return c.json({ post });
 });
 
@@ -133,7 +161,7 @@ api.post("/runs", async (c) => {
     projectId = project.id;
     if (body.kind === "create") payload = runPayload(project, { count: body.count, focus: body.focus });
   }
-  const run = await startRun(c.env, { workspaceId: ws, projectId, kind: body.kind, requestedBy: "me", payload });
+  const run = await startRun(c.env, { workspaceId: ws, projectId, kind: body.kind, requestedBy: c.get("actor") === "agent" ? viaOf(c)! : "me", payload });
   return c.json({ run }, 201);
 });
 
@@ -158,7 +186,7 @@ api.post("/runs/:id/retry", async (c) => {
     if (!input.postId) throw new ApiError(400, "invalid_input", "This run has no post");
     payload = { postId: input.postId };
   }
-  const run = await startRun(c.env, { workspaceId: ws, projectId: old.project_id, kind: old.kind, requestedBy: "me", payload: { ...payload, retryOf: old.id } });
+  const run = await startRun(c.env, { workspaceId: ws, projectId: old.project_id, kind: old.kind, requestedBy: c.get("actor") === "agent" ? viaOf(c)! : "me", payload: { ...payload, retryOf: old.id } });
   return c.json({ run }, 201);
 });
 

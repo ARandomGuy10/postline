@@ -25,6 +25,13 @@ export const PRE_SCHEDULER: readonly Stage[] = ["research", "draft", "scored", "
 /** Stages a routine may ever write. Approved, scheduled and posted are never reachable by a routine. */
 export const ROUTINE_STAGES: readonly Stage[] = ["research", "draft", "scored"];
 
+/**
+ * Stages the owner's agents (agent tokens, MCP) may never move a post to.
+ * Approving is what sends a post towards the public, so it stays a click in the app.
+ * Agents act as "me" otherwise; post_events.via records which token did it.
+ */
+export const AGENT_FORBIDDEN: readonly Stage[] = ["approved", "scheduled", "posted"];
+
 export interface Transition {
   from: Stage | null; // null = creating a new post
   to: Stage;
