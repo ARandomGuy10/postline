@@ -111,9 +111,13 @@ sequenceDiagram
 
 All scheduler calls live in `apps/api/src/scheduler/`. Each adapter (`buffer.ts`, `postiz.ts`) implements the `Scheduler` interface in `types.ts`, and `schedulerFor()` in `index.ts` picks one from workspace settings. Nothing else in the code knows which scheduler is used, and the UI only says "Scheduler" (except on its settings screen). Direct posting through platform APIs will be another adapter.
 
+## Media storage
+
+Images and video on posts live in an R2 bucket bound as `MEDIA`. Only `lib/media-store.ts` talks to R2, behind a `MediaStore` interface (put, get, delete; never list, which is billable). `lib/media.ts` holds the rules: type and size checks, a free-tier guard, serving and pruning. The guard keeps a per-workspace counter in `media_usage` (stored bytes, and this UTC month's Class A writes and Class B reads): an upload reserves its bytes and one write with a conditional `UPDATE` in the same D1 batch, so two uploads at once can't both pass the cap, and a failed write gives its bytes back. Files are served at `/media/<id>/<token>` (public, so the scheduler can fetch them; the 128-bit token is the lock), cached at the edge and in the browser for a year, and only a cache miss reads R2 and counts. Range requests work for video. The hourly cron deletes files on posts posted or archived over 30 days ago (deletes are free).
+
 ## Data
 
-D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0009`). Main tables:
+D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0013`). Main tables:
 
 | Table | Holds |
 | --- | --- |
@@ -121,7 +125,8 @@ D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0009`). Main t
 | `projects` | Each project: rules (voice, themes, guardrails), pipeline, score bar |
 | `social_accounts` | Accounts per project and their scheduler channel |
 | `posts`, `post_events` | Posts with stage, version, score, research, scheduler id, send error; every stage move |
-| `media`, `metrics`, `learnings` | Attached media, post metrics, weekly learnings |
+| `media`, `media_usage` | Files on posts (R2 key, size, token) and the free-tier counter |
+| `metrics`, `learnings` | Post metrics, weekly learnings |
 | `runs`, `run_events` | Research runs and their live log, including the step each event belongs to |
 | `agent_tokens` | Agent tokens, stored as SHA-256 hashes |
 

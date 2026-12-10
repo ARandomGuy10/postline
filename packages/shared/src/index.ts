@@ -7,3 +7,4 @@ export * from "./coverage";
 export * from "./pipeline";
 export * from "./slop";
 export * from "./skills";
+export * from "./media";

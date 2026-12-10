@@ -1,4 +1,5 @@
-import type { Pipeline, RunnerInventory, Platform, ProjectRules, Skill, Stage } from "@postline/shared";
+import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, ProjectRules, Skill, Stage } from "@postline/shared";
+export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
   workspace: { name: string };
@@ -65,7 +66,7 @@ export interface Post {
 export interface SchedulerChannel { id: string; platform: string; name: string; connected: boolean }
 export interface Account { id: string; project_id: string; platform: Platform; handle: string; scheduler_channel_id: string | null }
 export interface PostEvent { id: string; from_stage: Stage | null; to_stage: Stage; actor: "me" | "routine" | "system"; note: string | null; at: string }
-export interface Media { id: string; public_url: string; mime: string; width: number | null; height: number | null }
+export interface Media { id: string; post_id: string; public_url: string; mime: string; bytes: number; width: number | null; height: number | null; duration_s: number | null; created_at: string }
 
 export interface Run {
   id: string;
@@ -214,6 +215,8 @@ export const api = {
   saveAutoSend: (on: boolean) => request<WorkspaceConfig>("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on }) }),
   saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
+  mediaUsage: () => request<MediaUsage>("/api/media/usage"),
+  saveMediaStopAt: (stopAt: MediaStopAt) => request<MediaUsage>("/api/settings/media", { method: "PUT", body: JSON.stringify({ stopAt }) }),
   agentTokens: () => request<{ tokens: AgentToken[] }>("/api/agent-tokens"),
   createAgentToken: (name: string) => request<{ token: AgentToken; secret: string }>("/api/agent-tokens", { method: "POST", body: JSON.stringify({ name }) }),
   revokeAgentToken: (id: string) => request<void>(`/api/agent-tokens/${id}`, { method: "DELETE" }),

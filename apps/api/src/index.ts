@@ -8,10 +8,18 @@ import { oauth, oauthApi } from "./routes/oauth";
 import { cron } from "./cron";
 import { mountMcp } from "./mcp/server";
 import { ApiError } from "./lib/errors";
+import { serveMedia } from "./lib/media";
 
 const app = new Hono<AppEnv>();
 
 app.get("/health", (c) => c.json({ ok: true }));
+// Media files, public by address so the scheduler can download them (the token
+// in the path is the lock). Needs an Access Bypass for /media/*: docs/SETUP.md.
+app.get("/media/:id/:token", (c) => {
+  let ctx: ExecutionContext | undefined;
+  try { ctx = c.executionCtx as ExecutionContext; } catch { ctx = undefined; }
+  return serveMedia(c.env, c.req.raw, c.req.param("id"), c.req.param("token"), ctx);
+});
 app.route("/api", views);
 app.route("/api", api);
 app.route("/api", setup);

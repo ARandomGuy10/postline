@@ -5,6 +5,7 @@ import type { Env } from "./env";
 import { daysCovered, projectBy, scheduledProjects } from "./db/projects";
 import { createRunSince, startRun, timeOutStaleRuns } from "./db/runs";
 import { pruneOAuth } from "./db/oauth";
+import { pruneMedia } from "./lib/media";
 
 // Hourly (minute 7). Times out runs nobody picked up, then starts the research
 // runs whose project schedule is due this hour, or whose calendar has fewer
@@ -16,6 +17,8 @@ export async function cron(env: Env, now = new Date()): Promise<void> {
   await startScheduledRuns(env, now);
   await runOutboxes(env).catch((err) => console.log(JSON.stringify({ event: "outbox_failed", reason: err instanceof Error ? err.message : String(err) })));
   await pruneOAuth(env.DB, now).catch(() => undefined);
+  const pruned = await pruneMedia(env, now).catch(() => 0);
+  if (pruned) console.log(JSON.stringify({ event: "media_pruned", count: pruned }));
 }
 
 export async function startScheduledRuns(env: Env, now = new Date()): Promise<number> {

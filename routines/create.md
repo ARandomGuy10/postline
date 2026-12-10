@@ -48,7 +48,7 @@ Errors come back as `{ "error": { "code", "message" } }`. A 409 `version_conflic
    - At most `rules.hashtags.max` hashtags.
    - When `notes` has any, build posts on them first: keep the owner's take and details, and never invent experiences, results or opinions the notes don't contain.
    - Never invent endorsements, quotes from real people, user counts, reviews, or results. Never promise returns or give financial advice. Never break anything in `rules.banned`.
-   - Visuals (until media upload is available): describe the intended visual in `research.notes` in the style given by `rules.visuals`. Never use real user data.
+   - Visuals: describe the intended visual in `research.notes` in the style given by `rules.visuals`. Never use real user data. When a plan step made the image or video as a file, attach it to the post: `POST /agent/posts/{id}/media` with the raw file as the body (`Content-Type: image/png`, `image/jpeg`, `image/webp`, `image/gif`, `video/mp4`, `video/quicktime` or `video/webm`; `curl --data-binary @file`), or JSON `{ "url": "https://..." }` for a file a tool hosts. Optional `?width=&height=&durationS=`. A 507 `media_limit` means storage is full for the month: keep the post without the file and say so in `research.notes`.
 
 6. **Score each draft** with `POST /agent/posts/{id}/score`:
 
