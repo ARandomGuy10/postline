@@ -192,6 +192,10 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 | --- | --- |
 | ![Step library](screens/step-library.jpg) | ![Pipelines on a phone](screens/pipelines-phone.jpg) |
 
+The step inspector shows shared project settings read-only, as a list: each theme on its own row (a trailing "(e.g. ...)" shows as a quieter line under it) and each banned claim under **Never say**. Change them in Project settings.
+
+![Themes in the step inspector](screens/step-themes.jpg)
+
 ### Studio: Notes
 
 **Where:** Studio > **Notes**.
@@ -274,9 +278,10 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 **Where:** Settings > **Scheduler and AI** > Scheduler.
 
-**What it does:** connect Buffer or Postiz with an API key (the key is encrypted and never shown again). Once **Send approved posts** is on, the hourly job sends approved posts into your scheduler's queue, so they go out at the posting times you already set there. When the scheduler reports a post as sent, Postline marks it Posted with its link.
+**What it does:** connect Buffer or Postiz with an API key (the key is encrypted and never shown again). Once **Send approved posts automatically** is on, the hourly job sends approved posts into your scheduler's queue, so they go out at the posting times you already set there. When the scheduler reports a post as sent, Postline marks it Posted with its link.
 
-- Off by default. Until you switch it on, Today tells you how many approved posts are waiting.
+- Off by default. While it's off, approved posts wait in Postline and nothing reaches your scheduler; Today tells you how many are waiting. The text under the switch says which state you're in.
+- **Save** stays greyed out until you change the scheduler, its address or its key (same for the Claude settings), so you can see at a glance that nothing is unsaved.
 - If the scheduler refuses a post, it stays approved, Today shows the reason, and it's retried next hour.
 - Threads and image or video posts without media stay approved for now.
 

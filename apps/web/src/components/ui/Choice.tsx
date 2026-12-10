@@ -11,6 +11,20 @@ export function Switch({ checked, onChange, label }: { checked: boolean; onChang
   );
 }
 
+/** A setting that is on or off: what it does on the left (the text changes with its state), the switch on the right. */
+export function SwitchRow({ title, desc, checked, onChange }: { title: string; desc: ReactNode; checked: boolean; onChange: (v: boolean) => void }) {
+  const id = useId();
+  return (
+    <div className="pl-swrow">
+      <span className="pl-swrow__text">
+        <span id={id} className="pl-setg__title">{title}</span>
+        <span className="pl-swrow__desc">{desc}</span>
+      </span>
+      <Switch checked={checked} onChange={onChange} label={title} />
+    </div>
+  );
+}
+
 type Swatch<T extends string> = { id: T; label: string };
 
 /** One appearance setting: a name, a short hint on the right, and its control below. */

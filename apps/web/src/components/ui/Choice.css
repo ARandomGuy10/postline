@@ -17,6 +17,9 @@
 .pl-setg { display: grid; gap: var(--space-3); }
 .pl-setg__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .pl-setg__title { font-weight: var(--weight-bold); }
+.pl-swrow { display: flex; align-items: center; justify-content: space-between; gap: var(--space-4); }
+.pl-swrow__text { display: grid; gap: 4px; min-width: 0; }
+.pl-swrow__desc { color: var(--text-sub); font-size: var(--text-sm); line-height: 1.45; max-width: 52ch; }
 .pl-setg__hint { color: var(--text-faint); font-size: var(--text-sm); text-align: right; }
 
 /* Miniature app frame, used by scene tiles and the appearance preview */

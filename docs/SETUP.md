@@ -100,7 +100,7 @@ Pipelines save images and video onto drafts in a Cloudflare R2 bucket. Postline 
 
 ### Switch on sending
 
-Settings > Scheduler and AI > **Send approved posts**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
+Settings > Scheduler and AI > **Send approved posts automatically**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
 
 ## Updating
 

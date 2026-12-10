@@ -131,3 +131,26 @@ export function BrandMark() {
 export function SectionLabel({ children }: { children: ReactNode }) {
   return <h3 className="pl-label">{children}</h3>;
 }
+
+/** Splits "Title (example, example)" into the title and its trailing note, so long list items read in two weights. */
+function splitNote(item: string): [string, string | null] {
+  const m = /^(.+?)\s*\((.+)\)$/.exec(item.trim());
+  return m ? [m[1]!, m[2]!] : [item.trim(), null];
+}
+
+/** A short read-only list of written items (themes, banned claims), one per row, never run together into a paragraph. */
+export function TextList({ items, label, icon }: { items: string[]; label: string; icon?: IconName }) {
+  return (
+    <ul className="pl-textlist" aria-label={label}>
+      {items.map((item, i) => {
+        const [title, note] = splitNote(item);
+        return (
+          <li key={`${i}-${item}`}>
+            {icon && <Icon name={icon} size={14} />}
+            <span>{title}{note && <small>{note}</small>}</span>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
