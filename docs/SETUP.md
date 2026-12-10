@@ -80,7 +80,13 @@ Then follow `routines/README.md` (claude.ai routines) or `runner/README.md` (you
 
 ### Let your own agent in (MCP)
 
-To talk to Postline from the Claude app on your phone: add an Access **Bypass** application for `<your-host>/mcp`, `/.well-known/*`, `/oauth/register` and `/oauth/token`, then Settings > Agents > Connect and paste the address into Claude's Add custom connector. Keep the rest (including `/oauth/authorize`) behind your login. The Worker still checks a token on every call. Steps in `docs/MCP.md`.
+To talk to Postline from the Claude app on your phone (about 5 minutes, once):
+
+1. Cloudflare: add a second Access application with a **Bypass** policy for four paths on your address: `/mcp`, `/.well-known/*`, `/oauth/register`, `/oauth/token`. Exact clicks and gotchas: [MCP.md, "Let Claude's servers reach Postline"](MCP.md#let-claudes-servers-reach-postline-cloudflare-access). Leave your main application alone.
+2. Postline: Settings > Agents > **Connect**, copy the address.
+3. Claude (web or desktop): Settings > Connectors > **Add custom connector**, name it Postline, paste the address, **Connect**, then **Allow** on the Postline page. It shows up in the Claude phone app too.
+
+Postline still checks a key on every call, and only you can hand one out (the Allow page stays behind your login). Why that's safe and how to check it: [MCP.md](MCP.md#is-it-safe-that-anyone-can-reach-mcp).
 
 ### Switch on sending
 
@@ -120,3 +126,4 @@ Locally there's no Access login: the dashboard sends `x-dev-actor: me`, and you 
 | Approved posts don't move | Sending is off, or the account isn't matched to a scheduler channel | Today says which; Settings > Scheduler and AI |
 | Agents get a login page | `/mcp` is behind Access | Add the Bypass application (step 7) |
 | Claude says it couldn't reach the MCP server, or the connector won't sign in | `/.well-known/*`, `/oauth/register` or `/oauth/token` are behind Access | Add them to the Bypass application (step 7) |
+| Connecting Claude never asked for the Cloudflare email code | You were already logged in (Access sessions last a week) | Normal. To test the full flow, open the logout links in MCP.md, then reconnect |
