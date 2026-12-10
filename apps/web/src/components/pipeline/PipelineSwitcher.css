@@ -1,0 +1,34 @@
+/* Studio > Pipelines: one card per pipeline of the project, the selected one lit. */
+.pl-psw { display: flex; gap: var(--space-3); overflow-x: auto; padding: 2px; scrollbar-width: none; }
+.pl-psw::-webkit-scrollbar { display: none; }
+.pl-psw__card, .pl-psw__add {
+  flex: 0 0 auto; border-radius: var(--radius-card); font: inherit; color: var(--text); cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+}
+.pl-psw__card {
+  display: grid; gap: 4px; width: 248px; padding: var(--space-3) var(--space-4); text-align: left;
+  border: 0; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border);
+}
+.pl-psw__card:hover { background: var(--surface-alt); }
+.pl-psw__card[aria-selected="true"] { background: var(--surface-alt); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.pl-psw__card:focus-visible, .pl-psw__add:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus); }
+.pl-psw__card b { font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-psw__when { font-size: var(--text-sm); color: var(--text-sub); font-variant-numeric: tabular-nums; }
+.pl-psw__state { display: flex; min-width: 0; white-space: nowrap; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--caution); font-variant-numeric: tabular-nums; }
+.pl-psw__state svg { flex: none; }
+.pl-psw__state span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pl-psw__state[data-ok="true"] { color: var(--positive); }
+.pl-psw__add {
+  display: inline-flex; align-items: center; justify-content: center; gap: var(--space-2); min-width: 156px; padding: 0 var(--space-4);
+  border: 1px dashed var(--border); background: transparent; font-weight: var(--weight-medium);
+}
+.pl-psw__add:hover:not(:disabled) { background: var(--surface-alt); }
+.pl-psw__add:disabled { opacity: 0.5; cursor: not-allowed; }
+.pl-psw__form { display: grid; gap: var(--space-5); }
+.pl-psw__note { margin: 0; font-size: var(--text-sm); color: var(--text-sub); }
+@media (max-width: 600px) {
+  .pl-psw__card { width: 176px; }
+  .pl-psw__when { display: none; }
+  .pl-psw__add { min-width: 52px; padding: 0 var(--space-3); font-size: 0; }
+  .pl-psw__add svg { width: 20px; height: 20px; }
+}

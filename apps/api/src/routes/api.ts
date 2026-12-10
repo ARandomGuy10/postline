@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, newPipelineId, pipelineSchema, PIPELINES_MAX, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -66,7 +66,8 @@ api.post("/projects/:id/pipelines", async (c) => {
   if (all.length >= PIPELINES_MAX) throw new ApiError(409, "too_many_pipelines", `A project can have ${PIPELINES_MAX} pipelines`);
   const source = body.copyOf ? all.find((p) => p.id === body.copyOf) : undefined;
   if (body.copyOf && !source) throw notFound("Pipeline");
-  const template = TEMPLATES.find((t) => t.id === (body.template ?? "basic"));
+  // "empty" keeps only Your review and Schedule, for a pipeline the owner builds from scratch.
+  const template = body.template === "empty" ? { id: "empty", steps: emptySteps() } : TEMPLATES.find((t) => t.id === (body.template ?? "basic"));
   if (!source && !template) throw new ApiError(400, "invalid_input", "Unknown template");
   const pipeline: Pipeline = {
     ...(source ?? { template: template!.id, keepDays: 0, steps: template!.steps }),

@@ -157,18 +157,22 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 | --- | --- |
 | ![Live steps](screens/live-steps.jpg) | ![Retry a run](screens/retry-run.jpg) |
 
-### Studio: Pipeline
+### Studio: Pipelines
 
-**Where:** Studio > **Pipeline**.
+**Where:** Studio > **Pipelines**.
 
-**What it does:** the steps a research run follows, top to bottom. Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order.
+**What it does:** the steps a research run follows, top to bottom. Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order. A project can have up to 10 pipelines, say **Posts** for text and image posts and **Reels** for short videos, each with its own steps and schedule. Voice, themes, accounts, guardrails and the score bar stay in project settings and are shared by all of them.
 
 **How to use it:**
+
+- **Pick a pipeline** from the cards above the editor. Each card shows when it starts and whether it's ready. Two pipelines of one project can run at the same time.
+- **New pipeline:** name it and start **empty** (only Your review and Schedule), from **a copy** of one you have, or from **a template**. A new pipeline starts with its schedule off. **... > Duplicate pipeline** and **Delete pipeline** are in the menu; a project keeps at least one, and deleting one keeps its posts and runs.
 
 - **Turn steps on or off** with the switch (on shows a check), **drag** by the handle on the left to reorder, tap a step to edit its settings on the right (for example searches per run, how fresh, sites to prefer or skip).
 - **What Claude does** (every Claude step): the step's prompt, in a box you can edit. Your version replaces the default for that step; **Reset to default** brings it back. For steps whose prompt is built from their settings (Web research, Watch accounts, From a link, Pick angles, Write drafts, Score), your version stops following those settings, and the panel says so.
 - **From your notes** explains itself in the panel: you jot a note in the Notes tab, the next run gives it a post angle, and the note shows as used. It also says how many new notes the next run will get, with a link to Notes.
-- **Add a step** from a library of 16 plus a Custom step:
+- **Your own step:** describe in your own words what Claude does, and what it **hands to the next step** ("5 questions, each with the thread it came from"). The next step starts from that, so a step you invent fits anywhere. Every Claude step has the same **Hands on** box.
+- **Add a step** from a library of 16 plus Your own step:
   - Research: Web research, Trend scan, Watch accounts, From a link
   - Plan: Pick angles, Fill the calendar
   - Write: Write drafts, Repurpose, Visual brief, Video script
@@ -180,9 +184,13 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 - **Test with 1 draft** for a cheap trial, **Run now** for a full run.
 - **... > Copy as JSON / Paste a pipeline** so another Claude can build a pipeline for you (see `docs/PIPELINE.md`).
 
-| Pipeline | Step library |
+| Pipelines | New pipeline |
 | --- | --- |
-| ![Pipeline](screens/studio-pipeline.jpg) | ![Step library](screens/step-library.jpg) |
+| ![Pipelines](screens/studio-pipeline.jpg) | ![New pipeline](screens/new-pipeline.jpg) |
+
+| Step library | On a phone |
+| --- | --- |
+| ![Step library](screens/step-library.jpg) | ![Pipelines on a phone](screens/pipelines-phone.jpg) |
 
 ### Studio: Notes
 
@@ -239,7 +247,7 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 **Where:** the **+** top right, or Run research on the Board, or Run now in Studio.
 
-**What it does:** pick a project, how many ideas (3, 6, 10), and an optional focus ("tax season", "launch week"). Claude starts right away.
+**What it does:** pick a project (and which of its pipelines, when it has several), how many ideas (3, 6, 10), and an optional focus ("tax season", "launch week"). Claude starts right away.
 
 ![New ideas](screens/new-ideas.jpg)
 

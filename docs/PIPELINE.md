@@ -36,7 +36,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - At most 20 steps; step ids are unique, lowercase letters, digits and dashes.
 - A run won't start while a step needs filling in: Web research or Trend scan
   with no themes in project settings, Watch accounts with no handles, From a
-  link with no link, a Custom step with no instructions, or a format mix that
+  link with no link, Your own step (`custom`) with no instructions, or a format mix that
   doesn't add up to the drafts per run.
 - Runs can only write research, drafts and scores. Approving, scheduling and
   posting stay with the owner, whatever a step's prompt says.
@@ -73,6 +73,13 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - `cfg.brief` (any Claude step but `custom`): the owner's own version of the
   step's prompt. When set it replaces the default prompt (which is built from
   the step's type and settings); leave it out to use the default.
+- `cfg.handoff` (any Claude step, up to 300 characters): what the step hands
+  to the next one, like "5 questions, each with the thread it came from". The
+  plan adds "Hand on to the next step: ..." to that step and "Start from what
+  step N handed on." to the next Claude step. This is how a freeform step
+  (`custom`, shown as "Your own step") fits anywhere in a pipeline: a run is one
+  Claude session, so everything earlier is in its context, and the handoff
+  says which part the next step builds on.
 
 ## Step types
 
@@ -96,7 +103,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `critic` Second opinion | Claude | none | |
 | `review` Your review | You | | |
 | `schedule` Schedule | Postline | | `spread` next/daily/gaps |
-| `custom` Custom step | Claude | search, read, postline until changed | |
+| `custom` Your own step | Claude | search, read, postline until changed | `handoff` |
 
 ## Your notes
 
@@ -181,6 +188,7 @@ link) and `evergreen` (Evergreen series). Every new project starts from
   pipeline. A 400 lists what's wrong.
 - `POST /api/projects/{id}/pipelines` with `{ "name": "Reels", "template": "trends" }`
   or `{ "name": "Reels", "copyOf": "main" }` adds a pipeline, with its schedule off.
+  `"template": "empty"` starts with only Your review and Schedule, to build step by step.
 - `DELETE /api/projects/{id}/pipelines/{pipelineId}` removes one; a project keeps at least one.
 - `POST /api/runs` with `{ "kind": "create", "projectId": "...", "pipelineId": "reels", "count": 1 }`
   starts a test run with one draft; leave `count` out for the pipeline's own and

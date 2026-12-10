@@ -101,6 +101,16 @@ describe("pipeline", () => {
     expect(pipelineProblems(none, { themes: ["x"] }).map((x) => x.message)).toContain("Pick the connectors this step may use, or turn connectors off");
   });
 
+  it("hands a step's output to the next Claude step, so a freeform step fits anywhere", () => {
+    const own = step("custom", "own", { instructions: "Find the 5 most asked questions on Reddit about my themes", cfg: { handoff: "5 questions, each with its thread" } });
+    const p = { ...DEFAULT_PIPELINE, steps: [own, ...DEFAULT_PIPELINE.steps.filter((s) => s.type !== "notes" && s.type !== "web")] };
+    expect(pipelineSchema.safeParse(p).success).toBe(true);
+    const lines = compilePlan(p, 70).split("\n");
+    expect(lines[0]).toContain("Hand on to the next step: 5 questions, each with its thread.");
+    expect(lines[1]).toContain("Start from what step 1 handed on.");
+    expect(lines[2]).not.toContain("handed on");
+  });
+
   it("finds the next due hour, or none", () => {
     const p = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["thu" as const], hour: 8 } };
     // Mon 7 Dec 2026, 10:30 UTC; Thursday 08:00 in Amsterdam (UTC+1) is 07:00 UTC.

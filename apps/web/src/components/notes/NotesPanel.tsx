@@ -34,7 +34,7 @@ export function NotesPanel({ project, onEditPipeline }: { project: Project; onEd
     onSettled: refresh,
   });
   const remove = useMutation({ mutationFn: api.deleteNote, onSuccess: () => toast("Note deleted"), onError: (e) => toast(e.message, { error: true }), onSettled: refresh });
-  const hasStep = project.pipeline.steps.some((s) => s.type === "notes" && s.on);
+  const hasStep = project.pipelines.some((p) => p.steps.some((s) => s.type === "notes" && s.on));
   const pick = (s: NoteStatus) => { setStatus(s); setPage(1); };
 
   return (

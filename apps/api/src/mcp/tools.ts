@@ -205,7 +205,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_pipeline_schema",
     title: "Pipeline schema",
-    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). Read this before building a pipeline.",
+    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). A custom step is a freeform step: instructions says what Claude does; on any Claude step, cfg.handoff says what it hands to the next step, which then starts from it. Read this before building a pipeline.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/pipeline/schema"),
@@ -241,7 +241,7 @@ export const TOOLS: Tool[] = [
   {
     name: "create_pipeline",
     title: "Add a pipeline",
-    description: "Adds a pipeline to a project, for example one for reels next to one for text posts. Starts from a template (get_pipeline_schema lists them; basic by default) or a copy of one of the project's pipelines. It has no schedule until you save one.",
+    description: "Adds a pipeline to a project, for example one for reels next to one for text posts. Starts from a template (get_pipeline_schema lists them; basic by default; empty keeps only Your review and Schedule, for building it step by step) or a copy of one of the project's pipelines. It has no schedule until you save one.",
     input: z.object({ project, name: z.string().min(1).max(60), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional().describe("Id of a pipeline to copy") }),
     run: (a, api) => api("POST", `/api/projects/${enc(String(a.project))}/pipelines`, { name: a.name, template: a.template, copyOf: a.copyOf }),
   },

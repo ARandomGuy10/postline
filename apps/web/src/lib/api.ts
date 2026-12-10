@@ -37,7 +37,10 @@ export interface Project {
   accent: string;
   score_threshold: number;
   rules: ProjectRules;
+  /** The first of `pipelines`. */
   pipeline: Pipeline;
+  /** Every pipeline of the project, in order; each has its own steps and schedule. */
+  pipelines: Pipeline[];
 }
 
 export interface Post {
@@ -198,7 +201,10 @@ export const api = {
   updateProject: (id: string, body: { name?: string; rules?: ProjectRules; scoreThreshold?: number; accent?: string }) =>
     request<{ project: Project }>(`/api/projects/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   savePipeline: (id: string, body: { pipeline: Pipeline; scoreThreshold: number }) =>
-    request<{ pipeline: Pipeline; scoreThreshold: number }>(`/api/projects/${id}/pipeline`, { method: "PUT", body: JSON.stringify(body) }),
+    request<{ pipeline: Pipeline; pipelines: Pipeline[]; scoreThreshold: number }>(`/api/projects/${id}/pipeline`, { method: "PUT", body: JSON.stringify(body) }),
+  createPipeline: (id: string, body: { name: string; template?: string; copyOf?: string }) =>
+    request<{ pipeline: Pipeline; pipelines: Pipeline[] }>(`/api/projects/${id}/pipelines`, { method: "POST", body: JSON.stringify(body) }),
+  deletePipeline: (id: string, pipelineId: string) => request<{ ok: true; pipelines: Pipeline[] }>(`/api/projects/${id}/pipelines/${pipelineId}`, { method: "DELETE" }),
   archiveProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>
     request<{ account: Account }>(`/api/projects/${projectId}/accounts`, { method: "POST", body: JSON.stringify(body) }),
@@ -221,6 +227,6 @@ export const api = {
   answerConnect: (v: { id: string; allow: boolean }) => request<{ redirect: string }>(`/api/oauth/requests/${v.id}/${v.allow ? "approve" : "deny"}`, { method: "POST" }),
   retryRun: (v: { id: string; note?: string }) =>
     request<{ run: Run }>(`/api/runs/${v.id}/retry`, { method: "POST", body: JSON.stringify({ note: v.note || undefined }) }),
-  startRun: (body: { kind: "create"; projectId: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>
+  startRun: (body: { kind: "create"; projectId: string; pipelineId?: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>
     request<{ run: Run }>("/api/runs", { method: "POST", body: JSON.stringify(body) }),
 };

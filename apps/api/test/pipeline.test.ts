@@ -106,6 +106,22 @@ describe("several pipelines per project", () => {
     expect((await add({ name: "X", copyOf: "nope" })).status).toBe(404);
   });
 
+  it("starts an empty one with only your review and schedule", async () => {
+    const out = (await (await add({ name: "Reels", template: "empty" })).json()) as Out;
+    expect(out.pipeline.steps.map((s) => s.type)).toEqual(["review", "schedule"]);
+    expect(out.pipeline.template).toBe("empty");
+  });
+
+  it("names the pipeline that isn't ready on Today, and links to it", async () => {
+    await save(pipeline);
+    await add({ name: "Reels", template: "empty" });
+    type Need = { kind: string; title: string; href: string };
+    const { needs } = (await (await call(`/api/today?project=${NWT}`)).json()) as { needs: Need[] };
+    const need = needs.find((n) => n.kind === "pipeline_not_ready")!;
+    expect(need.title).toContain("Reels");
+    expect(need.href).toContain("pipeline=reels");
+  });
+
   it("removes one, but never the last", async () => {
     await add({ name: "Reels" });
     const del = (id: string) => call(`/api/projects/${NWT}/pipelines/${id}`, { method: "DELETE" });

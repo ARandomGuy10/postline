@@ -16,6 +16,8 @@
 .pl-run a { display: inline-flex; align-items: center; gap: 4px; color: var(--text-sub); }
 @media (max-width: 900px) { .pl-panel { grid-template-columns: minmax(0, 1fr); gap: var(--space-5); padding: var(--space-4); } }
 .pl-studio__live { display: grid; gap: var(--space-5); }
+.pl-studio__pipes { display: grid; gap: var(--space-4); }
+.pl-studio__sched { display: block; }
 @media (max-width: 520px) {
   .pl-studio__head .pl-tablist { flex-wrap: nowrap; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
   .pl-studio__head .pl-tablist__tab { padding: 0 var(--space-3); white-space: nowrap; }

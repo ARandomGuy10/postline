@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { draftsPerRun } from "@postline/shared";
+import { draftsPerRun, type Pipeline } from "@postline/shared";
 import { RunPanel } from "../components/run/RunPanel";
 import { RunStage } from "../components/run/RunStage";
 import { RetryRun } from "../components/run/RetryRun";
@@ -27,6 +27,17 @@ const ICON: Record<RunEvent["type"], IconName> = {
  * What happened inside one run, step by step. Opened from a run row or "Watch live" (?runlog=<id>).
  * Research-and-drafts runs open the live view (a visual with the pipeline around it); the others a drawer.
  */
+/** The pipeline a run ran (from what it was started with), else the project's first. */
+function runPipeline(run: Run, pipelines: Pipeline[]): Pipeline {
+  let id: string | undefined;
+  try {
+    id = (JSON.parse(run.input_json ?? "{}") as { pipelineId?: string }).pipelineId;
+  } catch {
+    id = undefined;
+  }
+  return pipelines.find((p) => p.id === id) ?? pipelines[0]!;
+}
+
 export function RunLog() {
   const [id, setId] = useOverlayParam("runlog");
   const q = useRun(id);
@@ -102,7 +113,7 @@ function RunLive({ run, events, posts, onClose, onRetry }: { run: Run; events: R
     return () => window.clearInterval(t);
   }, [going]);
   const view = useMemo(
-    () => deriveRun(run, events, posts, { threshold: project?.score_threshold ?? 70, target: project ? draftsPerRun(project.pipeline) : 6, now }),
+    () => deriveRun(run, events, posts, { threshold: project?.score_threshold ?? 70, target: project ? draftsPerRun(runPipeline(run, project.pipelines)) : 6, now }),
     [run, events, posts, project, now],
   );
   return (

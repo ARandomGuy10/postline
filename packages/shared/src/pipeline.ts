@@ -92,7 +92,7 @@ export const STEP_INFO: Record<StepType, StepInfo> = {
   critic: { kind: "check", name: "Second opinion", desc: "A harsher critic pass that rewrites weak hooks", who: "claude", tools: [] },
   review: { kind: "you", name: "Your review", desc: "You approve, edit, send back or reject", who: "you", unique: true, tools: [] },
   schedule: { kind: "publish", name: "Schedule", desc: "Sends approved posts to your scheduler's free slots", who: "postline", unique: true, tools: [] },
-  custom: { kind: "create", name: "Custom step", desc: "You write what Claude does", who: "claude", tools: ["search", "read", "postline"] },
+  custom: { kind: "create", name: "Your own step", desc: "Describe in your own words what Claude does here", who: "claude", tools: ["search", "read", "postline"] },
 };
 
 const short = z.string().trim().max(120);
@@ -127,6 +127,8 @@ export const stepConfigSchema = z
     skillIds: z.array(skillIdSchema).max(STEP_SKILLS_MAX, `At most ${STEP_SKILLS_MAX} skills per step`),
     // any Claude step but custom: the owner's own version of what Claude does, replacing the default brief
     brief: z.string().trim().max(2000),
+    // any Claude step: what it hands to the next step, like "5 angles, each with its source". The next step starts from it.
+    handoff: z.string().trim().max(300),
   })
   .partial();
 export type StepConfig = z.infer<typeof stepConfigSchema>;
@@ -234,6 +236,9 @@ export const TEMPLATES: Template[] = [
     steps: [step("angles", "angles", { instructions: "Base the angles on the best performers in recentPosted and on learnings, as one connected weekly series." }), step("calendar", "calendar"), step("draft", "draft"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
   },
 ];
+
+/** The two steps every pipeline keeps, for a pipeline started empty (template "empty"). */
+export const emptySteps = (): Step[] => [step("review", "review"), step("schedule", "schedule")];
 
 export const DEFAULT_PIPELINE: Pipeline = {
   id: "main",
@@ -469,12 +474,19 @@ export function runSteps(p: Pipeline): { id: string; type: Step["type"]; name: s
 export function compilePlan(p: Pipeline, bar: number, find: SkillLookup = builtinOnly): string {
   const lines: string[] = [];
   let n = 1;
+  // A step that says what it hands on: the next step is told to start from it, so a freeform step fits anywhere.
+  let handedOn: number | null = null;
   for (const s of p.steps) {
     if (!s.on || STEP_INFO[s.type].who !== "claude") continue;
     const name = s.name || STEP_INFO[s.type].name;
     const extra = s.type !== "custom" && s.instructions ? ` Also: ${s.instructions}` : "";
     const use = toolLine(s) + skillLine(s, find);
-    lines.push(`${n++}. ${name}${use}: ${stepBrief(s, bar)}${extra} [step id: ${s.id}]`);
+    const from = handedOn ? `Start from what step ${handedOn} handed on. ` : "";
+    const handoff = s.cfg.handoff?.trim();
+    const to = handoff ? ` Hand on to the next step: ${handoff}.` : "";
+    lines.push(`${n}. ${name}${use}: ${from}${stepBrief(s, bar)}${extra}${to} [step id: ${s.id}]`);
+    handedOn = handoff ? n : null;
+    n++;
   }
   lines.push(`${n}. Stop there. Postline sends drafts that pass to the owner's review; nothing is posted without the owner.`);
   if (runToolset(p).connectors.length) lines.push("Connectors are for reading and making things only: never use one to post, publish, schedule, send or message anyone.");
