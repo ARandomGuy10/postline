@@ -120,6 +120,7 @@
   --lane-edge: transparent;
   --mask-solid: #000;
   --thumb: #ffffff;
+  --switch-on: var(--accent);  /* a switch that's on; graphite is too close to the white thumb, so it uses green */
   --thumb-ink: #141518;     /* the check on a switch thumb: dark on the white thumb, whatever the accent */
   --island: var(--surface-alt);
   --island-ink: var(--text);
@@ -363,7 +364,7 @@
 [data-accent="violet"] { --accent: var(--acc-violet); --accent-ink: var(--acc-violet-ink); }
 [data-accent="pink"] { --accent: var(--acc-pink); --accent-ink: var(--acc-pink-ink); }
 [data-accent="green"] { --accent: var(--acc-green); --accent-ink: var(--acc-green-ink); }
-[data-accent="graphite"] { --accent: var(--acc-graphite); --accent-ink: var(--acc-graphite-ink); }
+[data-accent="graphite"] { --accent: var(--acc-graphite); --accent-ink: var(--acc-graphite-ink); --switch-on: var(--positive); }
 
 /* Clear glass shows more of the wallpaper. */
 [data-theme="glass-dark"][data-glass="clear"] { --glass-tint: rgba(255, 255, 255, 0.02); }

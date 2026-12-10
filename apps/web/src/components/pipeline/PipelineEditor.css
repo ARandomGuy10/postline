@@ -61,7 +61,7 @@
 .pl-node--loop .pl-node__card { cursor: default; }
 .pl-node--loop .pl-node__sum { white-space: normal; }
 
-.pl-ins { position: relative; height: 22px; display: grid; grid-template-columns: 56px 1fr; align-items: center; padding-left: 26px; }
+.pl-ins { position: relative; height: 36px; display: grid; grid-template-columns: 56px 1fr; align-items: center; padding-left: 26px; }
 .pl-ins button {
   z-index: 1; width: 24px; height: 24px; margin-left: 16px; border: 0; border-radius: 50%; display: grid; place-items: center; cursor: pointer;
   background: var(--surface-alt); color: var(--text-faint); box-shadow: inset 0 0 0 1px var(--border); opacity: 0;
