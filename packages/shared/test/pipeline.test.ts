@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, pipelineProblems, pipelineSchema, readPipeline, standingFocus, step, TEMPLATES } from "../src/pipeline";
+import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -22,6 +22,28 @@ describe("pipeline", () => {
     expect(readPipeline("{bad")).toEqual(DEFAULT_PIPELINE);
     expect(readPipeline(JSON.stringify({ ...on, steps: [] }))).toEqual(DEFAULT_PIPELINE);
     expect(readPipeline(JSON.stringify(on))).toEqual(on);
+  });
+
+  it("reads several pipelines, and an older single save as the only one", () => {
+    const { id: _drop, ...noId } = on;
+    expect(readPipelines(JSON.stringify(noId))).toEqual([{ ...on, id: "main" }]);
+    const reels = { ...on, id: "reels", name: "Reels" };
+    const json = writePipelines([on, reels]);
+    expect(readPipelines(json).map((p) => p.id)).toEqual(["main", "reels"]);
+    expect(readPipeline(json, "reels")).toEqual(reels);
+    expect(readPipeline(json, "gone").id).toBe("main");
+    expect(readPipeline(json).id).toBe("main");
+    // Duplicate ids keep the first; a broken one becomes the default.
+    expect(readPipelines(JSON.stringify({ pipelines: [reels, { ...reels, name: "Dup" }] }))).toEqual([reels]);
+    expect(readPipelines(JSON.stringify({ pipelines: [{ id: "x", steps: [] }] }))).toEqual([DEFAULT_PIPELINE]);
+    expect(pipelineSetSchema.safeParse({ pipelines: [on, on] }).success).toBe(false);
+    expect(pipelineSetSchema.safeParse({ pipelines: [] }).success).toBe(false);
+  });
+
+  it("makes a free pipeline id from a name", () => {
+    expect(newPipelineId("Reels!", [])).toBe("reels");
+    expect(newPipelineId("Reels", ["reels", "reels-2"])).toBe("reels-3");
+    expect(newPipelineId("  ", [])).toBe("pipeline");
   });
 
   it("carries an older save (schedule, drafts, focus) onto the basic steps", () => {

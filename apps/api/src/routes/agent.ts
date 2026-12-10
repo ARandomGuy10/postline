@@ -150,11 +150,11 @@ const runPatch = z.object({
 
 agent.post("/runs", async (c) => {
   // Scheduled runs have no run row yet; they create their own.
-  const body = parse(z.object({ kind: z.enum(["create", "rescore", "weekly"]), projectId: z.string().optional() }), await c.req.json().catch(() => ({})));
+  const body = parse(z.object({ kind: z.enum(["create", "rescore", "weekly"]), projectId: z.string().optional(), pipelineId: z.string().max(40).optional() }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = body.projectId ? await projectBy(c.env.DB, ws, body.projectId) : null;
   // A create run gets the project's draft count, focus and plan, like a run started in the app.
-  const payload = project && body.kind === "create" ? await runPayload(c.env.DB, ws, project) : null;
+  const payload = project && body.kind === "create" ? await runPayload(c.env.DB, ws, project, { pipelineId: body.pipelineId }) : null;
   const run = await createScheduledRun(c.env.DB, ws, body.kind, project?.id ?? null, payload);
   return c.json({ run, input: payload ? { ...payload, runId: run.id } : null }, 201);
 });

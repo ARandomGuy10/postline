@@ -1,7 +1,12 @@
 # Pipelines
 
 A project's pipeline is the list of steps a research run works through, plus
-when it starts on its own. Each step is a short prompt plus the tools Claude
+when it starts on its own. A project can have up to 10 pipelines, for example
+"Posts" for text and image posts and "Reels" for short videos. Each has its own
+id, name, steps and schedule, runs on its own (two pipelines of a project may
+run at the same time, one run per pipeline at a time) and shares the project's
+settings, accounts and score bar. Saves from before several pipelines read as
+one pipeline with id `main`. Each step is a short prompt plus the tools Claude
 may use for it. A run turns the steps that are on into one numbered plan and a
 single Claude session follows it in order.
 
@@ -170,11 +175,16 @@ link) and `evergreen` (Evergreen series). Every new project starts from
 ## API
 
 - `GET /api/pipeline/schema`: JSON Schema, step types, templates.
-- `GET /api/projects`: each project with its `pipeline`.
-- `PUT /api/projects/{id}/pipeline` with `{ "pipeline": {...}, "scoreThreshold": 70 }`.
-  A 400 lists what's wrong.
-- `POST /api/runs` with `{ "kind": "create", "projectId": "...", "count": 1 }`
-  starts a test run with one draft; leave `count` out for the pipeline's own.
+- `GET /api/projects`: each project with its `pipelines` (and `pipeline`, the first).
+- `PUT /api/projects/{id}/pipeline` with `{ "pipeline": {...}, "scoreThreshold": 70 }`
+  saves the pipeline whose `id` matches (`main` when left out); a new id adds a
+  pipeline. A 400 lists what's wrong.
+- `POST /api/projects/{id}/pipelines` with `{ "name": "Reels", "template": "trends" }`
+  or `{ "name": "Reels", "copyOf": "main" }` adds a pipeline, with its schedule off.
+- `DELETE /api/projects/{id}/pipelines/{pipelineId}` removes one; a project keeps at least one.
+- `POST /api/runs` with `{ "kind": "create", "projectId": "...", "pipelineId": "reels", "count": 1 }`
+  starts a test run with one draft; leave `count` out for the pipeline's own and
+  `pipelineId` out for the first pipeline.
 
 These sit behind your Cloudflare Access login. Runs use a separate token that
 can't change pipelines.

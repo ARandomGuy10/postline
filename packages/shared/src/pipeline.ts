@@ -143,8 +143,14 @@ export const stepSchema = z.object({
 });
 export type Step = z.infer<typeof stepSchema>;
 
+/** Pipelines one project may have, for example one for reels and one for text posts. */
+export const PIPELINES_MAX = 10;
+export const pipelineIdSchema = z.string().regex(/^[a-z0-9-]{1,40}$/, "Not a pipeline id");
+
 export const pipelineSchema = z
   .object({
+    /** Stable within the project; runs and the editor point at it. Saves from before several pipelines read as "main". */
+    id: pipelineIdSchema.default("main"),
     name: z.string().trim().min(1).max(60),
     /** Which template the steps started from, for the subtitle only. */
     template: z.string().max(40).default("basic"),
@@ -230,6 +236,7 @@ export const TEMPLATES: Template[] = [
 ];
 
 export const DEFAULT_PIPELINE: Pipeline = {
+  id: "main",
   name: "Research to post",
   template: "basic",
   schedule: { enabled: false, days: ["mon", "thu"], hour: 8 },
@@ -243,26 +250,69 @@ const legacySchema = z.object({
   focus: z.string().trim().max(300),
 });
 
-/** A stored pipeline, or the default when none is saved or it no longer parses. Older saves (schedule, drafts, focus) carry over. */
-export function readPipeline(json: string | null | undefined): Pipeline {
-  if (!json) return DEFAULT_PIPELINE;
+/** What projects.pipeline_json holds since several pipelines: every pipeline of the project, in the owner's order. */
+export const pipelineSetSchema = z
+  .object({ pipelines: z.array(pipelineSchema).min(1).max(PIPELINES_MAX, `At most ${PIPELINES_MAX} pipelines per project`) })
+  .superRefine((v, ctx) => {
+    if (new Set(v.pipelines.map((p) => p.id)).size !== v.pipelines.length) ctx.addIssue({ code: "custom", message: "Pipeline ids must be unique", path: ["pipelines"] });
+  });
+
+/**
+ * Every pipeline of a project. Reads both shapes: `{ pipelines: [...] }`, and
+ * a single pipeline saved before projects could have several (it becomes the only one).
+ * A pipeline that no longer parses falls back to the default, so a project always has one.
+ */
+export function readPipelines(json: string | null | undefined): Pipeline[] {
+  const raw = json ? safeJson(json) : undefined;
+  const set = raw && typeof raw === "object" ? (raw as { pipelines?: unknown }).pipelines : undefined;
+  if (!Array.isArray(set) || !set.length) return [parsePipeline(raw)];
+  const seen = new Set<string>();
+  return set
+    .map(parsePipeline)
+    .filter((p) => !seen.has(p.id) && !!seen.add(p.id))
+    .slice(0, PIPELINES_MAX);
+}
+
+/** One pipeline of a project by id; without an id (or an unknown one), the first. */
+export function readPipeline(json: string | null | undefined, id?: string | null): Pipeline {
+  const all = readPipelines(json);
+  return all.find((p) => p.id === id) ?? all[0]!;
+}
+
+/** The JSON stored in projects.pipeline_json for these pipelines. */
+export const writePipelines = (pipelines: Pipeline[]): string => JSON.stringify({ pipelines });
+
+/** A pipeline id not used yet in this project, from its name: "Reels" -> "reels", "reels-2". */
+export function newPipelineId(name: string, taken: string[]): string {
+  const base = name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 32) || "pipeline";
+  let id = base;
+  for (let n = 2; taken.includes(id); n++) id = `${base}-${n}`;
+  return id;
+}
+
+const safeJson = (json: string): unknown => {
   try {
-    const raw = JSON.parse(json);
-    const r = pipelineSchema.safeParse(raw);
-    if (r.success) return r.data;
-    const old = legacySchema.safeParse(raw);
-    if (!old.success) return DEFAULT_PIPELINE;
-    const { schedule, draftsPerRun: perRun, focus } = old.data;
-    return {
-      ...DEFAULT_PIPELINE,
-      schedule,
-      steps: DEFAULT_PIPELINE.steps.map((s) =>
-        s.type === "draft" ? { ...s, cfg: { ...s.cfg, perRun } } : s.type === "web" ? { ...s, cfg: { ...s.cfg, focus } } : s,
-      ),
-    };
+    return JSON.parse(json);
   } catch {
-    return DEFAULT_PIPELINE;
+    return undefined;
   }
+};
+
+/** A stored pipeline, or the default when it no longer parses. Older saves (schedule, drafts, focus) carry over. */
+function parsePipeline(raw: unknown): Pipeline {
+  if (raw === undefined || raw === null) return DEFAULT_PIPELINE;
+  const r = pipelineSchema.safeParse(raw);
+  if (r.success) return r.data;
+  const old = legacySchema.safeParse(raw);
+  if (!old.success) return DEFAULT_PIPELINE;
+  const { schedule, draftsPerRun: perRun, focus } = old.data;
+  return {
+    ...DEFAULT_PIPELINE,
+    schedule,
+    steps: DEFAULT_PIPELINE.steps.map((s) =>
+      s.type === "draft" ? { ...s, cfg: { ...s.cfg, perRun } } : s.type === "web" ? { ...s, cfg: { ...s.cfg, focus } } : s,
+    ),
+  };
 }
 
 const firstOn = (p: Pipeline, types: StepType[]) => p.steps.find((s) => s.on && types.includes(s.type));

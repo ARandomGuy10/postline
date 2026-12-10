@@ -213,12 +213,13 @@ export const TOOLS: Tool[] = [
   {
     name: "get_pipeline",
     title: "Get pipeline",
-    description: "A project's pipeline (steps, when it starts) and score bar.",
-    input: z.object({ project }),
+    description: "One of a project's pipelines (steps, when it starts), the ids and names of its other pipelines, and the score bar. Without pipeline, the first one.",
+    input: z.object({ project, pipeline: z.string().max(40).optional().describe("Pipeline id, like main or reels") }),
     readOnly: true,
     run: async (a, api) => {
-      const { project: p } = (await api("GET", `/api/projects/${enc(String(a.project))}`)) as { project: { id: string; name: string; pipeline: unknown; score_threshold: number } };
-      return { project: { id: p.id, name: p.name }, pipeline: p.pipeline, scoreThreshold: p.score_threshold };
+      const { project: p } = (await api("GET", `/api/projects/${enc(String(a.project))}`)) as { project: { id: string; name: string; pipelines: { id: string; name: string }[]; score_threshold: number } };
+      const pipeline = p.pipelines.find((x) => x.id === a.pipeline) ?? p.pipelines[0];
+      return { project: { id: p.id, name: p.name }, pipeline, pipelines: p.pipelines.map(({ id, name }) => ({ id, name })), scoreThreshold: p.score_threshold };
     },
   },
   {
@@ -232,9 +233,24 @@ export const TOOLS: Tool[] = [
   {
     name: "save_pipeline",
     title: "Save pipeline",
-    description: "Replaces a project's pipeline (and optionally its score bar). Validate first. The owner's review step is always kept before scheduling.",
+    description: "Replaces one of a project's pipelines, matched by pipeline.id (main when left out; a new id adds a pipeline), and optionally the score bar. Validate first. The owner's review step is always kept before scheduling.",
     input: z.object({ project, pipeline: z.record(z.string(), z.unknown()), scoreThreshold: z.number().int().min(0).max(100).optional() }),
     run: (a, api) => api("PUT", `/api/projects/${enc(String(a.project))}/pipeline`, { pipeline: a.pipeline, scoreThreshold: a.scoreThreshold }),
+  },
+
+  {
+    name: "create_pipeline",
+    title: "Add a pipeline",
+    description: "Adds a pipeline to a project, for example one for reels next to one for text posts. Starts from a template (get_pipeline_schema lists them; basic by default) or a copy of one of the project's pipelines. It has no schedule until you save one.",
+    input: z.object({ project, name: z.string().min(1).max(60), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional().describe("Id of a pipeline to copy") }),
+    run: (a, api) => api("POST", `/api/projects/${enc(String(a.project))}/pipelines`, { name: a.name, template: a.template, copyOf: a.copyOf }),
+  },
+  {
+    name: "delete_pipeline",
+    title: "Remove a pipeline",
+    description: "Removes one of a project's pipelines. Its past runs and drafts stay. A project keeps at least one.",
+    input: z.object({ project, pipeline: z.string().min(1).max(40) }),
+    run: (a, api) => api("DELETE", `/api/projects/${enc(String(a.project))}/pipelines/${enc(String(a.pipeline))}`),
   },
 
   // Runs
@@ -245,11 +261,12 @@ export const TOOLS: Tool[] = [
     input: z.object({
       kind: z.enum(["create", "rescore", "weekly"]),
       project: project.optional().describe("Needed for create; optional for weekly"),
+      pipeline: z.string().max(40).optional().describe("Which of the project's pipelines (create only; the first when left out)"),
       postId: z.string().optional().describe("Needed for rescore"),
       count: z.number().int().min(1).max(12).optional().describe("Drafts to write (create only)"),
       focus: z.string().max(500).optional().describe("A note for Claude for this run only, like 'lean into the new feature'"),
     }),
-    run: (a, api) => api("POST", "/api/runs", { kind: a.kind, projectId: a.project, postId: a.postId, count: a.count, focus: a.focus }),
+    run: (a, api) => api("POST", "/api/runs", { kind: a.kind, projectId: a.project, pipelineId: a.pipeline, postId: a.postId, count: a.count, focus: a.focus }),
   },
   {
     name: "retry_run",
