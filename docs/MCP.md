@@ -14,13 +14,42 @@ Claude Code signs in the same way: `claude mcp add --transport http postline htt
 
 ### Let Claude's servers reach Postline (Cloudflare Access)
 
-Your Postline sits behind Cloudflare Access, which shows a login page to anything without your browser session. Claude's servers have no browser session, so a few paths must skip Access. Zero Trust > Access > Applications > add a self-hosted application with these paths on your host, one policy, action **Bypass**, include **Everyone**:
+Your Postline sits behind Cloudflare Access, which shows a login page to anything without your browser session. Claude's servers have no browser, so four paths must skip that login. You add them as a second, small Access application next to your main one. About 3 minutes, done once.
 
-- `/mcp`
-- `/.well-known/*` (where Claude reads how to sign in)
-- `/oauth/register` and `/oauth/token` (Claude registers itself and swaps the one-time code for a token)
+1. Zero Trust > **Access controls > Applications > Create new application > Self-hosted and private** > Continue.
+2. Under **Public hostnames**, click **Switch to custom input** and type your address with the path, one per row (**Add public hostname** for each new row):
+   - `<your-host>/mcp`
+   - `<your-host>/.well-known/*`
+   - `<your-host>/oauth/register`
+   - `<your-host>/oauth/token`
 
-Keep `/oauth/authorize` and the rest of the app behind your normal Access login: that's where you click Allow, so only you can approve a connection. The Worker still checks a token on every `/mcp` call; without one it answers 401.
+   `<your-host>` is your Postline address without `https://`, such as `postline.you.workers.dev`. On a `workers.dev` address you must use custom input: the domain list only shows domains you own.
+3. Under **Access policies**, click **Create new policy**: name it `postline-sign-in-paths`, Action **Bypass**, Include **Everyone**, Save policy. It's attached to the app straight away.
+4. Click **Create**. The Preview at the bottom should show Everyone > your Bypass policy > the four addresses.
+
+Don't change your main Postline application. `/oauth/authorize` and the rest of the app stay behind your login: that's where you click Allow, so only you can approve a connection.
+
+Gotchas:
+- Use a new application, not "Public path overrides" on your main one. If your main app protects the Worker as a **Workers** destination, overrides need a public hostname there, and the dashboard errors when you add one.
+- A Bypass policy made on the Policies page doesn't show up in an app form that was already open. Create it from inside the app form (step 3), or reload the form.
+
+### Is it safe that anyone can reach /mcp?
+
+Yes. The Bypass only removes Cloudflare's login page in front of those four paths; Postline itself still demands a key:
+
+- `/mcp` without a valid token answers 401 and shows nothing.
+- A token only exists after someone clicks **Allow** on the Postline page, and that page is behind your Cloudflare login. A stranger gets the Cloudflare email-code page and never sees Allow.
+- Registration is open (that's how Claude registers itself), but a registered app can do nothing until you Allow it. Unused registrations are deleted after a day, and at most 500 are kept.
+- Even a connected app can't approve, schedule, post or see keys, and you can revoke it in Settings > Agents.
+
+This is how Notion, Gmail and other Claude connectors work too: the address is public and the sign-in is the lock. For an extra lock, limit the Bypass policy to Anthropic's servers (Include **IP ranges** `160.79.104.0/21` instead of Everyone). Then only the Claude apps can sign in; Claude Code on your computer needs a token instead.
+
+### Check that it needs sign-in
+
+- `curl -i -X POST https://<your-host>/mcp` answers `401` with a `www-authenticate` header and no data.
+- If you didn't see the Cloudflare email code when connecting, that's because you were already logged in (the Access session lasts a week by default). To see the whole flow, open both logout links, then remove and re-add the connector:
+  `https://<your-host>/cdn-cgi/access/logout` and `https://<team>.cloudflareaccess.com/cdn-cgi/access/logout`.
+- Revoke the app in Settings > Agents and ask Claude something: it fails and asks you to connect again.
 
 ## How the sign-in works
 
