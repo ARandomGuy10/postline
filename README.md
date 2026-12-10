@@ -10,7 +10,7 @@ Claude researches, drafts and scores posts for each of your projects. You approv
 
 - **Today** tells you how many days you're covered and what needs you, with one button to start reviewing.
 - **Review** shows one post at a time as it will look, with a score that explains itself. Approve, edit, send back or reject, with keyboard shortcuts and a phone layout.
-- **Studio** lets you build each project's pipeline from steps (web research, trend scan, angles, drafts, fact check, score, guardrails and more), each with the tools Claude may use, and watch runs live.
+- **Studio** lets you build each project's pipelines (say one for posts and one for reels) from steps, including steps you describe in your own words (web research, trend scan, angles, drafts, fact check, score, guardrails and more), each with the tools Claude may use, and watch runs live.
 - **Scheduler outbox** sends only what you approved to your scheduler's queue, every hour.
 - **Bring your own Claude:** an Anthropic API key, claude.ai routines, or Claude Code on your own computer.
 - **Agents:** drive Postline from your own Claude over MCP, without letting it approve or post.

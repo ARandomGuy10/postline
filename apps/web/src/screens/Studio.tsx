@@ -1,10 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { draftsPerRun, standingFocus, type Pipeline, type Weekday } from "@postline/shared";
+import { useCallback, useState, type ReactNode } from "react";
+import { draftsPerRun, standingFocus } from "@postline/shared";
 import { useNavigate, useSearchParams } from "react-router";
 import { NotesPanel } from "../components/notes/NotesPanel";
-import { Button, EmptyState, FoldRow, SectionLabel, Sk, SkLines, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { Button, EmptyState, FoldRow, SectionLabel, Sk, SkLines, Tabs, tabPanelProps, toast, type Tab } from "../components/ui";
 import { PipelineEditor } from "../components/pipeline/PipelineEditor";
 import { ProjectSettings } from "../components/pipeline/ProjectSettings";
+import { PipelineSwitcher, whenText } from "../components/pipeline/PipelineSwitcher";
 import { AgentLine, type AgentNode } from "../components/AgentLine";
 import type { Project, Run, Studio as StudioData } from "../lib/api";
 import { fmtAgo, plural } from "../lib/format";
@@ -15,12 +16,22 @@ import "./Studio.css";
 const RUN_LABEL: Record<Run["kind"], string> = { create: "Research and drafts", rescore: "Score again", weekly: "Weekly results" };
 const STATUS: Record<Run["status"], string> = { requested: "Starting", running: "Running", done: "Done", failed: "Failed" };
 
-function RunRow({ run }: { run: Run }) {
+/** The pipeline a research run ran, from what it was started with, when the project has several. */
+const pipelineName = (run: Run): string | null => {
+  try {
+    return (JSON.parse(run.input_json ?? "{}") as { pipelineName?: string }).pipelineName ?? null;
+  } catch {
+    return null;
+  }
+};
+
+function RunRow({ run, named }: { run: Run; named?: boolean }) {
   const [, openLog] = useOverlayParam("runlog");
+  const label = (named && run.kind === "create" && pipelineName(run)) || RUN_LABEL[run.kind];
   return (
     <div className="pl-run">
       <time dateTime={run.started_at}>{fmtAgo(run.started_at)}</time>
-      <span className="pl-run__what"><b>{RUN_LABEL[run.kind]}, {STATUS[run.status].toLowerCase()}</b>{run.summary ?? run.error ?? ""}</span>
+      <span className="pl-run__what"><b>{label}, {STATUS[run.status].toLowerCase()}</b>{run.summary ?? run.error ?? ""}</span>
       <Button variant="ghost" size="sm" onClick={() => openLog(run.id)}>Steps</Button>
     </div>
   );
@@ -29,11 +40,10 @@ function RunRow({ run }: { run: Run }) {
 interface AgentView { what: string; now: ReactNode; settings: { label: string; value: ReactNode; onClick?: () => void }[]; action?: ReactNode }
 interface Actions { go: (to: string) => void; runResearch: () => void; editPipeline: () => void; watch: (runId: string) => void }
 
-const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
-function schedule(p: Pipeline): string {
-  if (!p.schedule.enabled || !p.schedule.days.length) return "Off, runs when you start one";
-  const days = p.schedule.days.length === 7 ? "Every day" : p.schedule.days.map((d) => DAY[d]).join(", ");
-  return `${days} at ${String(p.schedule.hour).padStart(2, "0")}:00`;
+/** Every pipeline's schedule, one per line when the project has several. */
+function schedule(p: Project): ReactNode {
+  if (p.pipelines.length === 1) return whenText(p.pipelines[0]!);
+  return p.pipelines.map((x) => <span key={x.id} className="pl-studio__sched">{x.name}: {whenText(x)}</span>);
 }
 
 function describe(key: string, d: StudioData, p: Project, { go, runResearch, editPipeline, watch }: Actions): AgentView {
@@ -54,7 +64,7 @@ function describe(key: string, d: StudioData, p: Project, { go, runResearch, edi
         settings: [
           { label: "Themes", value: r.themes?.length ? r.themes.join(", ") : "None yet" },
           { label: "Drafts per run", value: draftsPerRun(pl), onClick: editPipeline },
-          { label: "Schedule", value: schedule(pl), onClick: editPipeline },
+          { label: p.pipelines.length > 1 ? "Schedules" : "Schedule", value: schedule(p), onClick: editPipeline },
           ...(standingFocus(pl) ? [{ label: "Standing focus", value: standingFocus(pl), onClick: editPipeline }] : []),
         ],
         action: <Button variant="primary" icon="play" disabled={!!busy} onClick={runResearch}>{busy ? "Running" : "Run research"}</Button>,
@@ -103,7 +113,7 @@ function describe(key: string, d: StudioData, p: Project, { go, runResearch, edi
 type TabId = "live" | "pipeline" | "notes" | "project";
 const TABS: readonly Tab<TabId>[] = [
   { id: "live", label: "Live", icon: "activity" },
-  { id: "pipeline", label: "Pipeline", icon: "flow" },
+  { id: "pipeline", label: "Pipelines", icon: "flow" },
   { id: "notes", label: "Notes", icon: "note" },
   { id: "project", label: "Project settings", icon: "settings" },
 ];
@@ -122,6 +132,15 @@ export function Studio() {
   const asked = params.get("tab");
   const tab: TabId = TABS.some((t) => t.id === asked) ? (asked as TabId) : studio.data?.activeRun ? "live" : "pipeline";
   const pick = (id: TabId) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
+  // Which of the project's pipelines the editor shows (?pipeline=), the first by default.
+  const pipeline = current?.pipelines.find((p) => p.id === params.get("pipeline")) ?? current?.pipelines[0];
+  const [dirty, setDirty] = useState(false);
+  const onDirty = useCallback((d: boolean) => setDirty(d), []);
+  const pickPipeline = (id: string | null) => {
+    if (dirty && id !== pipeline?.id) return void toast(`Save or discard your changes to ${pipeline?.name} first`, { error: true });
+    setDirty(false);
+    setParams((p) => { if (id) p.set("pipeline", id); else p.delete("pipeline"); return p; }, { replace: true });
+  };
 
   if (!loading && !current) return <div className="pl-page"><EmptyState title="No projects yet">Add a project in Settings to build its pipeline.</EmptyState></div>;
 
@@ -134,8 +153,20 @@ export function Studio() {
       <div {...tabPanelProps(tab)}>
         {!current ? (
           <Sk h={420} r={14} />
-        ) : tab === "pipeline" ? (
-          <PipelineEditor key={current.id} project={current} onOpenSettings={() => pick("project")} onOpenNotes={() => pick("notes")} onWatch={openLog} />
+        ) : tab === "pipeline" && pipeline ? (
+          <div className="pl-studio__pipes">
+            <PipelineSwitcher project={current} value={pipeline.id} onPick={pickPipeline} />
+            <PipelineEditor
+              key={`${current.id}:${pipeline.id}`}
+              project={current}
+              pipeline={pipeline}
+              onOpenSettings={() => pick("project")}
+              onOpenNotes={() => pick("notes")}
+              onWatch={openLog}
+              onSwitch={pickPipeline}
+              onDirty={onDirty}
+            />
+          </div>
         ) : tab === "notes" ? (
           <NotesPanel key={current.id} project={current} onEditPipeline={() => pick("pipeline")} />
         ) : tab === "project" ? (
@@ -184,10 +215,10 @@ function LiveTab({ current, studio, onEditPipeline }: { current: Project; studio
         </div>
         <div>
           <SectionLabel>Last run</SectionLabel>
-          {studio.isLoading ? <SkLines n={2} /> : d.runs[0] ? <RunRow run={d.runs[0]} /> : <p className="pl-panel__what">No runs yet.</p>}
+          {studio.isLoading ? <SkLines n={2} /> : d.runs[0] ? <RunRow run={d.runs[0]} named={current.pipelines.length > 1} /> : <p className="pl-panel__what">No runs yet.</p>}
           {d.runs.length > 1 && (
             <FoldRow label="All runs" value={d.runs.length}>
-              <div className="pl-runs">{d.runs.slice(1).map((r) => <RunRow key={r.id} run={r} />)}</div>
+              <div className="pl-runs">{d.runs.slice(1).map((r) => <RunRow key={r.id} run={r} named={current.pipelines.length > 1} />)}</div>
             </FoldRow>
           )}
         </div>

@@ -17,6 +17,7 @@ describe("pipeline", () => {
   beforeEach(async () => {
     await env.DB.prepare("DELETE FROM run_events").run();
     await env.DB.prepare("DELETE FROM runs").run();
+    await env.DB.prepare("UPDATE projects SET pipeline_json = NULL WHERE id = ?").bind(NWT).run();
     await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'ai.engine', 'local', 0, ?)").bind(new Date().toISOString()).run();
   });
 
@@ -74,6 +75,74 @@ describe("pipeline", () => {
     expect(await startScheduledRuns(local, MONDAY_0830_AMS)).toBe(1);
     await env.DB.prepare("UPDATE runs SET status = 'done'").run();
     expect(await startScheduledRuns(local, new Date(MONDAY_0830_AMS.getTime() + 60 * 60 * 1000))).toBe(0);
+  });
+});
+
+describe("several pipelines per project", () => {
+  type Out = { pipeline: Pipeline; pipelines: Pipeline[] };
+  const add = (body: unknown) => call(`/api/projects/${NWT}/pipelines`, { method: "POST", body: JSON.stringify(body) });
+
+  beforeEach(async () => {
+    await env.DB.prepare("DELETE FROM run_events").run();
+    await env.DB.prepare("DELETE FROM runs").run();
+    await env.DB.prepare("UPDATE projects SET pipeline_json = NULL WHERE id = ?").bind(NWT).run();
+  });
+
+  it("adds one from a template or a copy, without a schedule, and edits each on its own", async () => {
+    await save(pipeline);
+    const reels = (await (await add({ name: "Reels", template: "trends" })).json()) as Out;
+    expect(reels.pipeline).toMatchObject({ id: "reels", name: "Reels", template: "trends", schedule: { enabled: false } });
+    expect(reels.pipelines.map((p) => p.id)).toEqual(["main", "reels"]);
+    const copy = (await (await add({ name: "Reels", copyOf: "main" })).json()) as Out;
+    expect(copy.pipeline.id).toBe("reels-2");
+    expect(copy.pipeline.steps).toEqual(pipeline.steps);
+
+    expect((await save({ ...reels.pipeline, name: "Short videos" })).status).toBe(200);
+    const { project } = (await (await call(`/api/projects/${NWT}`)).json()) as { project: { pipeline: Pipeline; pipelines: Pipeline[] } };
+    expect(project.pipelines.map((p) => p.name)).toEqual(["Research to post", "Short videos", "Reels"]);
+    expect(project.pipeline.id).toBe("main");
+
+    expect((await add({ name: "X", template: "nope" })).status).toBe(400);
+    expect((await add({ name: "X", copyOf: "nope" })).status).toBe(404);
+  });
+
+  it("starts an empty one with only your review and schedule", async () => {
+    const out = (await (await add({ name: "Reels", template: "empty" })).json()) as Out;
+    expect(out.pipeline.steps.map((s) => s.type)).toEqual(["review", "schedule"]);
+    expect(out.pipeline.template).toBe("empty");
+  });
+
+  it("names the pipeline that isn't ready on Today, and links to it", async () => {
+    await save(pipeline);
+    await add({ name: "Reels", template: "empty" });
+    type Need = { kind: string; title: string; href: string };
+    const { needs } = (await (await call(`/api/today?project=${NWT}`)).json()) as { needs: Need[] };
+    const need = needs.find((n) => n.kind === "pipeline_not_ready")!;
+    expect(need.title).toContain("Reels");
+    expect(need.href).toContain("pipeline=reels");
+  });
+
+  it("removes one, but never the last", async () => {
+    await add({ name: "Reels" });
+    const del = (id: string) => call(`/api/projects/${NWT}/pipelines/${id}`, { method: "DELETE" });
+    expect((await del("reels")).status).toBe(200);
+    expect((await del("reels")).status).toBe(404);
+    expect((await del("main")).status).toBe(409);
+  });
+
+  it("runs the pipeline asked for, one run at a time per pipeline, and schedules each on its own", async () => {
+    await save(pipeline);
+    await save({ ...pipeline, id: "reels", name: "Reels", steps: pipeline.steps.map((s) => (s.type === "draft" ? { ...s, cfg: { ...s.cfg, perRun: 2, mix: { text: 0, image: 0, video: 2 } } } : s)) });
+    const start = (pipelineId?: string) => call("/api/runs", { method: "POST", body: JSON.stringify({ kind: "create", projectId: NWT, pipelineId }) });
+    expect((await start("reels")).status).toBe(201);
+    expect((await start("reels")).status).toBe(409);
+    expect((await start()).status).toBe(201);
+    expect((await start("gone")).status).toBe(404);
+    const rows = (await env.DB.prepare("SELECT input_json FROM runs ORDER BY started_at").all<{ input_json: string }>()).results.map((r) => JSON.parse(r.input_json) as { pipelineId: string; count: number });
+    expect(rows.map((r) => [r.pipelineId, r.count])).toEqual([["reels", 2], ["main", 4]]);
+
+    await env.DB.prepare("DELETE FROM runs").run();
+    expect(await startScheduledRuns(local, MONDAY_0830_AMS)).toBe(2);
   });
 });
 

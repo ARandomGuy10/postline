@@ -10,21 +10,23 @@ export function RunSheet() {
   const [open, setOpen] = useOverlayParam("run");
   const { project, projects } = useProject();
   const [projectId, setProjectId] = useState<string>("");
+  const [pipelineId, setPipelineId] = useState<string>("");
   const [count, setCount] = useState<number | null>(null);
   const [focus, setFocus] = useState<string | null>(null);
   const start = useStartRun();
   // With an API key Claude writes inside the request, so Start waits for the drafts.
   const direct = useConfig().data?.ai.engine === "anthropic";
   const pid = projectId || project?.id || projects[0]?.id || "";
-  // Defaults come from the project's pipeline until the owner changes them here.
-  const pipeline = projects.find((p) => p.id === pid)?.pipeline;
+  // Defaults come from the chosen pipeline (the project's first) until the owner changes them here.
+  const pipelines = projects.find((p) => p.id === pid)?.pipelines ?? [];
+  const pipeline = pipelines.find((p) => p.id === pipelineId) ?? pipelines[0];
   const n = count ?? (pipeline ? draftsPerRun(pipeline) : 6);
   const f = focus ?? (pipeline ? standingFocus(pipeline) : "");
   const close = () => setOpen(null);
 
   const submit = () =>
     start.mutate(
-      { kind: "create", projectId: pid, count: n, focus: f.trim() || undefined },
+      { kind: "create", projectId: pid, pipelineId: pipeline?.id, count: n, focus: f.trim() || undefined },
       {
         onSuccess: ({ run }) => {
           close();
@@ -34,7 +36,7 @@ export function RunSheet() {
           else if (!run.session_url && run.status === "requested") toast("Queued for your computer");
           else toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
         },
-        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? "A research run is already going for this project" : e.message, { error: true }),
+        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? `${pipeline?.name ?? "This pipeline"} is already running` : e.message, { error: true }),
       },
     );
 
@@ -48,7 +50,12 @@ export function RunSheet() {
       <div style={{ display: "grid", gap: "var(--space-5)" }}>
         {projects.length > 1 && (
           <Field label="Project" htmlFor="run-project">
-            <Select id="run-project" label="Project" value={pid} onChange={setProjectId} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+            <Select id="run-project" label="Project" value={pid} onChange={(v) => { setProjectId(v); setPipelineId(""); setCount(null); setFocus(null); }} options={projects.map((p) => ({ value: p.id, label: p.name }))} />
+          </Field>
+        )}
+        {pipelines.length > 1 && pipeline && (
+          <Field label="Pipeline" htmlFor="run-pipeline">
+            <Select id="run-pipeline" label="Pipeline" value={pipeline.id} onChange={(v) => { setPipelineId(v); setCount(null); setFocus(null); }} options={pipelines.map((p) => ({ value: p.id, label: p.name }))} />
           </Field>
         )}
         <Field label="Ideas">

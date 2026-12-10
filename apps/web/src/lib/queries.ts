@@ -113,6 +113,28 @@ export function useSavePipeline() {
   });
 }
 
+export function useCreatePipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: Parameters<typeof api.createPipeline>[1] & { id: string }) => {
+      const { id, ...body } = v;
+      return api.createPipeline(id, body);
+    },
+    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.projects }),
+  });
+}
+
+export function useDeletePipeline() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; pipelineId: string }) => api.deletePipeline(v.id, v.pipelineId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.projects });
+      void qc.invalidateQueries({ queryKey: ["studio"] });
+    },
+  });
+}
+
 export const useSetup = () => useQuery({ queryKey: ["setup"], queryFn: api.setup, staleTime: 60_000 });
 /** Built-in and the owner's skills, for the step Skills picker. */
 export const useSkills = () => useQuery({ queryKey: ["skills"], queryFn: api.skills, select: (d) => d.skills, staleTime: 60_000 });

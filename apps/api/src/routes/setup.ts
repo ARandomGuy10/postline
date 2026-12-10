@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { MEDIA_STOP_AT, PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, ulid, type ProjectRules } from "@postline/shared";
+import { MEDIA_STOP_AT, PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, readPipelines, ulid, type ProjectRules } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { AGENT_TOKEN_PREFIX, ownerOnly, requireActor } from "../auth/access";
 import { createAgentToken, listAgentTokens, revokeAgentToken } from "../db/agent-tokens";
@@ -82,7 +82,7 @@ const projectPatch = z.object({
   rules: projectRulesSchema.optional(),
 });
 
-const projectOut = ({ rules_json, pipeline_json, ...p }: ProjectRow) => ({ ...p, rules: JSON.parse(rules_json) as ProjectRules, pipeline: readPipeline(pipeline_json) });
+const projectOut = ({ rules_json, pipeline_json, ...p }: ProjectRow) => ({ ...p, rules: JSON.parse(rules_json) as ProjectRules, pipeline: readPipeline(pipeline_json), pipelines: readPipelines(pipeline_json) });
 
 setup.post("/projects", async (c) => {
   const body = parse(projectCreate, await json(c));

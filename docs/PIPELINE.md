@@ -1,7 +1,12 @@
 # Pipelines
 
 A project's pipeline is the list of steps a research run works through, plus
-when it starts on its own. Each step is a short prompt plus the tools Claude
+when it starts on its own. A project can have up to 10 pipelines, for example
+"Posts" for text and image posts and "Reels" for short videos. Each has its own
+id, name, steps and schedule, runs on its own (two pipelines of a project may
+run at the same time, one run per pipeline at a time) and shares the project's
+settings, accounts and score bar. Saves from before several pipelines read as
+one pipeline with id `main`. Each step is a short prompt plus the tools Claude
 may use for it. A run turns the steps that are on into one numbered plan and a
 single Claude session follows it in order.
 
@@ -31,7 +36,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - At most 20 steps; step ids are unique, lowercase letters, digits and dashes.
 - A run won't start while a step needs filling in: Web research or Trend scan
   with no themes in project settings, Watch accounts with no handles, From a
-  link with no link, a Custom step with no instructions, or a format mix that
+  link with no link, Your own step (`custom`) with no instructions, or a format mix that
   doesn't add up to the drafts per run.
 - Runs can only write research, drafts and scores. Approving, scheduling and
   posting stay with the owner, whatever a step's prompt says.
@@ -68,6 +73,13 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - `cfg.brief` (any Claude step but `custom`): the owner's own version of the
   step's prompt. When set it replaces the default prompt (which is built from
   the step's type and settings); leave it out to use the default.
+- `cfg.handoff` (any Claude step, up to 300 characters): what the step hands
+  to the next one, like "5 questions, each with the thread it came from". The
+  plan adds "Hand on to the next step: ..." to that step and "Start from what
+  step N handed on." to the next Claude step. This is how a freeform step
+  (`custom`, shown as "Your own step") fits anywhere in a pipeline: a run is one
+  Claude session, so everything earlier is in its context, and the handoff
+  says which part the next step builds on.
 
 ## Step types
 
@@ -91,7 +103,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `critic` Second opinion | Claude | none | |
 | `review` Your review | You | | |
 | `schedule` Schedule | Postline | | `spread` next/daily/gaps |
-| `custom` Custom step | Claude | search, read, postline until changed | |
+| `custom` Your own step | Claude | search, read, postline until changed | `handoff` |
 
 ## Your notes
 
@@ -170,11 +182,17 @@ link) and `evergreen` (Evergreen series). Every new project starts from
 ## API
 
 - `GET /api/pipeline/schema`: JSON Schema, step types, templates.
-- `GET /api/projects`: each project with its `pipeline`.
-- `PUT /api/projects/{id}/pipeline` with `{ "pipeline": {...}, "scoreThreshold": 70 }`.
-  A 400 lists what's wrong.
-- `POST /api/runs` with `{ "kind": "create", "projectId": "...", "count": 1 }`
-  starts a test run with one draft; leave `count` out for the pipeline's own.
+- `GET /api/projects`: each project with its `pipelines` (and `pipeline`, the first).
+- `PUT /api/projects/{id}/pipeline` with `{ "pipeline": {...}, "scoreThreshold": 70 }`
+  saves the pipeline whose `id` matches (`main` when left out); a new id adds a
+  pipeline. A 400 lists what's wrong.
+- `POST /api/projects/{id}/pipelines` with `{ "name": "Reels", "template": "trends" }`
+  or `{ "name": "Reels", "copyOf": "main" }` adds a pipeline, with its schedule off.
+  `"template": "empty"` starts with only Your review and Schedule, to build step by step.
+- `DELETE /api/projects/{id}/pipelines/{pipelineId}` removes one; a project keeps at least one.
+- `POST /api/runs` with `{ "kind": "create", "projectId": "...", "pipelineId": "reels", "count": 1 }`
+  starts a test run with one draft; leave `count` out for the pipeline's own and
+  `pipelineId` out for the first pipeline.
 
 These sit behind your Cloudflare Access login. Runs use a separate token that
 can't change pipelines.

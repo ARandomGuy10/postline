@@ -2,7 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { skillLookup } from "../db/skills";
-import { computeCoverage, pipelineProblems, projectRulesSchema, readPipeline } from "@postline/shared";
+import { computeCoverage, pipelineProblems, projectRulesSchema, readPipelines } from "@postline/shared";
 import { notFound } from "../lib/errors";
 import { aiReady, publicConfig, schedulerReady } from "../lib/config";
 
@@ -111,14 +111,22 @@ views.get("/today", async (c) => {
   for (const p of projects) {
     const rules = projectRulesSchema.safeParse(JSON.parse(p.rules_json));
     if (!rules.success) continue;
-    const problem = pipelineProblems(readPipeline(p.pipeline_json), rules.data, skills.has)[0];
-    if (problem) {
+    // Each pipeline that can't run yet, named when the project has several.
+    const pipelines = readPipelines(p.pipeline_json);
+    const notReady = pipelines.flatMap((pl) => pipelineProblems(pl, rules.data, skills.has).slice(0, 1).map((problem) => ({ pl, problem })));
+    let askedSettings = false;
+    for (const { pl, problem } of notReady) {
       const settings = problem.message.includes("project settings");
+      // A missing project setting is one fix for every pipeline, so it shows once.
+      if (settings && askedSettings) continue;
+      askedSettings ||= settings;
       needs.push({
-        kind: "pipeline_not_ready", title: `${p.name}'s pipeline isn't ready`, detail: problem.message,
-        href: `/p/${p.slug}/studio?tab=${settings ? "project" : "pipeline"}`, action: settings ? "Add" : "Fix",
+        kind: "pipeline_not_ready", title: pipelines.length > 1 && !settings ? `${p.name}: ${pl.name} isn't ready` : `${p.name}'s pipeline isn't ready`, detail: problem.message,
+        href: `/p/${p.slug}/studio?tab=${settings ? "project" : `pipeline&pipeline=${pl.id}`}`, action: settings ? "Add" : "Fix",
       });
-    } else if (!ran.has(p.id) && aiReady(config)) {
+    }
+    if (notReady.length) continue;
+    if (!ran.has(p.id) && aiReady(config)) {
       needs.push({
         kind: "first_run", title: `Try ${p.name}'s pipeline`, detail: "A test run writes one draft, so you see what Claude makes before it runs for real",
         href: `/p/${p.slug}/studio?tab=pipeline`, action: "Open",
