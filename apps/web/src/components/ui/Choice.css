@@ -9,7 +9,7 @@
   background: var(--text-faint); color: transparent; box-shadow: none; transform: scale(0.72);
   transition: transform var(--dur-med) var(--ease-out), background-color var(--dur-med) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.pl-switch[aria-checked="true"] { background: var(--gloss), var(--accent); box-shadow: var(--gloss-shadow); }
+.pl-switch[aria-checked="true"] { background: var(--gloss), var(--switch-on); box-shadow: var(--gloss-shadow); }
 .pl-switch[aria-checked="true"] > i { transform: translateX(20px); background: var(--thumb); color: var(--thumb-ink); box-shadow: var(--lift-shadow); }
 .pl-switch:active > i { transform: scale(0.82); }
 .pl-switch[aria-checked="true"]:active > i { transform: translateX(20px) scale(1.08); }
