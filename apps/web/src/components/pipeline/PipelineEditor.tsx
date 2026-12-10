@@ -4,7 +4,7 @@ import {
   BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools,
   TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
-import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, toast, type IconName } from "../ui";
+import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
 import { api, ApiError, type Project } from "../../lib/api";
 import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
 import { useConfig, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
@@ -23,6 +23,8 @@ const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String
 const HOOKS = [{ value: "number", label: "Number first" }, { value: "question", label: "Question" }, { value: "contrarian", label: "Contrarian" }, { value: "story", label: "Story" }] as const;
 const WHO = { claude: "Claude", you: "You", postline: "Postline" } as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+// "Money data (e.g. ...)" reads as "Money data" in one-line summaries; the inspector shows the rest.
+const themeTitle = (t: string) => t.replace(/\s*\(.+\)$/, "");
 const list = (a: string[]) => (a.length <= 2 ? a.join(" and ") : `${a.slice(0, 2).join(", ")} and ${a.length - 2} more`);
 
 function triggerText(p: Pipeline): string {
@@ -38,7 +40,7 @@ function triggerText(p: Pipeline): string {
 function summary(s: Step, r: Project["rules"], bar: number): string {
   const c = s.cfg;
   switch (s.type) {
-    case "web": return r.themes.length ? `${list(r.themes)}${c.prefer?.length ? `, prefers ${list(c.prefer)}` : ""}` : "No themes yet";
+    case "web": return r.themes.length ? `${list(r.themes.map(themeTitle))}${c.prefer?.length ? `, prefers ${list(c.prefer)}` : ""}` : "No themes yet";
     case "trends": return "X, Reddit and YouTube, this week";
     case "watch": return c.handles?.length ? list(c.handles) : "No accounts yet";
     case "source": return c.url || "No link yet";
@@ -435,7 +437,7 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
   const tools = stepTools(s);
   const cfg = useConfig();
   const skills = useSkills();
-  const themes = <Shared label="Themes" onOpenSettings={onOpenSettings}>{rules.themes.length ? rules.themes.join(", ") : <span className="pl-insp__err">No themes yet</span>}</Shared>;
+  const themes = <Shared label="Themes" onOpenSettings={onOpenSettings}>{rules.themes.length ? <TextList label="Themes" items={rules.themes} /> : <span className="pl-insp__err">No themes yet</span>}</Shared>;
 
   let body: ReactNode = null;
   switch (s.type) {
@@ -526,7 +528,12 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
     case "rules":
       body = (
         <Shared label="Guardrails" onOpenSettings={onOpenSettings}>
-          {rules.banned.length ? `Never: ${rules.banned.join("; ")}` : "No banned claims yet"}
+          {rules.banned.length ? (
+            <>
+              <span className="pl-insp__sub">Never say</span>
+              <TextList label="Never say" icon="x" items={rules.banned} />
+            </>
+          ) : "No banned claims yet"}
         </Shared>
       );
       break;

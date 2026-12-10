@@ -23,13 +23,13 @@ function seenLabel(iso: string | null): string {
   return `Runner last checked in ${new Date(iso).toLocaleString()}`;
 }
 
-export function AiForm({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: () => void; secondary?: React.ReactNode }) {
+export function AiForm({ submitLabel, onSaved, secondary, requireChange }: { submitLabel: string; requireChange?: boolean; onSaved?: () => void; secondary?: React.ReactNode }) {
   const config = useConfig();
   if (config.isPending) return <Sk h={220} />;
-  return <AiFields key={config.data?.ai.engine ?? "new"} submitLabel={submitLabel} onSaved={onSaved} secondary={secondary} />;
+  return <AiFields key={config.data?.ai.engine ?? "new"} submitLabel={submitLabel} onSaved={onSaved} secondary={secondary} requireChange={requireChange} />;
 }
 
-function AiFields({ submitLabel, onSaved, secondary }: { submitLabel: string; onSaved?: () => void; secondary?: React.ReactNode }) {
+function AiFields({ submitLabel, onSaved, secondary, requireChange }: { submitLabel: string; requireChange?: boolean; onSaved?: () => void; secondary?: React.ReactNode }) {
   const ai = useConfig().data?.ai;
   const [engine, setEngine] = useState<AiEngine>(ai?.engine ?? "anthropic");
   const [key, setKey] = useState("");
@@ -37,11 +37,14 @@ function AiFields({ submitLabel, onSaved, secondary }: { submitLabel: string; on
   const [tokens, setTokens] = useState<Record<RoutineKind, string>>({ create: "", rescore: "", weekly: "" });
   const [error, setError] = useState<string | null>(null);
   const save = useSetupMutation(api.saveAi);
-  const ready =
+  // In Settings, Save stays off until something differs from what's stored.
+  const changed = engine !== ai?.engine || !!key.trim()
+    || KINDS.some(({ kind }) => ids[kind].trim() !== (ai?.routines[kind].id ?? "") || !!tokens[kind].trim());
+  const ready = (!requireChange || changed) && (
     engine === "local" ? true
     : engine === "anthropic"
       ? !!ai?.hasKey || key.trim().length >= 8
-      : !!ids.create.trim() && (!!ai?.routines.create.hasToken || tokens.create.trim().length >= 8);
+      : !!ids.create.trim() && (!!ai?.routines.create.hasToken || tokens.create.trim().length >= 8));
 
   const submit = () => {
     setError(null);

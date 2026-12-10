@@ -90,7 +90,7 @@ Postline still checks a key on every call, and only you can hand one out (the Al
 
 ### Switch on sending
 
-Settings > Scheduler and AI > **Send approved posts**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
+Settings > Scheduler and AI > **Send approved posts automatically**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
 
 ## Updating
 
