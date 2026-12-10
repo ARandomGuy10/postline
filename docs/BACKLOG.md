@@ -4,6 +4,8 @@ Ideas agreed with Surya but not built yet. Newest decisions first. Move an item 
 
 ## Next up
 
+**Direction (Surya, 2026-12-10):** build the pipeline engine, not its content. Postline's job is letting each owner build a flexible pipeline (steps, tools, skills, outputs such as posts or videos), because what a pipeline needs differs per project. Built-in skills and templates are starting points, not the product. Judge new items by whether they make pipelines more flexible.
+
 Ranked 2026-12-09 by how much each helps the user plus how much it makes someone buy (each out of 10, estimates). Roadmap pages: "Postline bets by buyer value" (https://claude.ai/artifact/D6UAHrWgBgBmi6B9Piic5y), round 1 by impact vs effort (https://claude.ai/artifact/JEAwzZcYb4bPb76JPNQSQK).
 
 - **Real stuff in, not slop out (18).** Notes inbox and Slop check shipped (see below). Left: Claude asks you one question when a draft has no real detail, and you answer it in Review; voice memos.
@@ -20,6 +22,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
   - Review needs a video player for reel drafts; the scheduler adapters already send video by URL.
   - Today, without this: install the Remotion and HyperFrames skills on the Mac and pick them in a Video script step under Tools > Skills on your computer, with Run code on. The video stays on the computer.
   - Start with a mockup, then the routine-limits check, then storage.
+- **Skills from videos (Surya, 2026-12-10: backlog only).** A generic way to turn any trusted YouTube video, playlist or channel into a skill a step can follow, not a content feature: the computer runner pulls transcripts and on-screen text (yt-dlp captions, local Whisper when there are none; YouTube blocks cloud IPs, so not in the Worker or cloud routines) and writes one skill where every rule cites its video and minute, then imports it through the existing add-skill box (PR 39). Optional self-check: a step can check its output against the skill's rules. Seen in a reel by @jens.heitmann; reference JensHeitmann/youtube-to-agent (MIT, local, no key); trend finder mvanhorn/last30days-skill (check licence). About 2 to 3 days.
 - **Visual posts (14).** Carousels and quote cards rendered from the theme as images. Needs media storage (R2 is off).
 - **Postline in everyone's assistant (13).** A Claude plugin with a skill (draft posts in my voice, what's waiting), then the same for ChatGPT and others.
 - **Other AI engines (Surya, 2026-12-09):** start with Claude, but buyers must be able to bring ChatGPT/Codex and others. Keep every engine and assistant behind the existing interfaces.
