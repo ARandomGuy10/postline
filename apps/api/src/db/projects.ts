@@ -145,12 +145,13 @@ export async function setPipeline(db: D1Database, ws: string, id: string, pipeli
   await db.prepare("UPDATE projects SET pipeline_json = ? WHERE workspace_id = ? AND id = ?").bind(pipelineJson, ws, id).run();
 }
 
-/** Every active project in every workspace that can start on its own (a schedule, or keep N days covered), for the hourly cron. */
+/** Every active project in every workspace with a saved pipeline, for the hourly cron, which checks each pipeline's schedule and top-up. */
 export async function scheduledProjects(db: D1Database): Promise<{ id: string; workspace_id: string; pipeline_json: string }[]> {
   return (
     await db
       .prepare(
-        "SELECT id, workspace_id, pipeline_json FROM projects WHERE archived_at IS NULL AND (json_extract(pipeline_json, '$.schedule.enabled') = 1 OR json_extract(pipeline_json, '$.keepDays') > 0)",
+        // shortcut: reads every saved pipeline each hour; filter in SQL (a pipelines table) when hosted with many workspaces.
+        "SELECT id, workspace_id, pipeline_json FROM projects WHERE archived_at IS NULL AND pipeline_json IS NOT NULL",
       )
       .all<{ id: string; workspace_id: string; pipeline_json: string }>()
   ).results;

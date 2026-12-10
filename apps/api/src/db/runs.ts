@@ -35,9 +35,10 @@ export async function startRun(
 ): Promise<RunRow> {
   const since = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
   const active = await env.DB.prepare(
-    `SELECT id FROM runs WHERE workspace_id = ? AND kind = ? AND project_id IS ? AND status IN ('requested','running') AND started_at > ? LIMIT 1`,
+    // One run at a time per pipeline: a project's reels and posts pipelines may run side by side.
+    `SELECT id FROM runs WHERE workspace_id = ? AND kind = ? AND project_id IS ? AND json_extract(input_json, '$.pipelineId') IS ? AND status IN ('requested','running') AND started_at > ? LIMIT 1`,
   )
-    .bind(input.workspaceId, input.kind, input.projectId, since)
+    .bind(input.workspaceId, input.kind, input.projectId, typeof input.payload.pipelineId === "string" ? input.payload.pipelineId : null, since)
     .first();
   if (active) throw new ApiError(409, "run_active", "A run like this is already going. Wait for it to finish");
   const engineName = await getSetting(env.DB, input.workspaceId, K.aiEngine);
@@ -225,6 +226,6 @@ async function runWithEngine(
 }
 
 /** True when the project had a research run started since `since`. */
-export async function createRunSince(db: D1Database, projectId: string, since: Date): Promise<boolean> {
-  return !!(await db.prepare("SELECT 1 FROM runs WHERE project_id = ? AND kind = 'create' AND started_at > ? LIMIT 1").bind(projectId, since.toISOString()).first());
+export async function createRunSince(db: D1Database, projectId: string, pipelineId: string, since: Date): Promise<boolean> {
+  return !!(await db.prepare("SELECT 1 FROM runs WHERE project_id = ? AND kind = 'create' AND json_extract(input_json, '$.pipelineId') IS ? AND started_at > ? LIMIT 1").bind(projectId, pipelineId, since.toISOString()).first());
 }

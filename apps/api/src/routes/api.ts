@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, pipelineSchema, projectRulesSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
+import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -33,7 +33,7 @@ const viaOf = (c: { get: (k: "agent") => { name: string } | undefined }) => {
 api.get("/projects", async (c) => {
   const projects = await listProjects(c.env.DB, c.get("workspaceId"));
   return c.json({
-    projects: projects.map(({ rules_json, pipeline_json, ...p }) => ({ ...p, rules: JSON.parse(rules_json), pipeline: readPipeline(pipeline_json) })),
+    projects: projects.map(({ rules_json, pipeline_json, ...p }) => ({ ...p, rules: JSON.parse(rules_json), pipeline: readPipeline(pipeline_json), pipelines: readPipelines(pipeline_json) })),
   });
 });
 
@@ -42,18 +42,64 @@ api.get("/pipeline/schema", (c) =>
   c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, skills: BUILTIN_SKILLS.map(({ id, name, description }) => ({ id, name, description })), suggestedSkills: SUGGESTED_SKILLS, docs: "docs/PIPELINE.md in the Postline repo" }),
 );
 
-// The project's pipeline (steps and when it starts) and the score bar, which the Score step edits.
+// One of the project's pipelines (steps and when it starts), matched by pipeline.id
+// ("main" when left out), and the score bar, which the Score step edits.
+// An id the project doesn't have yet adds it as a new pipeline.
 api.put("/projects/:id/pipeline", async (c) => {
   const body = parse(z.object({ pipeline: pipelineSchema, scoreThreshold: z.number().int().min(0).max(100).optional() }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, c.req.param("id"));
   const { scoreThreshold, pipeline } = body;
-  await setPipeline(c.env.DB, ws, project.id, JSON.stringify(pipeline));
+  const all = readPipelines(project.pipeline_json);
+  const at = all.findIndex((p) => p.id === pipeline.id);
+  if (at < 0 && all.length >= PIPELINES_MAX) throw new ApiError(409, "too_many_pipelines", `A project can have ${PIPELINES_MAX} pipelines`);
+  await setPipeline(c.env.DB, ws, project.id, writePipelines(at < 0 ? [...all, pipeline] : all.map((p, i) => (i === at ? pipeline : p))));
   const saved = await updateProject(c.env.DB, ws, project.id, { scoreThreshold });
-  const rules = projectRulesSchema.safeParse(JSON.parse(saved.rules_json));
-  const problems = rules.success ? pipelineProblems(readPipeline(saved.pipeline_json), rules.data, (await skillLookup(c.env.DB, ws)).has) : [];
-  return c.json({ pipeline: readPipeline(saved.pipeline_json), scoreThreshold: saved.score_threshold, problems });
+  return c.json(await pipelineOut(c.env.DB, ws, saved, pipeline.id));
 });
+
+// A new pipeline in the project: a copy of one it has, or a template's steps (the basic one by default).
+// It starts without a schedule, so it never runs before the owner looks at it.
+api.post("/projects/:id/pipelines", async (c) => {
+  const body = parse(z.object({ name: plainText(60).pipe(z.string().min(1, "Give the pipeline a name")), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional() }), await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  const all = readPipelines(project.pipeline_json);
+  if (all.length >= PIPELINES_MAX) throw new ApiError(409, "too_many_pipelines", `A project can have ${PIPELINES_MAX} pipelines`);
+  const source = body.copyOf ? all.find((p) => p.id === body.copyOf) : undefined;
+  if (body.copyOf && !source) throw notFound("Pipeline");
+  // "empty" keeps only Your review and Schedule, for a pipeline the owner builds from scratch.
+  const template = body.template === "empty" ? { id: "empty", steps: emptySteps() } : TEMPLATES.find((t) => t.id === (body.template ?? "basic"));
+  if (!source && !template) throw new ApiError(400, "invalid_input", "Unknown template");
+  const pipeline: Pipeline = {
+    ...(source ?? { template: template!.id, keepDays: 0, steps: template!.steps }),
+    id: newPipelineId(body.name, all.map((p) => p.id)),
+    name: body.name,
+    schedule: { enabled: false, days: source?.schedule.days ?? ["mon", "thu"], hour: source?.schedule.hour ?? 8 },
+  };
+  await setPipeline(c.env.DB, ws, project.id, writePipelines([...all, pipeline]));
+  return c.json(await pipelineOut(c.env.DB, ws, await projectBy(c.env.DB, ws, project.id), pipeline.id), 201);
+});
+
+// Removes a pipeline. Its past runs and drafts stay. A project keeps at least one.
+api.delete("/projects/:id/pipelines/:pipelineId", async (c) => {
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  const all = readPipelines(project.pipeline_json);
+  const id = c.req.param("pipelineId");
+  if (!all.some((p) => p.id === id)) throw notFound("Pipeline");
+  if (all.length === 1) throw new ApiError(409, "last_pipeline", "A project needs at least one pipeline");
+  await setPipeline(c.env.DB, ws, project.id, writePipelines(all.filter((p) => p.id !== id)));
+  return c.json({ ok: true, pipelines: all.filter((p) => p.id !== id) });
+});
+
+/** One saved pipeline, the project's others, the score bar and what would stop that pipeline from running. */
+async function pipelineOut(db: D1Database, ws: string, project: Awaited<ReturnType<typeof projectBy>>, pipelineId: string) {
+  const pipeline = readPipeline(project.pipeline_json, pipelineId);
+  const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
+  const problems = rules.success ? pipelineProblems(pipeline, rules.data, (await skillLookup(db, ws)).has) : [];
+  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems };
+}
 
 // Checks a pipeline without saving it: schema errors, then what would stop a run
 // (the same ready check the editor shows). Give a project to check its settings too.
@@ -147,7 +193,7 @@ api.patch("/posts/:id", async (c) => {
 });
 
 const runBody = z.discriminatedUnion("kind", [
-  z.object({ kind: z.literal("create"), projectId: z.string().min(1), count: z.number().int().min(1).max(12).optional(), focus: plainText(500).optional() }),
+  z.object({ kind: z.literal("create"), projectId: z.string().min(1), pipelineId: z.string().max(40).optional(), count: z.number().int().min(1).max(12).optional(), focus: plainText(500).optional() }),
   z.object({ kind: z.literal("rescore"), postId: z.string().min(1) }),
   z.object({ kind: z.literal("weekly"), projectId: z.string().min(1).optional() }),
 ]);
@@ -165,7 +211,7 @@ api.post("/runs", async (c) => {
   } else if (body.projectId) {
     const project = await projectBy(c.env.DB, ws, body.projectId);
     projectId = project.id;
-    if (body.kind === "create") payload = await runPayload(c.env.DB, ws, project, { count: body.count, focus: body.focus });
+    if (body.kind === "create") payload = await runPayload(c.env.DB, ws, project, { count: body.count, focus: body.focus, pipelineId: body.pipelineId });
   }
   const run = await startRun(c.env, { workspaceId: ws, projectId, kind: body.kind, requestedBy: c.get("actor") === "agent" ? viaOf(c)! : "me", payload });
   return c.json({ run }, 201);
@@ -179,12 +225,12 @@ api.post("/runs/:id/retry", async (c) => {
   const old = await getRun(c.env.DB, ws, c.req.param("id"));
   if (!old) throw notFound("Run");
   if (old.status === "requested" || old.status === "running") throw new ApiError(409, "run_active", "This run is still going");
-  const input = (old.input_json ? JSON.parse(old.input_json) : {}) as { count?: number; focus?: string | null; postId?: string };
+  const input = (old.input_json ? JSON.parse(old.input_json) : {}) as { count?: number; focus?: string | null; postId?: string; pipelineId?: string };
   let payload: Record<string, unknown> = {};
   if (old.kind === "create") {
     if (!old.project_id) throw new ApiError(400, "invalid_input", "This run has no project");
     const project = await projectBy(c.env.DB, ws, old.project_id);
-    const base = await runPayload(c.env.DB, ws, project, { count: input.count });
+    const base = await runPayload(c.env.DB, ws, project, { count: input.count, pipelineId: input.pipelineId });
     const hint = old.error ? `The last run failed with: ${old.error.slice(0, 200)}` : null;
     const focus = [input.focus ?? base.focus, body.note, hint].filter(Boolean).join(". ");
     payload = { ...base, focus: focus || null };
@@ -321,7 +367,7 @@ api.delete("/skills/:id", async (c) => {
   if (!skill) throw notFound("Skill");
   if (skill.builtIn) throw new ApiError(403, "builtin_skill", "Built-in skills can't be deleted");
   const usedBy = (await listProjects(c.env.DB, ws)).flatMap((p) =>
-    readPipeline(p.pipeline_json).steps.filter((s) => stepSkillIds(s).includes(id)).map((s) => `${p.name}: ${s.name || STEP_INFO[s.type].name}`),
+    readPipelines(p.pipeline_json).flatMap((pl) => pl.steps.filter((s) => stepSkillIds(s).includes(id)).map((s) => `${p.name}, ${pl.name}: ${s.name || STEP_INFO[s.type].name}`)),
   );
   if (usedBy.length) throw new ApiError(409, "skill_in_use", `Still used by ${usedBy.join(", ")}. Remove it from those steps first`);
   await deleteSkill(c.env.DB, ws, id);

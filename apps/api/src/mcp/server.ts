@@ -39,7 +39,7 @@ Never invent numbers, quotes, reviews or user counts in a post. If a draft needs
 
 const INSTRUCTIONS = `${APP_NAME} researches, drafts and scores social posts per project; the owner approves them in the app, then they go to the scheduler.
 You can do everything the owner can except approve or schedule posts, set keys, connect the scheduler or turn on sending: those stay in the app.
-Build or change a pipeline with get_pipeline_schema, validate_pipeline, save_pipeline, then start_run with count 1 to test it.
+A project can have several pipelines (say Posts and Reels), each with its own steps and schedule; get_pipeline lists their ids. Build or change one with get_pipeline_schema, validate_pipeline, then save_pipeline (create_pipeline adds one; template empty starts bare), then start_run with its pipeline and count 1 to test it. A custom step is your own step in words; cfg.handoff on any Claude step says what it hands to the next.
 
 ${MANAGER_PROMPT}`;
 

@@ -1,4 +1,4 @@
-import { useMemo, useState, type DragEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
   BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools,
@@ -7,7 +7,8 @@ import {
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
 import { api, ApiError, type Project } from "../../lib/api";
 import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
-import { useConfig, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
+import { useConfig, useDeletePipeline, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
+import { NewPipelineSheet } from "./PipelineSwitcher";
 import { StepTools } from "./StepTools";
 import { skillNames, StepSkills } from "./StepSkills";
 import { fixed, insertStep, moveStep, newId, orderOk, stepName } from "./model";
@@ -61,23 +62,34 @@ const withSkills = (text: string, s: Step) => {
 };
 
 /**
- * Studio > Pipeline: the project's steps on one spine, a library to add more,
- * an inspector for the selected step, and the trigger that starts it.
- * Shared project settings (themes, voice, guardrails) show here read-only.
+ * Studio > Pipelines: one of the project's pipelines, its steps on one spine,
+ * a library to add more, an inspector for the selected step, and the trigger
+ * that starts it. Shared project settings (themes, voice, guardrails) show here read-only.
  */
-export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }: { project: Project; onOpenSettings: () => void; onOpenNotes: () => void; onWatch: (runId: string) => void }) {
-  const [p, setP] = useState<Pipeline>(project.pipeline);
+export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes, onWatch, onSwitch, onDirty }: {
+  project: Project;
+  pipeline: Pipeline;
+  onOpenSettings: () => void;
+  onOpenNotes: () => void;
+  onWatch: (runId: string) => void;
+  /** Shows another of the project's pipelines, after a duplicate or delete. */
+  onSwitch: (pipelineId: string | null) => void;
+  onDirty?: (dirty: boolean) => void;
+}) {
+  const [p, setP] = useState<Pipeline>(pipeline);
   const [bar, setBar] = useState(project.score_threshold);
-  const [sel, setSel] = useState<string>(project.pipeline.steps[0]?.id ?? "trigger");
-  const [sheet, setSheet] = useState<null | { kind: "library"; at: number } | { kind: "templates" } | { kind: "paste" }>(null);
+  const [sel, setSel] = useState<string>(pipeline.steps[0]?.id ?? "trigger");
+  const [sheet, setSheet] = useState<null | { kind: "library"; at: number } | { kind: "templates" } | { kind: "paste" } | { kind: "duplicate" } | { kind: "delete" }>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const save = useSavePipeline();
+  const remove = useDeletePipeline();
   const start = useStartRun();
   const engine = useConfig().data?.ai.engine;
   const rules = project.rules;
 
-  const dirty = !same(p, project.pipeline) || bar !== project.score_threshold;
+  const dirty = !same(p, pipeline) || bar !== project.score_threshold;
+  useEffect(() => onDirty?.(dirty), [dirty, onDirty]);
   const problems = useMemo(() => pipelineProblems(p, rules), [p, rules]);
   const problemOf = (id: string) => problems.find((x) => x.stepId === id)?.message;
   const general = problems.find((x) => x.stepId === null)?.message;
@@ -104,14 +116,14 @@ export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }
     );
   const run = (count?: number) =>
     start.mutate(
-      { kind: "create", projectId: project.id, count },
+      { kind: "create", projectId: project.id, pipelineId: p.id, count },
       {
         onSuccess: ({ run }) => {
           if (run.status === "done") toast(run.summary?.split(". ")[0] ?? "Drafts ready");
           else if (run.status === "failed") toast(run.error ?? "The run failed", { error: true });
           else onWatch(run.id);
         },
-        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? "A run is already going for this project" : e.message, { error: true }),
+        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? `${p.name} is already running` : e.message, { error: true }),
       },
     );
 
@@ -149,7 +161,7 @@ export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }
         <span className="pl-pe__grow" />
         {dirty ? (
           <>
-            <Button variant="ghost" onClick={() => { setP(project.pipeline); setBar(project.score_threshold); }}>Discard</Button>
+            <Button variant="ghost" onClick={() => { setP(pipeline); setBar(project.score_threshold); }}>Discard</Button>
             <Button variant="primary" icon="check" disabled={save.isPending} onClick={submit}>{save.isPending ? "Saving" : "Save"}</Button>
           </>
         ) : (
@@ -164,6 +176,8 @@ export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }
             { label: "Start from a template", icon: "grid", onSelect: () => setSheet({ kind: "templates" }) },
             { label: "Copy as JSON", icon: "copy", hint: "For Claude", onSelect: () => void copy() },
             { label: "Paste a pipeline", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
+            { label: "Duplicate pipeline", icon: "copy", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "duplicate" })) },
+            ...(project.pipelines.length > 1 ? [{ label: "Delete pipeline", icon: "trash" as const, onSelect: () => setSheet({ kind: "delete" }) }] : []),
           ]}
         />
       </div>
@@ -256,6 +270,7 @@ export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }
             <StepPanel
               key={selected.id}
               s={selected}
+              prev={p.steps.slice(0, p.steps.indexOf(selected)).filter((x) => x.on && STEP_INFO[x.type].who === "claude").at(-1)}
               index={p.steps.indexOf(selected)}
               count={p.steps.length}
               rules={rules}
@@ -313,12 +328,40 @@ export function PipelineEditor({ project, onOpenSettings, onOpenNotes, onWatch }
         <PasteSheet
           onClose={() => setSheet(null)}
           onApply={(next) => {
-            setP(next);
+            setP({ ...next, id: p.id });
             setSel(next.steps[0]!.id);
             setSheet(null);
             toast("Pasted. Check the steps, then save");
           }}
         />
+      )}
+      {sheet?.kind === "duplicate" && <NewPipelineSheet project={project} from={p.id} copy onClose={() => setSheet(null)} onCreated={(id) => { setSheet(null); onSwitch(id); }} />}
+      {sheet?.kind === "delete" && (
+        <Sheet
+          open
+          onClose={() => setSheet(null)}
+          title={`Delete ${p.name}`}
+          footer={
+            <>
+              <Button variant="ghost" onClick={() => setSheet(null)}>Cancel</Button>
+              <Button
+                variant="primary"
+                icon="trash"
+                disabled={remove.isPending}
+                onClick={() =>
+                  remove.mutate(
+                    { id: project.id, pipelineId: p.id },
+                    { onSuccess: () => { toast(`${p.name} deleted`); setSheet(null); onSwitch(null); }, onError: (e) => toast(e.message, { error: true }) },
+                  )
+                }
+              >
+                {remove.isPending ? "Deleting" : "Delete pipeline"}
+              </Button>
+            </>
+          }
+        >
+          <p className="pl-insp__note">Its steps and schedule go. Posts and runs it made stay, and so do the project's other pipelines.</p>
+        </Sheet>
       )}
     </div>
   );
@@ -403,6 +446,16 @@ function NotesStepBody({ projectSlug, onOpenNotes }: { projectSlug: string; onOp
   );
 }
 
+/** What a Claude step hands to the next one. The next step is told to start from it, so a freeform step fits anywhere in a pipeline. */
+function HandoffField({ s, onCfg }: { s: Step; onCfg: (patch: StepConfig) => void }) {
+  const v = s.cfg.handoff ?? "";
+  return (
+    <Field label="Hands to the next step" count={v.length} max={300}>
+      <TextArea rows={2} value={v} onChange={(t) => onCfg({ handoff: t.slice(0, 300) || undefined })} placeholder="For example: 5 questions, each with the thread it came from" aria-label="Hands to the next step" />
+    </Field>
+  );
+}
+
 /** What Claude does: the default brief, editable. Editing it replaces the default for this step; Reset brings the default back. */
 function BriefEditor({ s, bar, onCfg, onChange }: { s: Step; bar: number; onCfg: (patch: StepConfig) => void; onChange: (patch: Partial<Step>) => void }) {
   const def = defaultStepBrief(s, bar);
@@ -427,8 +480,8 @@ function BriefEditor({ s, bar, onCfg, onChange }: { s: Step; bar: number; onCfg:
   );
 }
 
-function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
-  s: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string;
+function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
+  s: Step; prev?: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string;
   onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void;
   onOpenSettings: () => void; onOpenNotes: () => void; projectSlug: string;
 }) {
@@ -556,9 +609,13 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
     case "custom":
       body = (
         <>
-          <Field label="What Claude does" count={s.instructions.length} max={2000}>
-            <TextArea rows={6} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="For example: find the 5 most upvoted Reddit threads this week about {themes} and note the questions people keep asking" />
+          <Field label="Gets">
+            <p className="pl-insp__note">{prev ? `What ${stepName(prev)} hands on${prev.cfg.handoff ? `: ${prev.cfg.handoff}` : ""}` : "Nothing yet; it's the first step. Your project settings and notes are always there"}</p>
           </Field>
+          <Field label="What Claude does, in your words" count={s.instructions.length} max={2000}>
+            <TextArea rows={6} value={s.instructions} onChange={(v) => onChange({ instructions: v.slice(0, 2000) })} placeholder="For example: find the 5 most upvoted Reddit threads this week about my themes and note the questions people keep asking" />
+          </Field>
+          <HandoffField s={s} onCfg={onCfg} />
         </>
       );
       break;
@@ -577,6 +634,11 @@ function StepPanel({ s, index, count, rules, bar, setBar, problem, onChange, onC
         {info.who === "claude" && s.type !== "custom" && (
           <FoldRow label="What Claude does" value={c.brief !== undefined ? "Your version" : s.instructions ? "With your lines" : "Default"} defaultOpen={c.brief !== undefined || !!s.instructions}>
             <BriefEditor s={s} bar={bar} onCfg={onCfg} onChange={onChange} />
+          </FoldRow>
+        )}
+        {info.who === "claude" && s.type !== "custom" && (
+          <FoldRow label="Hands on" value={c.handoff ? "Your words" : "Its result"} defaultOpen={!!c.handoff}>
+            <HandoffField s={s} onCfg={onCfg} />
           </FoldRow>
         )}
         {info.who === "claude" && (

@@ -1,4 +1,4 @@
-import { compilePlan, runSteps, runToolset, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, standingFocus, type Pipeline } from "@postline/shared";
+import { compilePlan, runSteps, runToolset, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, readPipelines, standingFocus, type Pipeline } from "@postline/shared";
 import type { ProjectRow } from "../db/projects";
 import { skillLookup } from "../db/skills";
 import { ApiError } from "./errors";
@@ -20,16 +20,17 @@ export function withDraftCount(p: Pipeline, n: number): Pipeline {
 
 /**
  * What a research run starts with: the draft count, the focus and the plan
- * built from the project's steps and the skills they follow. Refuses (409) while a step still needs
+ * built from one of the project's pipelines (the first when none is named): its steps and the skills they follow. Refuses (409) while a step still needs
  * filling in, so a half-built pipeline never runs.
  */
-export async function runPayload(db: D1Database, ws: string, project: ProjectRow, opts: { count?: number; focus?: string | null } = {}) {
-  let pipeline = readPipeline(project.pipeline_json);
+export async function runPayload(db: D1Database, ws: string, project: ProjectRow, opts: { count?: number; focus?: string | null; pipelineId?: string | null } = {}) {
+  if (opts.pipelineId && !readPipelines(project.pipeline_json).some((p) => p.id === opts.pipelineId)) throw new ApiError(404, "not_found", "Pipeline not found");
+  let pipeline = readPipeline(project.pipeline_json, opts.pipelineId);
   const rules = projectRulesSchema.parse(JSON.parse(project.rules_json));
   const skills = await skillLookup(db, ws);
   const problems = pipelineProblems(pipeline, rules, skills.has);
-  if (problems.length) throw new ApiError(409, "pipeline_not_ready", `${project.name}'s pipeline isn't ready: ${problems[0]!.message}`);
+  if (problems.length) throw new ApiError(409, "pipeline_not_ready", `${project.name}: ${pipeline.name} isn't ready: ${problems[0]!.message}`);
   if (opts.count) pipeline = withDraftCount(pipeline, opts.count);
   const focus = opts.focus?.trim() || standingFocus(pipeline) || null;
-  return { count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold, skills), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
+  return { pipelineId: pipeline.id, pipelineName: pipeline.name, count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold, skills), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
 }
