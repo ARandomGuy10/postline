@@ -20,6 +20,7 @@ import { Results } from "./screens/Results";
 import { Settings } from "./screens/Settings";
 import { initAppearance } from "./lib/theme";
 import { Setup } from "./screens/Setup";
+import { Connect } from "./screens/Connect";
 import { SetupGate } from "./components/SetupGate";
 
 document.title = APP_NAME;
@@ -50,6 +51,7 @@ const router = createBrowserRouter([
     ],
   },
   { path: "/setup", element: <Setup /> },
+  { path: "/connect/:id", element: <Connect /> },
   { path: "*", element: <Navigate to="/p/all/today" replace /> },
 ]);
 

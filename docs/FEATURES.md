@@ -285,15 +285,15 @@ Pick one per workspace:
 
 **Where:** Settings > **Agents**.
 
-**What it does:** lets your own Claude (Claude Code, Claude Desktop, any MCP app) run Postline for you: read the overview, manage projects and accounts, build and save pipelines, start runs, read and edit drafts, send drafts back. 31 tools in all.
+**What it does:** Postline as a social media manager in your pocket. Add it to Claude once and talk to it from the Claude phone app, typing or by voice: "add a note: shipped dark mode today", "what's waiting for me?", "make Tuesday's post shorter", "never use emojis". It acts, answers in a line or two, and saves lasting preferences into the project's rules so every run follows them. It runs on your own Claude plan. The same connection lets Claude Code, Claude Desktop or any MCP app run Postline: projects, accounts, pipelines, runs, drafts, notes, skills.
 
-**How to use it:** **New token**, name it after where you'll use it, then paste the one-line `claude mcp add` command it shows. The token is shown once and stored only as a fingerprint. Revoke it any time.
+**How to use it:** **Connect**, copy the address, and paste it into Claude's Settings > Connectors > Add custom connector. Click Connect in Claude and **Allow** on the Postline page that opens. It appears here as a connected app; revoke it any time. Scripts and apps without sign-in can use a token instead (shown once, stored only as a fingerprint). Your Cloudflare Access needs a Bypass for the sign-in paths (`docs/SETUP.md`, step 7).
 
 Agents can't approve, schedule, see or change keys, connect the scheduler or turn on sending. Their changes show in a post's history as yours "via agent: name". Full guide: `docs/MCP.md`.
 
-| Agents | Connect sheet |
-| --- | --- |
-| ![Agents](screens/settings-agents.jpg) | ![Connect](screens/agents-connect.jpg) |
+| Agents | Connect sheet | Allow screen |
+| --- | --- | --- |
+| ![Agents](screens/settings-agents.jpg) | ![Connect](screens/agents-connect.jpg) | ![Allow](screens/connect-allow.jpg) |
 
 ---
 
@@ -344,10 +344,9 @@ Everything works at phone width. Review's actions move to a bottom bar.
 | Feature | What it will do | Status |
 | --- | --- | --- |
 | **Ask me one thing** | When a draft has no real detail from you, Claude asks one question and you answer it in Review | Planned |
-| **Phone manager** | Talk to Postline from your phone (text or voice): add notes, see what's waiting, change a draft. Claude app first, then ChatGPT and a Telegram bot | Planned |
+| **Phone manager in ChatGPT and Telegram** | The same manager for people who don't use Claude | Planned |
 | **Results** | Reach and engagement per project, best posts, and what the writer learned. Today the screen explains it fills in once posts go out | Waiting on metrics |
 | **Always-on manager** | Timers, automatic top-ups, check-ins 24 and 72 hours after posting, a daily digest, approve from your phone | Planned |
-| **Sign in with OAuth for agents** | Add Postline as a connector in claude.ai and the Claude apps without a token | Planned |
 | **More AI engines** | ChatGPT plan (Codex CLI) and OpenAI API alongside Claude | Planned |
 | **Post directly** | Postline's own posting through platform APIs, no scheduler needed | Planned |
 | **Images on posts** | Attach generated images to drafts (needs media storage) | Planned |
