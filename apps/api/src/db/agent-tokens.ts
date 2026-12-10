@@ -11,9 +11,11 @@ export interface AgentTokenRow {
   created_at: string;
   last_used_at: string | null;
   revoked_at: string | null;
+  /** Set for apps connected through OAuth (the Claude apps); null for pasted tokens. */
+  client_id: string | null;
 }
 
-const COLS = "id, name, hint, created_at, last_used_at, revoked_at";
+const COLS = "id, name, hint, created_at, last_used_at, revoked_at, client_id";
 
 export async function sha256Hex(s: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s));
@@ -21,7 +23,7 @@ export async function sha256Hex(s: string): Promise<string> {
 }
 
 export async function createAgentToken(db: D1Database, ws: string, name: string, token: string): Promise<AgentTokenRow> {
-  const row = { id: ulid(), name, hint: token.slice(-4), created_at: new Date().toISOString(), last_used_at: null, revoked_at: null };
+  const row = { id: ulid(), name, hint: token.slice(-4), created_at: new Date().toISOString(), last_used_at: null, revoked_at: null, client_id: null };
   await db
     .prepare("INSERT INTO agent_tokens (id, workspace_id, name, token_hash, hint, created_at) VALUES (?, ?, ?, ?, ?, ?)")
     .bind(row.id, ws, name, await sha256Hex(token), row.hint, row.created_at)
@@ -40,11 +42,11 @@ export async function revokeAgentToken(db: D1Database, ws: string, id: string): 
   return res.meta.changes > 0;
 }
 
-/** The live token matching a presented secret, with its workspace. */
-export async function agentTokenFor(db: D1Database, token: string): Promise<(AgentTokenRow & { workspace_id: string }) | null> {
+/** The live token matching a presented secret, with its workspace. OAuth tokens also have to be unexpired. */
+export async function agentTokenFor(db: D1Database, token: string, now = new Date()): Promise<(AgentTokenRow & { workspace_id: string }) | null> {
   return db
-    .prepare(`SELECT ${COLS}, workspace_id FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL`)
-    .bind(await sha256Hex(token))
+    .prepare(`SELECT ${COLS}, workspace_id FROM agent_tokens WHERE token_hash = ? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at > ?)`)
+    .bind(await sha256Hex(token), now.toISOString())
     .first<AgentTokenRow & { workspace_id: string }>();
 }
 

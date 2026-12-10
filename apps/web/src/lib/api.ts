@@ -135,7 +135,9 @@ export interface Studio {
 export interface ActivityRun { id: string; project_id: string; projectName: string; projectSlug: string; kind: "create" | "rescore" | "weekly"; status: "requested" | "running"; started_at: string; session_url: string | null }
 export interface Activity { runs: ActivityRun[]; reviewCount: number }
 
-export interface AgentToken { id: string; name: string; hint: string; created_at: string; last_used_at: string | null; revoked_at: string | null }
+export interface AgentToken { id: string; name: string; hint: string; created_at: string; last_used_at: string | null; revoked_at: string | null; client_id: string | null }
+/** An app asking to connect over OAuth, for the Allow screen. */
+export interface ConnectRequest { id: string; app: string; redirectHost: string; local: boolean; expiresAt: string }
 
 export class ApiError extends Error {
   constructor(
@@ -215,6 +217,8 @@ export const api = {
   agentTokens: () => request<{ tokens: AgentToken[] }>("/api/agent-tokens"),
   createAgentToken: (name: string) => request<{ token: AgentToken; secret: string }>("/api/agent-tokens", { method: "POST", body: JSON.stringify({ name }) }),
   revokeAgentToken: (id: string) => request<void>(`/api/agent-tokens/${id}`, { method: "DELETE" }),
+  connectRequest: (id: string) => request<{ request: ConnectRequest }>(`/api/oauth/requests/${id}`),
+  answerConnect: (v: { id: string; allow: boolean }) => request<{ redirect: string }>(`/api/oauth/requests/${v.id}/${v.allow ? "approve" : "deny"}`, { method: "POST" }),
   retryRun: (v: { id: string; note?: string }) =>
     request<{ run: Run }>(`/api/runs/${v.id}/retry`, { method: "POST", body: JSON.stringify({ note: v.note || undefined }) }),
   startRun: (body: { kind: "create"; projectId: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>

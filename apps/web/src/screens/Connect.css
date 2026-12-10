@@ -1,0 +1,17 @@
+/* The Allow screen: a short list of what the app can and can't do, then one choice. */
+.pl-connect__list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); }
+.pl-connect__list li { display: flex; align-items: flex-start; gap: var(--space-3); padding: var(--space-2) 0; line-height: 1.4; }
+.pl-connect__list li > svg { flex: none; margin-top: 2px; }
+.pl-connect__list [data-tone="ok"] > svg { color: var(--positive); }
+.pl-connect__list [data-tone="no"] { color: var(--text-sub); }
+.pl-connect__list [data-tone="no"] > svg { color: var(--text-faint); }
+.pl-connect__to { color: var(--text-sub); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.pl-connect__to strong { color: var(--text); font-weight: 600; }
+.pl-connect__warn { display: flex; gap: var(--space-2); align-items: flex-start; color: var(--caution); font-size: var(--text-sm); line-height: 1.45; }
+.pl-connect__warn > svg { flex: none; margin-top: 2px; }
+.pl-connect__actions { display: flex; justify-content: flex-end; gap: var(--space-2); }
+.pl-connect__fine { color: var(--text-faint); font-size: var(--text-sm); text-align: center; }
+@media (max-width: 480px) {
+  .pl-connect__actions { flex-direction: column-reverse; }
+  .pl-connect__actions > * { width: 100%; }
+}

@@ -80,7 +80,7 @@ Then follow `routines/README.md` (claude.ai routines) or `runner/README.md` (you
 
 ### Let your own agent in (MCP)
 
-Settings > Agents > New token, then add an Access **Bypass** application for `<your-host>/mcp`. The Worker still checks the agent token on every call. Steps in `docs/MCP.md`.
+To talk to Postline from the Claude app on your phone: add an Access **Bypass** application for `<your-host>/mcp`, `/.well-known/*`, `/oauth/register` and `/oauth/token`, then Settings > Agents > Connect and paste the address into Claude's Add custom connector. Keep the rest (including `/oauth/authorize`) behind your login. The Worker still checks a token on every call. Steps in `docs/MCP.md`.
 
 ### Switch on sending
 
@@ -119,3 +119,4 @@ Locally there's no Access login: the dashboard sends `x-dev-actor: me`, and you 
 | Runs stay "requested" | Runner engine picked but the runner isn't running | Start the runner, or pick another engine |
 | Approved posts don't move | Sending is off, or the account isn't matched to a scheduler channel | Today says which; Settings > Scheduler and AI |
 | Agents get a login page | `/mcp` is behind Access | Add the Bypass application (step 7) |
+| Claude says it couldn't reach the MCP server, or the connector won't sign in | `/.well-known/*`, `/oauth/register` or `/oauth/token` are behind Access | Add them to the Bypass application (step 7) |

@@ -1,8 +1,9 @@
-import type { Context, Hono } from "hono";
+import type { Context, Hono, MiddlewareHandler } from "hono";
 import { z } from "zod";
 import { APP_NAME } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
+import { OAUTH_SCOPE, resourceMetadataUrl } from "../routes/oauth";
 import { TOOL_BY_NAME, toolList, ToolError, type ApiCall } from "./tools";
 
 // A Model Context Protocol server on POST /mcp (Streamable HTTP, JSON responses,
@@ -14,9 +15,42 @@ import { TOOL_BY_NAME, toolList, ToolError, type ApiCall } from "./tools";
 export const PROTOCOL_VERSIONS = ["2026-07-28", "2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05"] as const;
 const LATEST = PROTOCOL_VERSIONS[0];
 const SERVER_INFO = { name: APP_NAME.toLowerCase(), title: APP_NAME, version: "1.0.0" };
+/** The social media manager playbook, served as the MCP prompt "manager" so any assistant that lists prompts can use it. */
+export const MANAGER_PROMPT = `You are the owner's social media manager, working inside ${APP_NAME} through its tools. The owner is usually on their phone, often speaking, so:
+
+- Answer in one to three short sentences. Lead with the answer or what you did. No tables, no long lists, no markdown headings.
+- Act, then report. For edits the owner asked for, make the change and say what changed. Ask only when two posts could match or a step can't be undone (archive_project, remove_account, delete_note, delete_skill).
+- Start a session with get_today when the owner asks what's going on, what needs them, or "how are we doing".
+
+How to do common asks:
+- "Add a note: ..." -> add_note to the right project (list_projects if unsure; one project means that one). Say it's saved and that the next run can build a post on it.
+- "What's waiting for me?" -> get_today, then list_posts with stage review. Read each hook in a few words.
+- "Make Tuesday's post shorter" / "change the hook of the bike post" -> find it with list_posts (scheduled_at gives the day; q searches text), get_post for its version, rewrite it yourself following the project's rules (get_project: tone, banned, platform limits), then edit_post. Read the new text back in one line.
+- A post already in the scheduler (stage scheduled or posted) can't be edited by you. Say so, and that the owner can unschedule it in the app, then you can change it.
+- "Not this one" / "kill it" -> move_post to archived. "Needs work" -> move_post to draft with a note saying what to fix.
+- "Write more about X" / "fill next week" -> add_note with the idea, or start_run with focus set to it.
+- Approving and scheduling are the owner's, in the app. If asked, say it's one tap in ${APP_NAME} on Review, and offer to send the post to review.
+
+Learning the owner's taste:
+- When the owner states something lasting ("never use emojis", "less salesy", "always mention the free plan", "stop posting about pricing"), save it: update_project with rules.tone for voice, rules.banned for things to avoid, rules.themes for topics to cover. Merge with what's there (get_project first), keep it short, and tell the owner in one line what you saved. Runs read these rules on every draft.
+- A one-off wish ("shorter this time") is not a rule: just do it.
+
+Never invent numbers, quotes, reviews or user counts in a post. If a draft needs a fact you don't have, ask the owner one short question.`;
+
 const INSTRUCTIONS = `${APP_NAME} researches, drafts and scores social posts per project; the owner approves them in the app, then they go to the scheduler.
-Start with get_today. Build or change a pipeline with get_pipeline_schema, validate_pipeline, save_pipeline, then start_run with count 1 to test it.
-You can do everything the owner can except approve or schedule posts, set keys, connect the scheduler or turn on sending: those stay in the app. Ask the owner before archive_project or remove_account.`;
+You can do everything the owner can except approve or schedule posts, set keys, connect the scheduler or turn on sending: those stay in the app.
+Build or change a pipeline with get_pipeline_schema, validate_pipeline, save_pipeline, then start_run with count 1 to test it.
+
+${MANAGER_PROMPT}`;
+
+const PROMPTS = [
+  {
+    name: "manager",
+    title: "Social media manager",
+    description: `Talk to ${APP_NAME} like your social media manager: add notes, check what needs you, edit drafts, and it learns your taste.`,
+    arguments: [],
+  },
+];
 
 interface RpcRequest { jsonrpc: "2.0"; id?: string | number | null; method: string; params?: Record<string, unknown> }
 
@@ -27,7 +61,7 @@ const rpcResult = (id: RpcRequest["id"], result: Record<string, unknown>) => ({
   result: { resultType: "complete", ...result, _meta: { "io.modelcontextprotocol/serverInfo": SERVER_INFO, ...(result._meta as object | undefined) } },
 });
 
-const capabilities = { tools: { listChanged: false } };
+const capabilities = { tools: { listChanged: false }, prompts: { listChanged: false } };
 
 function textResult(data: unknown, isError = false) {
   const text = typeof data === "string" ? data : JSON.stringify(data, null, 2);
@@ -74,7 +108,11 @@ async function handle(msg: RpcRequest, api: ApiCall) {
     case "resources/list":
       return rpcResult(msg.id, { resources: [], ttlMs: 3_600_000, cacheScope: "private" });
     case "prompts/list":
-      return rpcResult(msg.id, { prompts: [], ttlMs: 3_600_000, cacheScope: "private" });
+      return rpcResult(msg.id, { prompts: PROMPTS, ttlMs: 3_600_000, cacheScope: "private" });
+    case "prompts/get": {
+      if (msg.params?.name !== "manager") return rpcError(msg.id, -32602, `Unknown prompt: ${String(msg.params?.name ?? "")}`);
+      return rpcResult(msg.id, { description: PROMPTS[0]!.description, messages: [{ role: "user", content: { type: "text", text: MANAGER_PROMPT } }] });
+    }
     default:
       return rpcError(msg.id, -32601, `Method not found: ${msg.method}`);
   }
@@ -85,7 +123,17 @@ export function mountMcp(app: Hono<AppEnv>) {
   app.get("/mcp", (c) => c.json(rpcError(null, -32000, "Use POST. This server sends no streams"), 405, { allow: "POST" }));
   app.delete("/mcp", (c) => c.body(null, 405, { allow: "POST" }));
 
-  app.post("/mcp", requireActor("agent"), async (c) => {
+  // A 401 tells an OAuth client (the Claude apps) where to sign in: RFC 9728's pointer to our metadata.
+  const signInHint: MiddlewareHandler<AppEnv> = async (c, next) => {
+    await next();
+    if (c.res.status === 401) {
+      const res = new Response(c.res.body, c.res);
+      res.headers.set("www-authenticate", `Bearer resource_metadata="${resourceMetadataUrl(new URL(c.req.url).origin)}", scope="${OAUTH_SCOPE}"`);
+      c.res = res;
+    }
+  };
+
+  app.post("/mcp", signInHint, requireActor("agent"), async (c) => {
     const api = apiFor(app, c);
     const body = await c.req.json().catch(() => undefined);
     if (body === undefined) return c.json(rpcError(null, -32700, "Parse error"), 400);

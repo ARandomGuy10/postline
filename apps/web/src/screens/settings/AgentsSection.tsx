@@ -26,14 +26,14 @@ export function AgentsSection() {
     <section className="pl-glasscard pl-setsec pl-agents-card" id="agents" aria-labelledby="set-agents">
       <div className="pl-setsec__head">
         <h2 id="set-agents">Agents</h2>
-        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>New token</Button>
+        <Button variant="primary" icon="plus" onClick={() => setCreating(true)}>Connect</Button>
       </div>
-      <p className="pl-setsec__note">Let your own Claude run {APP_NAME} over MCP: projects, pipelines, runs, drafts and settings. Approving, scheduling and keys stay with you, here.</p>
+      <p className="pl-setsec__note">Talk to {APP_NAME} from the Claude app on your phone, or let any agent run it over MCP: notes, drafts, runs, projects and pipelines. Approving, scheduling and keys stay with you, here.</p>
       {tokens.isPending ? (
         <SkLines n={2} h={40} />
       ) : live.length === 0 ? (
-        <EmptyState title="No agents connected" action={<Button icon="plus" onClick={() => setCreating(true)}>New token</Button>}>
-          Make a token, then paste one line into Claude Code.
+        <EmptyState title="No agents connected" action={<Button icon="phone" onClick={() => setCreating(true)}>Connect the Claude app</Button>}>
+          Add {APP_NAME} to Claude once, then ask it from your phone what's waiting, or tell it to change a post.
         </EmptyState>
       ) : (
         <ul className="pl-agents">
@@ -61,7 +61,7 @@ export function AgentsSection() {
           </ul>
         </FoldRow>
       )}
-      {creating && <NewTokenSheet onClose={() => setCreating(false)} />}
+      {creating && <ConnectSheet onClose={() => setCreating(false)} />}
     </section>
   );
 }
@@ -71,10 +71,37 @@ function TokenRow({ t, onRevoke }: { t: AgentToken; onRevoke: () => void }) {
     <li className="pl-agents__row">
       <span className="pl-agents__name">{t.name}</span>
       <span className="pl-agents__meta">
-        Token ending {t.hint}, {t.last_used_at ? `used ${fmtAgo(t.last_used_at)}` : "never used"}
+        {t.client_id ? "Connected app" : `Token ending ${t.hint}`}, {t.last_used_at ? `used ${fmtAgo(t.last_used_at)}` : "never used"}
       </span>
       <Menu trigger={<IconButton icon="more" label={`More for ${t.name}`} />} items={[{ label: "Revoke", icon: "trash", danger: true, onSelect: onRevoke }]} />
     </li>
+  );
+}
+
+/** Connect: the Claude apps sign in with OAuth (paste one URL); a token is the fallback for scripts and other clients. */
+function ConnectSheet({ onClose }: { onClose: () => void }) {
+  const url = `${window.location.origin}/mcp`;
+  const [token, setToken] = useState(false);
+  if (token) return <NewTokenSheet onClose={onClose} />;
+  return (
+    <Sheet open onClose={onClose} title="Connect the Claude app">
+      <div className="pl-setsec__sheet">
+        <ol className="pl-agents__steps">
+          <li>In Claude on the web or desktop, open Settings, Connectors, Add custom connector</li>
+          <li>Name it {APP_NAME} and paste this address</li>
+        </ol>
+        <CopyField label="Connector address" value={url} copied="Address copied. Paste it in Claude" />
+        <ol className="pl-agents__steps" start={3}>
+          <li>Click Connect, then Allow on the {APP_NAME} page that opens</li>
+          <li>Open the Claude app on your phone: {APP_NAME} is there too. Try "What's waiting for me in {APP_NAME}?"</li>
+        </ol>
+        <FoldRow label="Claude Code">
+          <CopyField label="Command" value={`claude mcp add --transport http ${SERVER} ${url}`} copied="Command copied. Run it, then /mcp to sign in" />
+        </FoldRow>
+        <FoldRow label="Use a token instead" value="Scripts, other apps" onClick={() => setToken(true)} />
+        <Button variant="primary" onClick={onClose}>Done</Button>
+      </div>
+    </Sheet>
   );
 }
 

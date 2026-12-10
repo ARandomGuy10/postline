@@ -4,6 +4,7 @@ import { api } from "./routes/api";
 import { agent } from "./routes/agent";
 import { views } from "./routes/views";
 import { setup } from "./routes/setup";
+import { oauth, oauthApi } from "./routes/oauth";
 import { cron } from "./cron";
 import { mountMcp } from "./mcp/server";
 import { ApiError } from "./lib/errors";
@@ -14,6 +15,8 @@ app.get("/health", (c) => c.json({ ok: true }));
 app.route("/api", views);
 app.route("/api", api);
 app.route("/api", setup);
+app.route("/api", oauthApi);
+app.route("/", oauth);
 app.route("/agent", agent);
 mountMcp(app);
 
