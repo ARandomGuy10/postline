@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, pipelineSchema, projectRulesSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
+import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, pipelineSchema, projectRulesSchema, readPipeline, STAGES, STEP_INFO, TEMPLATES } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -14,6 +14,8 @@ import { fetchSkillText } from "../lib/skill-import";
 import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
+import { attachMedia, mediaUsage, readUpload, removeMediaById } from "../lib/media";
+import { getMedia, listPostMedia } from "../db/media";
 
 // Routes for the owner's browser, and for the owner's agents (agent tokens, /mcp)
 // with fewer rights: an agent can't approve or schedule (see AGENT_FORBIDDEN).
@@ -323,5 +325,36 @@ api.delete("/skills/:id", async (c) => {
   );
   if (usedBy.length) throw new ApiError(409, "skill_in_use", `Still used by ${usedBy.join(", ")}. Remove it from those steps first`);
   await deleteSkill(c.env.DB, ws, id);
+  return c.json({ ok: true });
+});
+
+// Media: images and video on a post, stored in R2 under the free-tier guard (lib/media.ts).
+// Files can be added or removed until the post goes to the scheduler.
+const editableForMedia = async (c: { env: AppEnv["Bindings"]; get: (k: "workspaceId") => string }, postId: string) => {
+  const post = await getPost(c.env.DB, c.get("workspaceId"), postId);
+  if (!post) throw notFound("Post");
+  if (!PRE_SCHEDULER.includes(post.stage)) throw new ApiError(409, "post_locked", `Files can't change on a ${post.stage} post`);
+  return post;
+};
+
+api.get("/media/usage", async (c) => c.json(await mediaUsage(c.env, c.get("workspaceId"))));
+
+api.get("/posts/:id/media", async (c) => {
+  const ws = c.get("workspaceId");
+  if (!(await getPost(c.env.DB, ws, c.req.param("id")))) throw notFound("Post");
+  return c.json({ media: await listPostMedia(c.env.DB, ws, c.req.param("id")) });
+});
+
+api.post("/posts/:id/media", async (c) => {
+  const post = await editableForMedia(c, c.req.param("id"));
+  const media = await attachMedia(c.env, c.get("workspaceId"), post.id, await readUpload(c.req.raw), viaOf(c) ?? "me", new URL(c.req.url).origin);
+  return c.json({ media }, 201);
+});
+
+api.delete("/media/:id", async (c) => {
+  const m = await getMedia(c.env.DB, c.get("workspaceId"), c.req.param("id"));
+  if (!m) throw notFound("File");
+  await editableForMedia(c, m.post_id);
+  await removeMediaById(c.env, c.get("workspaceId"), m.id);
   return c.json({ ok: true });
 });

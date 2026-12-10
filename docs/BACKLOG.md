@@ -18,12 +18,12 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 - **Our own scheduler (13, Surya wants it next after the above).** Stop relying on Buffer: post directly through platform APIs as another `Scheduler` adapter, starting with the owner's own accounts (OAuth per platform, token refresh, our own queue and posting times). Bluesky, Mastodon and Threads are free; LinkedIn needs app review; X is pay per use (about $0.015 a plain post, $0.20 with a link, Nov 2026).
 - **Make reels (Surya, 2026-12-09).** A pipeline step anyone can add from the library, "Make the reel", after Video script: motion graphics, cuts and export, subtitles, and optional reference clips. Tools Surya picked: Remotion and HyperFrames (graphics; both ship official Claude Code skills), FFmpeg (cuts and export), yt-dlp (download references, only ones the owner has the right to use), and "algrohack" for script and subtitles (not found publicly yet; ask Surya for the link). How it fits:
   - Rendering runs programs, so it depends on the AI engine. The computer runner can do everything (Claude Code with Run code plus the tools' skills). Cloud routines probably can too (check the sandbox limits for installing and rendering first). The API-key engine runs in the Worker and can't render: there the step writes the script and subtitles only, and the editor says rendering needs another engine, the same way it flags steps that aren't ready.
-  - The finished video needs somewhere to live so it shows on the draft and goes to the scheduler: media storage (R2, free up to 10 GB, needs Surya's go; it's off today) and attaching media to drafts.
+  - The finished video needs somewhere to live so it shows on the draft and goes to the scheduler: media storage shipped (R2 with a free-tier guard); R2 still has to be enabled on the live account.
   - Review needs a video player for reel drafts; the scheduler adapters already send video by URL.
   - Today, without this: install the Remotion and HyperFrames skills on the Mac and pick them in a Video script step under Tools > Skills on your computer, with Run code on. The video stays on the computer.
   - Start with a mockup, then the routine-limits check, then storage.
 - **Skills from videos (Surya, 2026-12-10: backlog only).** A generic way to turn any trusted YouTube video, playlist or channel into a skill a step can follow, not a content feature: the computer runner pulls transcripts and on-screen text (yt-dlp captions, local Whisper when there are none; YouTube blocks cloud IPs, so not in the Worker or cloud routines) and writes one skill where every rule cites its video and minute, then imports it through the existing add-skill box (PR 39). Optional self-check: a step can check its output against the skill's rules. Seen in a reel by @jens.heitmann; reference JensHeitmann/youtube-to-agent (MIT, local, no key); trend finder mvanhorn/last30days-skill (check licence). About 2 to 3 days.
-- **Visual posts (14).** Carousels and quote cards rendered from the theme as images. Needs media storage (R2 is off).
+- **Visual posts (14).** Carousels and quote cards rendered from the theme as images. Media storage is built; needs R2 enabled on the live account.
 - **Postline in everyone's assistant (13).** A Claude plugin with a skill (draft posts in my voice, what's waiting), then the same for ChatGPT and others.
 - **Other AI engines (Surya, 2026-12-09):** start with Claude, but buyers must be able to bring ChatGPT/Codex and others. Keep every engine and assistant behind the existing interfaces.
 - **Things only Surya can do:** switch on Settings > Scheduler > "Send approved posts" (posts publicly); `git pull` on the Mac so the runner gets the step reporting in `routines/create.md`; paste the new `routines/create.md` into the claude.ai create routine.
@@ -32,6 +32,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-10 | 46 | Images and video on posts: R2 behind `MediaStore`, a free-tier guard that counts bytes, writes and reads in D1 (`media_usage`, migration 0013) and refuses before the cap, Settings > Media with usage and a 50/75/90% limit, upload for runs (`/agent/posts/{id}/media`), owner and agents (`/api`, MCP `add_media`...), public `/media/<id>/<token>` with edge cache and ranges, 30-day cleanup of posted files |
 | 2026-12-10 | 42 | Phone manager, Claude first: OAuth sign-in for the MCP server (discovery, dynamic registration, PKCE, rotating refresh tokens, migration 0012) so the Claude apps add Postline with one URL and an Allow screen (`/connect/:id`); connected apps are agent tokens (same limits, revoke in Settings > Agents); a social media manager playbook in the server instructions and as MCP prompt `manager` |
 | 2026-12-09 | 39 | Skills: every Claude step can follow up to 5 skills, from 6 built-in content skills (hooks, principles, grader, platform rewrite, short video, CTAs) or your own SKILL.md (paste or link, migration 0011). Text goes in the run plan, so it works on every engine. MCP `list_skills`/`add_skill`/... |
 | 2026-12-09 | 37 | Slop check: a "Slop check" step (in new pipelines, before Score) and a free built-in check (`packages/shared/src/slop.ts`) that shows "Sounds generic" with the exact words in Review and the post drawer, live while you edit |
@@ -49,7 +50,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off (each a prompt plus tools), a library of 16 step types plus Custom, 4 templates, per-step instructions, the score bar on the Score step, "keep N days covered", a ready check before runs, Test with 1 draft, Copy and Paste as JSON, `GET /api/pipeline/schema` and `docs/PIPELINE.md`.
 
-- **Images onto posts.** Steps can already use an image connector or code to make a picture; storing it and attaching it to the draft needs media storage (R2 is off).
+- **Images onto posts.** Storage and `POST /agent/posts/{id}/media` shipped; a step that makes a picture can attach it. Left: R2 on the live account, and a "Make an image" step in the library that does it by default.
 - **Postline tool over MCP.** Point the `postline` step tool at the app's MCP server (`/mcp`, shipped in PR 33) instead of curl.
 - **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
 - **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
@@ -76,4 +77,4 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 
 - **Built-in login** (passkey or owner password) as an alternative to Cloudflare Access, so buyers don't need a Zero Trust plan or a card on file.
 - **Drafts from an agent**: let an agent token write drafts straight into Postline ("draft 3 posts for X") instead of starting a run. Approving stays a click in the app.
-- **R2 media storage**, once media upload is built (R2 is not enabled on the live account yet).
+- **Enable R2 on the live account** (Surya's click, then uncomment `r2_buckets` in `wrangler.live.jsonc` and add `/media/*` to the Access Bypass app). The code and the free-tier guard are shipped.

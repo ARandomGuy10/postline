@@ -67,11 +67,26 @@ export function FoldRow({ label, value, children, defaultOpen = false, onClick }
   );
 }
 
-export function ProgressBar({ value, tone = "text", label }: { value: number; tone?: "text" | "positive"; label: string }) {
+export function ProgressBar({ value, tone = "text", label }: { value: number; tone?: "text" | "positive" | "caution" | "negative"; label: string }) {
   const pct = Math.round(Math.min(1, Math.max(0, value)) * 100);
   return (
     <div className="pl-progress" role="progressbar" aria-label={label} aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} style={{ "--tone": `var(--${tone})` } as CSSProperties}>
       <i style={{ width: `${pct}%` }} />
+    </div>
+  );
+}
+
+/** One limited resource: what it is, how much is used of how much, and a bar that turns caution near the end and negative at it. */
+export function UsageMeter({ label, used, limit, format = (n) => n.toLocaleString(), hint }: { label: string; used: number; limit: number; format?: (n: number) => string; hint?: string }) {
+  const share = limit > 0 ? used / limit : 1;
+  const tone = share >= 1 ? "negative" : share >= 0.8 ? "caution" : "text";
+  return (
+    <div className="pl-usage" title={hint}>
+      <div className="pl-usage__head">
+        <span className="pl-usage__label">{label}</span>
+        <span className="pl-usage__value" data-tone={tone}>{format(used)} <small>of {format(limit)}</small></span>
+      </div>
+      <ProgressBar value={share} tone={tone} label={`${label}: ${Math.round(share * 100)}% used`} />
     </div>
   );
 }

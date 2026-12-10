@@ -12,7 +12,7 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 2. [Getting started](#getting-started): welcome and setup
 3. [Every day](#every-day): Today, Review, Board, Calendar, the post drawer, search
 4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, notes, slop check, step tools, skills, runs
-5. [Where posts go](#where-posts-go): the scheduler outbox and unschedule
+5. [Where posts go](#where-posts-go): images and video, the scheduler outbox and unschedule
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
 7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
 8. [Making it yours](#making-it-yours): appearance, projects, keyboard, phone
@@ -251,6 +251,21 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 ## Where posts go
 
+### Images and video
+
+**Where:** on the post in Review and the post drawer; usage in Settings > **Media**.
+
+**What it does:** a pipeline step that makes an image or video (an image connector, a script, a video tool) saves it onto the draft, and you see it in Review exactly as it will post. Approved posts carry their files to the scheduler. Agents can add and remove files too (`add_media`, `delete_media`).
+
+- Files live in your own Cloudflare R2 bucket. Postline counts every byte, upload and read itself and refuses an upload before it would pass the share of R2's free tier you pick (50, 75 or 90%, default 90%: 9 GB stored, 900k uploads and 9M reads a month), so media stays free.
+- PNG, JPEG, WebP, GIF (up to 20 MB) and MP4, MOV, WebM (up to 95 MB), up to 10 files a post. No SVG.
+- Files on posts that were posted or archived over 30 days ago are deleted automatically; your scheduler keeps its own copy.
+- Off until you turn on R2 and bind a bucket (`docs/SETUP.md`, "Store images and video"). Without it, Settings > Media says what to do and image posts wait for media as before.
+
+| Settings > Media | An image on a draft in Review |
+| --- | --- |
+| ![Media usage](screens/settings-media.jpg) | ![Review with image](screens/review-media.jpg) |
+
 ### Scheduler outbox
 
 **Where:** Settings > **Scheduler and AI** > Scheduler.
@@ -354,7 +369,6 @@ Everything works at phone width. Review's actions move to a bottom bar.
 | **Always-on manager** | Timers, automatic top-ups, check-ins 24 and 72 hours after posting, a daily digest, approve from your phone | Planned |
 | **More AI engines** | ChatGPT plan (Codex CLI) and OpenAI API alongside Claude | Planned |
 | **Post directly** | Postline's own posting through platform APIs, no scheduler needed | Planned |
-| **Images on posts** | Attach generated images to drafts (needs media storage) | Planned |
 | **Built-in login and one-command install** | No Cloudflare Zero Trust needed; install and update with one command | Planned |
 
 See `docs/BACKLOG.md` for the full list.

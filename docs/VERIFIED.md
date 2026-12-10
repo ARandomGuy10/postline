@@ -41,7 +41,7 @@ Source: https://developers.cloudflare.com/cloudflare-one/access-controls/applica
 - `@cloudflare/vitest-pool-workers` is renamed to `@cloudflare/vitest-plugin`; we use the new package.
 - Cloudflare now steers new projects to Workers with static assets rather than Pages. **Change from the spec:** one Worker serves both the dashboard (static assets, from milestone 2) and the API on one hostname. One deploy, one Access application, no CORS. Pages is not used.
 - npm 10 crashes resolving vitest's optional peers in this workspace; `.npmrc` sets `legacy-peer-deps=true`.
-- Free-tier figures (Workers 100k requests/day, 10 ms CPU; D1 5 GB and daily row caps; R2 10 GB) are taken from the spec. Re-check on the plans page during setup.
+- Free-tier figures (Workers 100k requests/day, 10 ms CPU; D1 5 GB and daily row caps; R2 10 GB) are taken from the spec. Re-check on the plans page during setup. R2's free tier (10 GB-month, 1M Class A, 10M Class B, free egress and deletes) was checked on 2026-12-10 against developers.cloudflare.com/r2/pricing and is in `packages/shared/src/media.ts`.
 
 ## 2026-12-07
 

@@ -5,7 +5,7 @@ export { Menu, type MenuItem } from "./Menu";
 export { Select, type Option } from "./Select";
 export { Drawer, Sheet, FullView } from "./Overlay";
 export { Field, TextField, TextInput, TextArea, SearchBox, Segmented } from "./Field";
-export { Sk, SkLines, EmptyState, Pager, PAGE_SIZES, type PageSize, FoldRow, ProgressBar, ProjectDot, accentVar, Chip, StageLabel, BrandMark, SectionLabel, TextList } from "./Misc";
+export { Sk, SkLines, EmptyState, Pager, PAGE_SIZES, type PageSize, FoldRow, ProgressBar, UsageMeter, ProjectDot, accentVar, Chip, StageLabel, BrandMark, SectionLabel, TextList } from "./Misc";
 export { ScoreBar, ScoreBreakdown, RuleCheck, SlopFlags } from "./Score";
 export { PlatformPreview } from "./PlatformPreview";
 export { Coverage } from "./Coverage";

@@ -29,7 +29,7 @@ Licence: sold through a private GitHub repo invite, honour system. Install targe
 - [ ] **Name and branding** from `APP_NAME` only; neutral default theme; no Surya-specific copy.
 - [ ] **Licence** (commercial, single install), docs site, setup video.
 - [ ] **API-key AI engine** (`AiEngine` with Claude API and routines adapters), default for new installs.
-- [x] **R2 optional** until media upload ships; the app deploys without it (no R2 binding in `wrangler.jsonc`).
+- [x] **R2 optional**: the app deploys without a `MEDIA` bucket and media is simply off. With one, `media_usage` meters bytes and calls per workspace, which is also the hook for per-plan storage quotas when hosted.
 
 ## Keeping hosted SaaS cheap
 
@@ -38,7 +38,7 @@ Rules for all code from now on:
 1. **Every row belongs to a workspace.** Tables carry `workspace_id`; every query filters by it; the workspace comes from the request context (like the actor), never from the body. Self-hosted resolves it to the single workspace.
 2. **Identity behind one function.** Routes ask for `{ actor, workspaceId, userId }` from middleware. Today it reads the Cloudflare Access JWT; hosted swaps it for Clerk or Supabase Auth without touching routes.
 3. **Data access only in `apps/api/src/db/`.** Routes call repository functions, not `env.DB` directly, so moving from D1 (SQLite) to Postgres touches one folder. Prefer plain SQL that works in both (no SQLite-only functions in new queries where avoidable).
-4. **External services behind interfaces**: `Scheduler` (done), `RoutineClient` (done), a future `MediaStore` (R2 or Supabase Storage) and `AiEngine` (Claude routines for self-hosted, Claude API with per-workspace metering for hosted).
+4. **External services behind interfaces**: `Scheduler` (done), `RoutineClient` (done), `MediaStore` (done: R2 in `lib/media-store.ts`; Supabase Storage or S3 later) and `AiEngine` (Claude routines for self-hosted, Claude API with per-workspace metering for hosted).
 5. **Settings in the database, not env vars**, so each workspace can have its own keys. Env vars hold only platform secrets (encryption key, Access config).
 6. **No single-owner shortcuts**: no hardcoded emails, project ids or handles outside seeds and tests.
 

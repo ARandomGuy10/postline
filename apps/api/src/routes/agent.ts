@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { FORMATS, runnerInventorySchema, scoreInputSchema } from "@postline/shared";
+import { FORMATS, ROUTINE_STAGES, runnerInventorySchema, scoreInputSchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
@@ -13,6 +13,8 @@ import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 import { applyScore } from "../lib/scoring";
 import { runPayload } from "../lib/pipeline-run";
+import { attachMedia, readUpload, removeMediaById } from "../lib/media";
+import { getMedia } from "../db/media";
 
 // Routes for Claude routines (Access service token). A routine can create and
 // edit posts in research/draft, score them, and report run status. It can never
@@ -201,4 +203,30 @@ agent.post("/runs/:id/events", async (c) => {
   const body = parse(runEvents, await c.req.json().catch(() => ({})));
   const kept = await addRunEvents(c.env.DB, c.get("workspaceId"), c.req.param("id"), body.events);
   return c.json({ kept });
+});
+
+// A pipeline step that made an image or video stores it on the post here:
+// raw bytes (Content-Type + Content-Length), or JSON { url } / { data, mime }.
+// Only on posts still in research, draft or scored, like every routine write.
+const routinePost = async (db: D1Database, ws: string, id: string) => {
+  const post = await getPost(db, ws, id);
+  if (!post) throw notFound("Post");
+  if (!ROUTINE_STAGES.includes(post.stage)) throw new ApiError(403, "forbidden", "Routines can only add files to posts in research, draft or scored");
+  return post;
+};
+
+agent.post("/posts/:id/media", async (c) => {
+  const ws = c.get("workspaceId");
+  const post = await routinePost(c.env.DB, ws, c.req.param("id"));
+  const media = await attachMedia(c.env, ws, post.id, await readUpload(c.req.raw), "routine", new URL(c.req.url).origin);
+  return c.json({ media }, 201);
+});
+
+agent.delete("/media/:id", async (c) => {
+  const ws = c.get("workspaceId");
+  const m = await getMedia(c.env.DB, ws, c.req.param("id"));
+  if (!m) throw notFound("File");
+  await routinePost(c.env.DB, ws, m.post_id);
+  await removeMediaById(c.env, ws, m.id);
+  return c.json({ ok: true });
 });

@@ -4,6 +4,7 @@ import { AccentPicker, AngleDial, Icon, SceneTiles, Segmented, SettingGroup, Tab
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { AgentsSection } from "./settings/AgentsSection";
+import { MediaSection } from "./settings/MediaSection";
 import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
@@ -13,15 +14,16 @@ const SURFACE_HINT: Record<Appearance["surface"], string> = {
   solid: "Opaque panels, no frost",
 };
 
-type TabId = "appearance" | "projects" | "connections" | "agents";
+type TabId = "appearance" | "projects" | "connections" | "media" | "agents";
 const TABS: readonly Tab<TabId>[] = [
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "projects", label: "Projects", icon: "layers" },
   { id: "connections", label: "Scheduler and AI", icon: "plug" },
+  { id: "media", label: "Media", icon: "image" },
   { id: "agents", label: "Agents", icon: "bot" },
 ];
 // Old links point at a section (#scheduler, #ai, #projects); each lives on one tab.
-const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", agents: "agents" };
+const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", media: "media", agents: "agents" };
 
 const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
 
@@ -124,6 +126,7 @@ export function Settings() {
         {tab === "appearance" && <AppearanceTab a={a} />}
         {tab === "projects" && <ProjectsSection />}
         {tab === "agents" && <AgentsSection />}
+        {tab === "media" && <MediaSection />}
         {tab === "connections" && (
           <div className="pl-setsec__pair">
             <SchedulerSection />
