@@ -341,6 +341,49 @@ export const TOOLS: Tool[] = [
 
   // Notes: the owner's raw material
   {
+    name: "list_media",
+    title: "Post files",
+    description: "The images and videos on a post, with their addresses (public_url) and sizes.",
+    input: z.object({ postId: z.string().min(1) }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/posts/${enc(String(a.postId))}/media`),
+  },
+  {
+    name: "add_media",
+    title: "Add image or video",
+    description:
+      "Stores an image or video on a post (not one already in the scheduler), from a public https url, or base64 data with its mime (up to 10 MB inline). PNG, JPEG, WebP, GIF, MP4, MOV, WebM; images up to 20 MB, videos up to 95 MB. Refused with media_limit when it would pass the storage limit the owner set (see get_media_usage).",
+    input: z.object({
+      postId: z.string().min(1),
+      url: z.url().max(2000).optional().describe("A public https address of the file"),
+      data: z.string().optional().describe("The file as base64, instead of url"),
+      mime: z.string().max(40).optional().describe("Needed with data, for example image/png"),
+      width: z.number().int().positive().optional(),
+      height: z.number().int().positive().optional(),
+      durationS: z.number().positive().optional().describe("Video length in seconds"),
+    }),
+    run: ({ postId, ...rest }, api) => {
+      if (!rest.url && !rest.data) throw new ToolError("Give url, or data with mime");
+      return api("POST", `/api/posts/${enc(String(postId))}/media`, rest);
+    },
+  },
+  {
+    name: "delete_media",
+    title: "Remove file",
+    description: "Removes an image or video from a post and deletes the file. Can't be undone. Not for posts already in the scheduler.",
+    input: z.object({ mediaId: z.string().min(1) }),
+    destructive: true,
+    run: (a, api) => api("DELETE", `/api/media/${enc(String(a.mediaId))}`),
+  },
+  {
+    name: "get_media_usage",
+    title: "Media storage use",
+    description: "How much media storage and how many uploads and reads this month are used, against the limit the owner set (a share of R2's free tier). Uploads are refused at the limit.",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/media/usage"),
+  },
+  {
     name: "list_notes",
     title: "List notes",
     description: "The owner's notes for a project: things they did, saw or think, which a 'From your notes' step turns into posts. status new = not used by a draft yet.",

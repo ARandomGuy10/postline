@@ -113,6 +113,7 @@ Every tool is a thin wrapper over one `/api` route, so the same validation and r
 - Prompts: `manager` (the playbook above)
 - Notes: `list_notes`, `add_note`, `update_note` (edit, archive, put back as new), `delete_note`. Tell your Claude "add a note to Postline: shipped X today, the tricky part was Y" and the next run builds a post on it
 - Skills: `list_skills`, `get_skill`, `add_skill` (SKILL.md text, a link, or fields; `preview: true` to check first), `update_skill`, `delete_skill` (refused while a step uses it). Put a skill's id in a step's `cfg.skillIds` and save the pipeline
+- Media: `list_media`, `add_media` (a public https `url`, or base64 `data` + `mime` up to 10 MB), `delete_media`, `get_media_usage`. Uploads past the owner's free-tier limit are refused with `media_limit`; changing that limit stays in the app
 - Settings: `get_settings`, `set_ai_engine`
 
 The same token also works on the REST API (`Authorization: Bearer plk_...` on `/api/*`), for scripts.

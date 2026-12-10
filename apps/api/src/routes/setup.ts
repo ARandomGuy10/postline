@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, readPipelines, ulid, type ProjectRules } from "@postline/shared";
+import { MEDIA_STOP_AT, PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, readPipelines, ulid, type ProjectRules } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { AGENT_TOKEN_PREFIX, ownerOnly, requireActor } from "../auth/access";
 import { createAgentToken, listAgentTokens, revokeAgentToken } from "../db/agent-tokens";
@@ -20,6 +20,7 @@ import {
 } from "../db/projects";
 import { AI_ENGINES, K, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
 import { ApiError } from "../lib/errors";
+import { mediaUsage } from "../lib/media";
 import { matchByHandle, schedulerFor } from "../scheduler";
 import { parse, plainText } from "../lib/text";
 
@@ -197,6 +198,14 @@ setup.put("/settings/auto-send", ownerOnly, async (c) => {
   const ws = c.get("workspaceId");
   await putSetting(c.env.DB, ws, K.autoSend, body.on ? "on" : "off");
   return c.json(await publicConfig(c.env, ws));
+});
+
+// How much of R2's free tier media may use. Only the owner: it decides what may cost money.
+setup.put("/settings/media", ownerOnly, async (c) => {
+  const body = parse(z.object({ stopAt: z.union(MEDIA_STOP_AT.map((n) => z.literal(n)) as [z.ZodLiteral<50>, z.ZodLiteral<75>, z.ZodLiteral<90>]) }), await json(c));
+  const ws = c.get("workspaceId");
+  await putSetting(c.env.DB, ws, K.mediaStopAt, String(body.stopAt));
+  return c.json(await mediaUsage(c.env, ws));
 });
 
 setup.put("/settings/scheduler", ownerOnly, async (c) => {

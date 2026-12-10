@@ -88,6 +88,16 @@ To talk to Postline from the Claude app on your phone (about 5 minutes, once):
 
 Postline still checks a key on every call, and only you can hand one out (the Allow page stays behind your login). Why that's safe and how to check it: [MCP.md](MCP.md#is-it-safe-that-anyone-can-reach-mcp).
 
+### Store images and video
+
+Pipelines save images and video onto drafts in a Cloudflare R2 bucket. Postline keeps itself inside R2's free tier (10 GB stored, 1M uploads and 10M reads a month): it counts every upload and read and refuses before the share you set in Settings > Media (90% by default). Use a bucket only Postline uses, since it can only count its own traffic.
+
+1. Cloudflare dashboard > **R2 Object Storage** > enable R2 (Cloudflare asks for a payment method even for the free tier; Postline's limit keeps you at $0).
+2. `npx wrangler r2 bucket create postline-media`
+3. In `wrangler.live.jsonc`, uncomment the `r2_buckets` line (binding `MEDIA`) and deploy.
+4. Zero Trust > Access > Applications > your Bypass application (step 7, MCP) > add the path `/media/*`. Your scheduler downloads files from there without a login; each file's address carries a random 128-bit key, so it can't be guessed.
+5. Settings > **Media** should now show usage instead of "Media storage is off".
+
 ### Switch on sending
 
 Settings > Scheduler and AI > **Send approved posts**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
@@ -124,6 +134,7 @@ Locally there's no Access login: the dashboard sends `x-dev-actor: me`, and you 
 | "Connect Claude" stays on Today | No engine set up | Settings > Scheduler and AI > Claude |
 | Runs stay "requested" | Runner engine picked but the runner isn't running | Start the runner, or pick another engine |
 | Approved posts don't move | Sending is off, or the account isn't matched to a scheduler channel | Today says which; Settings > Scheduler and AI |
+| Images don't reach the scheduler, or Settings > Media says off | No `MEDIA` bucket bound, or `/media/*` isn't in the Bypass application | Store images and video (step 7) |
 | Agents get a login page | `/mcp` is behind Access | Add the Bypass application (step 7) |
 | Claude says it couldn't reach the MCP server, or the connector won't sign in | `/.well-known/*`, `/oauth/register` or `/oauth/token` are behind Access | Add them to the Bypass application (step 7) |
 | Connecting Claude never asked for the Cloudflare email code | You were already logged in (Access sessions last a week) | Normal. To test the full flow, open the logout links in MCP.md, then reconnect |

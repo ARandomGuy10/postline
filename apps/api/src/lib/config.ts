@@ -29,6 +29,8 @@ export const K = {
   localSeen: "local.lastSeen",
   /** The connectors and skills the runner found on the owner's computer (JSON, RunnerInventory). */
   localInventory: "local.inventory",
+  /** Percent of R2's free tier media may use before uploads are refused (50, 75 or 90). */
+  mediaStopAt: "media.stopAt",
 } as const;
 
 function readInventory(json: string | undefined): RunnerInventory | null {

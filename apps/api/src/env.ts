@@ -1,6 +1,6 @@
 export interface Env {
   DB: D1Database;
-  /** Media storage (R2). Not bound yet: R2 stays off until media upload ships. */
+  /** Media storage (R2 bucket). Optional: without it media is off and uploads get 503. See lib/media.ts for the free-tier guard. */
   MEDIA?: R2Bucket;
   ENVIRONMENT: string;
   DISPLAY_TZ: string;

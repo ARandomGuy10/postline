@@ -15,7 +15,7 @@
   "assets": {
     "directory": "../web/dist",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/api/*", "/agent/*", "/mcp", "/oauth/*", "/.well-known/*", "/health"]
+    "run_worker_first": ["/api/*", "/agent/*", "/media/*", "/mcp", "/oauth/*", "/.well-known/*", "/health"]
   },
   "d1_databases": [
     {
@@ -26,6 +26,10 @@
       "migrations_dir": "migrations"
     }
   ],
+  // Media storage for images and video. Optional: leave it out and media stays off.
+  // To turn it on: enable R2 in the dashboard, `npx wrangler r2 bucket create postline-media`,
+  // then uncomment. Postline keeps itself inside R2's free tier (Settings > Media).
+  // "r2_buckets": [{ "binding": "MEDIA", "bucket_name": "postline-media" }],
   "triggers": { "crons": ["7 * * * *"] },
   "vars": {
     "ENVIRONMENT": "production",
