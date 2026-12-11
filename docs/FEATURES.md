@@ -376,6 +376,8 @@ Pick mode (light, dark, auto), style (Glass or Lightbox), palette (Graphite, Oce
 
 **Where:** Settings > **Projects**. Add a project, see its accounts and posting rate, open it in Studio to edit.
 
+The **Workspace** card above the list holds the workspace name and its **time zone**. Pipeline schedules ("Mon and Thu at 08:00"), Today and the calendar all use it, whatever zone your browser is in. Setup takes your device's zone; pick another here (type a city to jump to it) or tap "Use <your city>" when you move. Agents set it with `set_time_zone`.
+
 ![Projects](screens/settings-projects.jpg)
 
 ### Keyboard

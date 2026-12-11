@@ -104,7 +104,7 @@ Only a SHA-256 of each token is stored (`agent_tokens`, migration 0009).
 
 Every tool is a thin wrapper over one `/api` route, so the same validation and rules apply. Grouped as in the app:
 
-- Overview: `get_today`, `get_setup_status`, `get_activity`, `get_studio`, `get_metrics` (how posted posts did: totals and one row per post, for a project and date range; read only), `rename_workspace`, `complete_setup`
+- Overview: `get_today`, `get_setup_status`, `get_activity`, `get_studio`, `get_metrics` (how posted posts did: totals and one row per post, for a project and date range; read only), `rename_workspace`, `set_time_zone` (the workspace's IANA zone, used by schedules and Today), `complete_setup`
 - Projects: `list_projects`, `get_project`, `create_project`, `update_project` (merges `rules` key by key; `rules.facts` is the list of true product facts drafts may cite), `archive_project`
 - Accounts: `list_accounts`, `add_account`, `update_account`, `remove_account`, `list_scheduler_channels`, `match_scheduler_channels`
 - Pipeline: `get_pipeline_schema`, `get_pipeline`, `validate_pipeline` (returns blocking `problems` and non-blocking `warnings`, including web steps on the API-key engine), `save_pipeline`, `create_pipeline`, `delete_pipeline` (see `docs/PIPELINE.md`)

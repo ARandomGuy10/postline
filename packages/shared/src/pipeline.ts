@@ -532,6 +532,17 @@ export function compilePlan(p: Pipeline, bar: number, find: SkillLookup = builti
   return lines.join("\n");
 }
 
+/** True for an IANA time zone name this runtime knows, like "Europe/London". */
+export function isTimeZone(tz: string): boolean {
+  if (!tz || tz.length > 64) return false;
+  try {
+    new Intl.DateTimeFormat("en-GB", { timeZone: tz });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Weekday and hour of `now` in `timeZone`, for matching a schedule. */
 export function localSlot(now: Date, timeZone: string): { day: Weekday; hour: number } {
   const parts = new Intl.DateTimeFormat("en-GB", { timeZone, weekday: "short", hour: "2-digit", hourCycle: "h23" }).formatToParts(now);

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { nextRun, pipelineProblems, PIPELINES_MAX, TEMPLATES, type Pipeline, type Weekday } from "@postline/shared";
 import { Button, Field, Icon, OptionCards, Select, Sheet, TextInput, toast } from "../ui";
 import type { Project } from "../../lib/api";
-import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
+import { displayTz, fmtDayTime } from "../../lib/format";
 import { useCreatePipeline } from "../../lib/queries";
 import "./PipelineSwitcher.css";
 
@@ -30,7 +30,7 @@ export function PipelineSwitcher({ project, value, onPick }: { project: Project;
       <div className="pl-psw" role="tablist" aria-label="Pipelines in this project">
         {project.pipelines.map((p) => {
           const problems = pipelineProblems(p, project.rules);
-          const next = p.schedule.enabled ? nextRun(p, new Date(), DISPLAY_TZ) : null;
+          const next = p.schedule.enabled ? nextRun(p, new Date(), displayTz()) : null;
           return (
             <button key={p.id} type="button" role="tab" aria-selected={p.id === value} className="pl-psw__card" onClick={() => onPick(p.id)}>
               <b>{p.name}</b>

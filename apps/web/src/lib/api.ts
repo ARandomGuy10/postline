@@ -2,7 +2,7 @@ import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, Post
 export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
-  workspace: { name: string };
+  workspace: { name: string; timeZone: string };
   completed: boolean;
   steps: { project: boolean; accounts: boolean; scheduler: boolean; ai: boolean };
   counts: { projects: number; accounts: number };
@@ -219,7 +219,7 @@ export const api = {
   runs: (project?: string) => request<{ runs: Run[] }>(`/api/runs${qs({ project })}`),
   run: (id: string) => request<{ run: Run; events: RunEvent[]; postCount: number; posts?: RunPost[] }>(`/api/runs/${id}`),
   setup: () => request<SetupState>("/api/setup"),
-  renameWorkspace: (name: string) => request<{ workspace: { name: string } }>("/api/workspace", { method: "PATCH", body: JSON.stringify({ name }) }),
+  updateWorkspace: (body: { name?: string; timeZone?: string }) => request<{ workspace: { name: string; timeZone: string } }>("/api/workspace", { method: "PATCH", body: JSON.stringify(body) }),
   completeSetup: () => request<{ completed: true }>("/api/setup/complete", { method: "POST" }),
   createProject: (body: { name: string; rules?: Partial<ProjectRules>; scoreThreshold?: number }) =>
     request<{ project: Project }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),

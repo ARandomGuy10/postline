@@ -4,7 +4,7 @@ import { runOutboxes } from "./lib/outbox";
 import type { Env } from "./env";
 import { daysCovered, projectBy, scheduledProjects } from "./db/projects";
 import { createRunSince, logSkippedRun, startRun, timeOutStaleRuns } from "./db/runs";
-import { fallbackReady, publicConfig, type PublicConfig } from "./lib/config";
+import { fallbackReady, publicConfig, workspaceTimeZone, type PublicConfig } from "./lib/config";
 import { RUNNER_GONE_MS, runnerAway } from "./lib/runner-health";
 import { pruneOAuth } from "./db/oauth";
 import { pruneMedia } from "./lib/media";
@@ -42,14 +42,18 @@ export const seenDay = (iso: string, tz: string) => new Intl.DateTimeFormat("en-
 export async function startScheduledRuns(env: Env, now = new Date()): Promise<number> {
   let started = 0;
   const routes = new Map<string, Route>();
+  // Each workspace schedules in its own time zone; read it once per workspace.
+  const zones = new Map<string, Promise<string>>();
+  const zoneOf = (ws: string) => zones.get(ws) ?? zones.set(ws, workspaceTimeZone(env, ws)).get(ws)!;
   for (const p of await scheduledProjects(env.DB)) {
+    const tz = await zoneOf(p.workspace_id);
     for (const pipeline of readPipelines(p.pipeline_json)) {
-      const due = pipeline.schedule.enabled && isDue(pipeline, now, env.DISPLAY_TZ || "UTC");
+      const due = pipeline.schedule.enabled && isDue(pipeline, now, tz);
       const low = pipeline.keepDays > 0 && (await daysCovered(env.DB, p.workspace_id, p.id, now)) < pipeline.keepDays;
       if (!due && !low) continue;
       // A top-up runs at most twice a day, so an empty calendar doesn't start a run every hour.
       if (!due && (await createRunSince(env.DB, p.id, pipeline.id, new Date(now.getTime() - 12 * 60 * 60 * 1000)))) continue;
-      if (!routes.has(p.workspace_id)) routes.set(p.workspace_id, routeFor(await publicConfig(env, p.workspace_id), now, env.DISPLAY_TZ || "UTC"));
+      if (!routes.has(p.workspace_id)) routes.set(p.workspace_id, routeFor(await publicConfig(env, p.workspace_id), now, tz));
       const route = routes.get(p.workspace_id)!;
       if ("skip" in route) {
         // Logged once per due hour, even if the cron runs twice.
