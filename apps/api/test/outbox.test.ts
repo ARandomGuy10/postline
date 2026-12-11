@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
-import { runOutbox, unschedule } from "../src/lib/outbox";
+import { SENDS_PER_RUN, pickForQueue, runOutbox, unschedule } from "../src/lib/outbox";
+import type { Sendable } from "../src/db/posts";
 import type { PostMetrics, RemoteStatus, Scheduler, ScheduleInput } from "../src/scheduler/types";
 import { WS, call, seedPost } from "./helpers";
 
@@ -127,5 +128,42 @@ describe("outbox", () => {
     expect(empty.read.length).toBe(10);
     const full = fakeScheduler({ metrics: { impressions: 5, reach: null, views: null, likes: 1, replies: 0, reposts: 0, shares: null, clicks: null, saves: null } });
     expect((await runOutbox(env, WS, full.s, at)).metrics).toBe(10);
+  });
+
+  it("keeps at most the queue limit scheduled per channel, oldest approved first", async () => {
+    await env.DB.prepare("UPDATE posts SET stage = 'archived' WHERE stage IN ('approved', 'scheduled')").run();
+    await seedPost("scheduled", { format: "text", account_id: ACCOUNT, scheduler_post_id: "remote-q1" });
+    const ids: string[] = [];
+    for (let i = 0; i < 3; i++) ids.push(await seedPost("approved", { format: "text", account_id: ACCOUNT, body: `Post ${i}`, updated_at: `2026-12-0${i + 1}T10:00:00.000Z` }));
+    await call("/api/settings/queue-limit", { method: "PUT", body: JSON.stringify({ limit: 2 }) });
+    const { s, sent } = fakeScheduler();
+    const r = await runOutbox(env, WS, s);
+    expect(r).toMatchObject({ sent: 1, failed: 0, waiting: 2 });
+    expect(sent.map((x) => x.text)).toEqual(["Post 0"]);
+    expect(await stageOf(ids[1]!)).toMatchObject({ stage: "approved", send_error: null });
+    // The scheduled post goes out, so one more fits next hour.
+    const firstOut: Scheduler = { ...fakeScheduler().s, status: async (id) => (id === "remote-q1" ? { state: "sent", sentAt: "2027-01-01T10:00:00.000Z", url: null } : { state: "scheduled", dueAt: null }) };
+    const r2 = await runOutbox(env, WS, firstOut);
+    expect(r2).toMatchObject({ sent: 1, waiting: 1 });
+    expect((await stageOf(ids[1]!)).stage).toBe("scheduled");
+    expect((await stageOf(ids[2]!)).stage).toBe("approved");
+    await call("/api/settings/queue-limit", { method: "PUT", body: JSON.stringify({ limit: "default" }) });
+  });
+
+  it("defaults to 10 for Buffer and no limit for others, and only the owner sets it", async () => {
+    const posts = Array.from({ length: 12 }, (_, i): Sendable => ({ id: `p${i}`, version: 1, format: "text", body: "", channel_id: i < 11 ? "a" : "b", media: null }));
+    expect(pickForQueue(posts, new Map([["a", 3]]), 10)).toMatchObject({ waiting: 4 });
+    expect(pickForQueue(posts, new Map(), null).send).toHaveLength(12);
+    const many = Array.from({ length: 30 }, (_, i): Sendable => ({ id: `m${i}`, version: 1, format: "text", body: "", channel_id: "c", media: null }));
+    expect(pickForQueue(many, new Map(), null)).toMatchObject({ waiting: 30 - SENDS_PER_RUN });
+
+    const put = (limit: unknown, actor?: "routine") => call("/api/settings/queue-limit", { method: "PUT", body: JSON.stringify({ limit }), actor });
+    expect((await put(null, "routine")).status).toBe(403);
+    expect((await put(0)).status).toBe(400);
+    const off = await (await put(null)).json<{ scheduler: { queueLimit: number | null; queueLimitDefault: boolean } }>();
+    expect(off.scheduler).toMatchObject({ queueLimit: null, queueLimitDefault: false });
+    const def = await (await put("default")).json<{ scheduler: { provider: string | null; queueLimit: number | null; queueLimitDefault: boolean } }>();
+    expect(def.scheduler.queueLimitDefault).toBe(true);
+    expect(def.scheduler.queueLimit).toBe(def.scheduler.provider === "buffer" ? 10 : null);
   });
 });
