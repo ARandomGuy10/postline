@@ -140,7 +140,7 @@ Every row carries a `workspace_id` (directly, or through its post) taken from th
 
 ## MCP server
 
-`POST /mcp` (`apps/api/src/mcp/`) is a stateless MCP server with 31 tools. Each tool calls the app's own `/api` routes, with no SQL or business rules of its own, so every rule above still applies to agents. See `docs/MCP.md`.
+`POST /mcp` (`apps/api/src/mcp/`) is a stateless MCP server, one tool per app action. Each tool calls the app's own `/api` routes, with no SQL or business rules of its own, so every rule above still applies to agents. See `docs/MCP.md`.
 
 ## Why these choices
 
