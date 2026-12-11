@@ -12,7 +12,7 @@ export type SchedulerProvider = "buffer" | "postiz" | "none";
 export type AiEngine = "anthropic" | "routines" | "local";
 export type RoutineKind = "create" | "rescore" | "weekly";
 export interface WorkspaceConfig {
-  scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean; autoSend: boolean };
+  scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean; autoSend: boolean; queueLimit: number | null; queueLimitDefault: boolean };
   ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
@@ -222,6 +222,7 @@ export const api = {
   saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
   mediaUsage: () => request<MediaUsage>("/api/media/usage"),
+  saveQueueLimit: (limit: number | null | "default") => request<WorkspaceConfig>("/api/settings/queue-limit", { method: "PUT", body: JSON.stringify({ limit }) }),
   saveMediaStopAt: (stopAt: MediaStopAt) => request<MediaUsage>("/api/settings/media", { method: "PUT", body: JSON.stringify({ stopAt }) }),
   agentTokens: () => request<{ tokens: AgentToken[] }>("/api/agent-tokens"),
   createAgentToken: (name: string) => request<{ token: AgentToken; secret: string }>("/api/agent-tokens", { method: "POST", body: JSON.stringify({ name }) }),

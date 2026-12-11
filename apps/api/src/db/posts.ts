@@ -233,7 +233,7 @@ export interface Sendable {
  * a scheduler channel, and an image or video post has its media attached.
  * Threads wait until the scheduler adapters can post them.
  */
-export async function sendablePosts(db: D1Database, ws: string, limit = 20): Promise<Sendable[]> {
+export async function sendablePosts(db: D1Database, ws: string, limit = 200): Promise<Sendable[]> {
   const { results } = await db
     .prepare(
       `SELECT p.id, p.version, p.format, p.body, a.scheduler_channel_id AS channel_id,
@@ -241,11 +241,25 @@ export async function sendablePosts(db: D1Database, ws: string, limit = 20): Pro
        FROM posts p JOIN social_accounts a ON a.id = p.account_id
        WHERE p.workspace_id = ? AND p.stage = 'approved' AND a.active = 1 AND a.scheduler_channel_id IS NOT NULL
          AND p.format <> 'thread'
-       ORDER BY p.updated_at LIMIT ?`,
+       ORDER BY p.updated_at, p.id LIMIT ?`,
     )
     .bind(ws, limit)
     .all<Sendable>();
   return results.filter((r) => r.format === "text" || !!r.media);
+}
+
+/** How many posts sit in the scheduler's queue per channel (stage scheduled, not yet posted). */
+export async function scheduledPerChannel(db: D1Database, ws: string): Promise<Map<string, number>> {
+  const { results } = await db
+    .prepare(
+      `SELECT a.scheduler_channel_id AS channel_id, COUNT(*) AS n
+       FROM posts p JOIN social_accounts a ON a.id = p.account_id
+       WHERE p.workspace_id = ? AND p.stage = 'scheduled' AND a.scheduler_channel_id IS NOT NULL
+       GROUP BY a.scheduler_channel_id`,
+    )
+    .bind(ws)
+    .all<{ channel_id: string; n: number }>();
+  return new Map(results.map((r) => [r.channel_id, r.n]));
 }
 
 /** Posts sitting in the scheduler, to check whether they went out. */
