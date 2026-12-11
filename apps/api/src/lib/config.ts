@@ -45,6 +45,11 @@ function readInventory(json: string | undefined): RunnerInventory | null {
   }
 }
 
+/** The workspace's AI engine, or null before setup. Pipeline warnings depend on it (an API key can't search the web). */
+export async function aiEngineOf(db: D1Database, ws: string): Promise<AiEngine | null> {
+  return (await getSetting(db, ws, K.aiEngine)) as AiEngine | null;
+}
+
 /** What the browser may see: choices and whether each key is set, never the keys. */
 export async function publicConfig(env: Env, ws: string) {
   const s = await settingsFor(env.DB, ws);

@@ -31,6 +31,18 @@ describe("pipeline", () => {
     expect(p.pipeline).toEqual(pipeline);
   });
 
+  it("warns, without blocking, that web steps need the computer or routines when the engine is an API key", async () => {
+    const check = async () => (await (await call("/api/pipeline/validate", { method: "POST", body: JSON.stringify({ pipeline }) })).json()) as { ok: boolean; warnings: { stepId: string; message: string }[] };
+    expect((await check()).warnings).toEqual([]);
+    await env.DB.prepare("UPDATE settings SET value = 'anthropic' WHERE workspace_id = 'default' AND key = 'ai.engine'").run();
+    const res = await check();
+    expect(res.ok).toBe(true);
+    const web = pipeline.steps.find((s) => s.type === "web")!;
+    expect(res.warnings).toContainEqual({ stepId: web.id, message: expect.stringContaining("computer or routines") });
+    const saved = (await (await save(pipeline)).json()) as { warnings: { stepId: string }[] };
+    expect(saved.warnings.map((w) => w.stepId)).toContain(web.id);
+  });
+
   it("refuses a pipeline that puts schedule before your review", async () => {
     const s = pipeline.steps;
     expect((await save({ ...pipeline, steps: [...s.slice(0, -2), s.at(-1), s.at(-2)] })).status).toBe(400);
