@@ -22,7 +22,7 @@ through the cloud routines (see `routines/README.md`).
 node --env-file=runner/.env runner/postline-runner.mjs
 ```
 
-It checks for work every 20 seconds and logs each run. Ctrl+C stops it after the current run. Settings > Claude shows when the runner last checked in. If it hasn't checked in for a day, scheduled runs are skipped (Today says "Runs can't start") unless you turn on "If the computer is offline, use routines". Weekly learnings don't run here yet (no `weekly.md`).
+It checks for work every 20 seconds and logs each run. Ctrl+C stops it after the current run. Settings > Claude shows when the runner last checked in. If it hasn't checked in for a day, scheduled runs are skipped (Today says "Runs can't start") unless you turn on "If the computer is offline, use routines". The Saturday weekly review (`routines/weekly.md`) runs here too when this is your engine.
 
 ## What Claude can do
 

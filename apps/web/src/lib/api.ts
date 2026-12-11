@@ -83,6 +83,7 @@ export interface MetricsRow extends PostMetrics {
   postId: string; projectId: string; pipelineId: string | null; format: Post["format"]; hook: string; score: number | null;
   postedAt: string; url: string | null; capturedAt: string | null; engagements: number; engagementRate: number | null;
 }
+export interface Learning { id: string; project_id: string; week_of: string; insight: string; evidence: string[]; created_at: string }
 export interface MetricsReport {
   totals: { posts: number; measured: number; impressions: number; engagements: number; engagementRate: number | null };
   posts: MetricsRow[];
@@ -214,6 +215,7 @@ export const api = {
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>
     request<{ posts: Post[]; total: number; page: number; pageSize: number }>(`/api/posts${qs(o)}`),
   post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; needsMedia?: boolean; notes?: Pick<Note, "id" | "body" | "url">[]; metrics?: MetricsCapture[] }>(`/api/posts/${id}`),
+  learnings: (project?: string) => request<{ learnings: Learning[] }>(`/api/learnings?project=${encodeURIComponent(project ?? "all")}`),
   metrics: (o: { project?: string; from?: string; to?: string }) =>
     request<MetricsReport>(`/api/metrics?${new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString()}`),
   notes: (o: { project: string; status: NoteStatus; q?: string; page: number; pageSize: number }) =>

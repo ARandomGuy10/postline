@@ -327,6 +327,18 @@ Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler
 | --- | --- |
 | ![Results](screens/results.jpg) | ![Results in the post drawer](screens/drawer-results.jpg) |
 
+### Weekly learnings
+
+**Where:** Results > **What the writer learned**; every research run reads them.
+
+**What it does:** every Saturday at 09:00, each project with at least 5 posted posts that have numbers gets a weekly review. Claude compares formats, pipelines, hooks, angles and length against what actually happened and writes 1 to 3 learnings, each one sentence with the numbers and the posts that show it ("Reels got 2.2 times the engagement of text posts"). The next research runs lean on them when they pick angles and formats.
+
+- Runs on your engine: the API key engine does it inside Postline, the runner on your computer uses `routines/weekly.md`, and the routines engine fires your weekly routine. You can also start one by hand (MCP `start_run` with kind `weekly`).
+- If the engine can't run it (no weekly routine set up, or your computer has been off for a day without the routines fallback), it's skipped and Today says **The weekly review didn't run** with the reason.
+- A learning can only point at real posted posts of that project; anything else is dropped.
+
+![What the writer learned](screens/results-learnings.jpg)
+
 ---
 
 ## Choosing how Claude runs

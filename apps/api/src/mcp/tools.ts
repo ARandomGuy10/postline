@@ -82,6 +82,14 @@ export const TOOLS: Tool[] = [
     run: (a, api) => api("GET", `/api/metrics${qs({ project: a.project ?? "all", from: a.from, to: a.to })}`),
   },
   {
+    name: "get_learnings",
+    title: "Learnings",
+    description: "What the weekly review learned from how posts did (1-3 a week per project), newest first, each with the post ids that show it. Runs read these when they draft. Read only.",
+    input: z.object({ project: projectOrAll }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/learnings${qs({ project: a.project ?? "all" })}`),
+  },
+  {
     name: "rename_workspace",
     title: "Rename workspace",
     description: "Renames the workspace.",
@@ -296,10 +304,10 @@ export const TOOLS: Tool[] = [
   {
     name: "start_run",
     title: "Start a run",
-    description: "Starts the pipeline. kind create = research and draft posts for a project (count 1 makes a test run); rescore = score one post again; weekly = the weekly learning run.",
+    description: "Starts the pipeline. kind create = research and draft posts for a project (count 1 makes a test run); rescore = score one post again; weekly = the weekly review of a project's results, which writes 1-3 learnings (needs 5 posted posts with numbers).",
     input: z.object({
       kind: z.enum(["create", "rescore", "weekly"]),
-      project: project.optional().describe("Needed for create; optional for weekly"),
+      project: project.optional().describe("Needed for create and weekly"),
       pipeline: z.string().max(40).optional().describe("Which of the project's pipelines (create only; the first when left out)"),
       postId: z.string().optional().describe("Needed for rescore"),
       count: z.number().int().min(1).max(12).optional().describe("Drafts to write (create only)"),

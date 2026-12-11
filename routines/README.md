@@ -10,8 +10,8 @@ Prompts to paste into claude.ai/code/routines, one routine each. Every routine:
 | --- | --- | --- |
 | `create.md` | postline-create | API (Run research), schedule Mon + Thu 08:00 Europe/Amsterdam |
 | `rescore.md` | postline-rescore | API |
-| `weekly.md` | postline-weekly | schedule Sat 09:00 Europe/Amsterdam, API (milestone 6) |
+| `weekly.md` | postline-weekly | API (Postline's cron fires it Saturdays 09:00 for each project with 5 posted posts with numbers) |
 
 ## Running them on your own computer instead
 
-`runner/postline-runner.mjs` runs the same `create.md` and `rescore.md` prompts with Claude Code on your computer, for runs started with Run research when Settings > Claude is set to "Claude Code on your computer". It uses the same Access service token. See `runner/README.md`. Scheduled runs still come from the routines here.
+`runner/postline-runner.mjs` runs the same `create.md`, `rescore.md` and `weekly.md` prompts with Claude Code on your computer, for runs started with Run research when Settings > Claude is set to "Claude Code on your computer". It uses the same Access service token. See `runner/README.md`. Scheduled runs still come from the routines here.

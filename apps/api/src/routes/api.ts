@@ -20,6 +20,7 @@ import { parse, plainText } from "../lib/text";
 import { addMediaFromRequest, addMediaFromUrl, mediaUsage, removeMediaById } from "../lib/media";
 import { getMedia, listPostMedia } from "../db/media";
 import { latestMetrics, metricsForPost, metricsReport } from "../db/metrics";
+import { listLearnings } from "../db/learnings";
 
 // Routes for the owner's browser, and for the owner's agents (agent tokens, /mcp)
 // with fewer rights: an agent can't approve or schedule (see AGENT_FORBIDDEN).
@@ -218,6 +219,15 @@ api.get("/metrics", async (c) => {
   const ws = c.get("workspaceId");
   const project = q.project && q.project !== "all" ? await projectBy(c.env.DB, ws, q.project) : null;
   return c.json(await metricsReport(c.env.DB, ws, { projectId: project?.id, from: q.from, to: q.to, limit: q.limit }));
+});
+
+// What the weekly review learned, newest first, with the posts that show each one.
+api.get("/learnings", async (c) => {
+  const ws = c.get("workspaceId");
+  const q = c.req.query("project");
+  const project = q && q !== "all" ? await projectBy(c.env.DB, ws, q) : null;
+  const rows = await listLearnings(c.env.DB, ws, project?.id, 20);
+  return c.json({ learnings: rows.map(({ evidence_json, ...r }) => ({ ...r, evidence: evidence_json ? (JSON.parse(evidence_json) as string[]) : [] })) });
 });
 
 // A post written by hand, by the owner or their agent: lands at draft (default)

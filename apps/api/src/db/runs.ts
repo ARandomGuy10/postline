@@ -4,7 +4,7 @@ import { ApiError } from "../lib/errors";
 import { RoutineClient, type RoutineKind } from "../lib/routine-client";
 import { K } from "../lib/config";
 import { getSetting } from "./settings";
-import { completeFor, draftWithEngine, rescoreWithEngine, type Complete } from "../lib/ai-engine";
+import { completeFor, draftWithEngine, rescoreWithEngine, weeklyWithEngine, type Complete } from "../lib/ai-engine";
 
 export interface RunRow {
   id: string;
@@ -45,7 +45,8 @@ export async function startRun(
   const engineName = input.engine ?? (await getSetting(env.DB, input.workspaceId, K.aiEngine));
   const engine = engineName === "anthropic";
   const local = engineName === "local";
-  if ((engine || local) && input.kind === "weekly") throw new ApiError(400, "not_supported", "Weekly learnings run on Claude Code routines for now");
+  // Routines review every project when none is named; the API engine and the runner do one project per run.
+  if ((engine || local) && input.kind === "weekly" && !input.projectId) throw new ApiError(400, "invalid_input", "Pick the project to review");
 
   const id = ulid();
   const now = new Date().toISOString();
@@ -95,6 +96,17 @@ export async function logSkippedRun(db: D1Database, ws: string, projectId: strin
   await db
     .prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at, finished_at, error) VALUES (?, ?, ?, 'create', 'failed', 'schedule', ?, ?, ?, ?)")
     .bind(id, ws, projectId, input, at, at, reason.slice(0, 500))
+    .run();
+  return (await getRun(db, ws, id))!;
+}
+
+/** Cron: a weekly review that couldn't start. A failed weekly run, so Today shows the reason. */
+export async function logSkippedWeekly(db: D1Database, ws: string, projectId: string, reason: string, now = new Date()): Promise<RunRow> {
+  const id = ulid();
+  const at = now.toISOString();
+  await db
+    .prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at, finished_at, error) VALUES (?, ?, ?, 'weekly', 'failed', 'schedule', ?, ?, ?, ?)")
+    .bind(id, ws, projectId, JSON.stringify({ kind: "weekly", projectId, runId: id }), at, at, reason.slice(0, 500))
     .run();
   return (await getRun(db, ws, id))!;
 }
@@ -250,6 +262,9 @@ async function runWithEngine(
         llm,
       );
       summary = `${r.drafted} drafted${r.rewritten ? `, ${r.rewritten} rewritten` : ""}, ${r.passed} sent to review. ${r.summary}`.slice(0, 1000);
+    } else if (input.kind === "weekly") {
+      const r = await weeklyWithEngine(env, ws, { projectId: input.projectId! }, llm);
+      summary = `${r.written} ${r.written === 1 ? "learning" : "learnings"} written. ${r.summary}`.slice(0, 1000);
     } else {
       const r = await rescoreWithEngine(env, ws, String(payload.postId), llm);
       summary = `Scored ${r.total}${r.promoted ? ", sent to review" : ""}`;
