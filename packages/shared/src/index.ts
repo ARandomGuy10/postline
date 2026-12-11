@@ -8,4 +8,5 @@ export * from "./pipeline";
 export * from "./slop";
 export * from "./skills";
 export * from "./media";
+export * from "./metrics";
 export * from "./checks";

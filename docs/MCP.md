@@ -104,12 +104,12 @@ Only a SHA-256 of each token is stored (`agent_tokens`, migration 0009).
 
 Every tool is a thin wrapper over one `/api` route, so the same validation and rules apply. Grouped as in the app:
 
-- Overview: `get_today`, `get_setup_status`, `get_activity`, `get_studio`, `rename_workspace`, `set_time_zone` (the workspace's IANA zone, used by schedules and Today), `complete_setup`
+- Overview: `get_today`, `get_setup_status`, `get_activity`, `get_studio`, `get_metrics` (how posted posts did: totals and one row per post, for a project and date range; read only), `rename_workspace`, `set_time_zone` (the workspace's IANA zone, used by schedules and Today), `complete_setup`
 - Projects: `list_projects`, `get_project`, `create_project`, `update_project` (merges `rules` key by key; `rules.facts` is the list of true product facts drafts may cite), `archive_project`
 - Accounts: `list_accounts`, `add_account`, `update_account`, `remove_account`, `list_scheduler_channels`, `match_scheduler_channels`
 - Pipeline: `get_pipeline_schema`, `get_pipeline`, `validate_pipeline` (returns blocking `problems` and non-blocking `warnings`, including web steps on the API-key engine), `save_pipeline`, `create_pipeline`, `delete_pipeline` (see `docs/PIPELINE.md`)
 - Runs: `start_run` (`count: 1` is a test run, `pipeline` picks one of the project's pipelines), `retry_run`, `list_runs`, `get_run`
-- Posts: `list_posts` (each with `media_count`), `get_post` (with `needsMedia`: an image, video or carousel post with no file, which won't be sent), `create_post` (a post written by hand, at `draft` or `review` only, with free guardrail and slop checks returned as `checks`; `mediaUrls` attach files like `add_media`), `edit_post`, `move_post` (send to review, send back with a note, reject, restore)
+- Posts: `list_posts` (each with `media_count`; posted posts carry their latest `metrics`), `get_post` (with every `metrics` read and `needsMedia`: an image, video or carousel post with no file, which won't be sent), `create_post` (a post written by hand, at `draft` or `review` only, with free guardrail and slop checks returned as `checks`; `mediaUrls` attach files like `add_media`), `edit_post`, `move_post` (send to review, send back with a note, reject, restore)
 - Prompts: `manager` (the playbook above)
 - Notes: `list_notes`, `add_note`, `update_note` (edit, archive, put back as new), `delete_note`. Tell your Claude "add a note to Postline: shipped X today, the tricky part was Y" and the next run builds a post on it
 - Skills: `list_skills`, `get_skill`, `add_skill` (SKILL.md text, a link, or fields; `preview: true` to check first), `update_skill`, `delete_skill` (refused while a step uses it). Put a skill's id in a step's `cfg.skillIds` and save the pipeline

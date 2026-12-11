@@ -1,3 +1,5 @@
+import type { PostMetrics } from "@postline/shared";
+
 // Every scheduler (Buffer, Postiz, later our own direct posting) implements this.
 // The cron and the Unschedule route only talk to this interface.
 
@@ -30,4 +32,8 @@ export interface Scheduler {
   schedule(input: ScheduleInput): Promise<{ id: string; dueAt: string | null }>;
   status(id: string): Promise<RemoteStatus>;
   unschedule(id: string): Promise<void>;
+  /** How a sent post did, or null when the scheduler has no numbers for it (yet). Read only. */
+  metrics(id: string): Promise<PostMetrics | null>;
 }
+
+export type { PostMetrics };
