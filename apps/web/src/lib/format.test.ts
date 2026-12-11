@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fmtAgo, fmtDay, plural } from "./format";
+import { fmtAgo, fmtDay, plural, fmtCount } from "./format";
 
 describe("format", () => {
   it("shows days in Amsterdam time", () => {
@@ -16,5 +16,13 @@ describe("format", () => {
   it("pluralises", () => {
     expect(plural(1, "draft")).toBe("1 draft");
     expect(plural(9, "draft")).toBe("9 drafts");
+  });
+});
+
+describe("fmtCount", () => {
+  it("shortens big counts and says None for missing ones", () => {
+    expect(fmtCount(940)).toBe("940");
+    expect(fmtCount(1234)).toBe("1.2K");
+    expect(fmtCount(null)).toBe("None");
   });
 });

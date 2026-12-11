@@ -1,4 +1,4 @@
-import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, ProjectRules, Skill, Stage } from "@postline/shared";
+import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage } from "@postline/shared";
 export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
@@ -61,9 +61,25 @@ export interface Post {
   scheduled_at: string | null;
   posted_at: string | null;
   platform_url: string | null;
+  /** The pipeline whose run drafted it. */
+  pipeline_id?: string | null;
   version: number;
   created_at: string;
   updated_at: string;
+  /** Posted posts in lists: the latest numbers from the scheduler, or null before the first read. */
+  metrics?: MetricsCapture | null;
+}
+
+/** One read of a sent post's numbers (about +24h, +72h and +7d after it went out). */
+export interface MetricsCapture extends PostMetrics { post_id: string; captured_at: string }
+
+export interface MetricsRow extends PostMetrics {
+  postId: string; projectId: string; pipelineId: string | null; format: Post["format"]; hook: string; score: number | null;
+  postedAt: string; url: string | null; capturedAt: string | null; engagements: number; engagementRate: number | null;
+}
+export interface MetricsReport {
+  totals: { posts: number; measured: number; impressions: number; engagements: number; engagementRate: number | null };
+  posts: MetricsRow[];
 }
 
 export interface SchedulerChannel { id: string; platform: string; name: string; connected: boolean }
@@ -175,7 +191,9 @@ export const api = {
   accounts: (project?: string) => request<{ accounts: Account[] }>(`/api/accounts${qs({ project })}`),
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>
     request<{ posts: Post[]; total: number; page: number; pageSize: number }>(`/api/posts${qs(o)}`),
-  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; notes?: Pick<Note, "id" | "body" | "url">[] }>(`/api/posts/${id}`),
+  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; notes?: Pick<Note, "id" | "body" | "url">[]; metrics?: MetricsCapture[] }>(`/api/posts/${id}`),
+  metrics: (o: { project?: string; from?: string; to?: string }) =>
+    request<MetricsReport>(`/api/metrics?${new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString()}`),
   notes: (o: { project: string; status: NoteStatus; q?: string; page: number; pageSize: number }) =>
     request<{ notes: Note[]; total: number }>(`/api/notes?${new URLSearchParams({ project: o.project, status: o.status, q: o.q ?? "", page: String(o.page), pageSize: String(o.pageSize) })}`),
   addNote: (body: { project: string; body: string; url?: string }) => request<{ note: Note }>("/api/notes", { method: "POST", body: JSON.stringify(body) }),

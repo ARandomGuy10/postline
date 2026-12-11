@@ -12,7 +12,7 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 2. [Getting started](#getting-started): welcome and setup
 3. [Every day](#every-day): Today, Review, Board, Calendar, the post drawer, search
 4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, notes, slop check, step tools, skills, runs
-5. [Where posts go](#where-posts-go): images and video, the scheduler outbox and unschedule
+5. [Where posts go](#where-posts-go): images and video, the scheduler outbox, unschedule and results
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
 7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
 8. [Making it yours](#making-it-yours): appearance, projects, keyboard, phone
@@ -291,6 +291,20 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler first, then goes back to Review (not Approved, so it doesn't go straight back out). If the scheduler can't be reached, nothing changes.
 
+### Results
+
+**Where:** the **Results** tab (chart icon), and **Results** in the drawer of any posted post.
+
+**What it does:** the hourly outbox asks your scheduler how each sent post did, about 24 hours, 3 days and 7 days after it went out (read only, at most 10 posts an hour). Results shows the total impressions for the last 7, 30 or 90 days in big type, how engaged people were, your best format and best post, and every posted post with its numbers (search and pages). **By format** and **By pipeline** fold open to compare, for example, your Reels pipeline with your text posts. The drawer of a posted post lists every number the scheduler reported, with earlier reads underneath.
+
+- Engagement counts reactions, replies, reposts, shares, saves and clicks; the rate is engagement per impression.
+- Buffer reports numbers about a day after posting and needs a key with access to analytics. Postiz doesn't report numbers yet, so Results stays empty with it.
+- Runs read these numbers too (`recentPosted` in their context), so the writer leans on what did well.
+
+| Results | Drawer |
+| --- | --- |
+| ![Results](screens/results.jpg) | ![Results in the post drawer](screens/drawer-results.jpg) |
+
 ---
 
 ## Choosing how Claude runs
@@ -373,7 +387,6 @@ Everything works at phone width. Review's actions move to a bottom bar.
 | --- | --- | --- |
 | **Ask me one thing** | When a draft has no real detail from you, Claude asks one question and you answer it in Review | Planned |
 | **Phone manager in ChatGPT and Telegram** | The same manager for people who don't use Claude | Planned |
-| **Results** | Reach and engagement per project, best posts, and what the writer learned. Today the screen explains it fills in once posts go out | Waiting on metrics |
 | **Always-on manager** | Timers, automatic top-ups, check-ins 24 and 72 hours after posting, a daily digest, approve from your phone | Planned |
 | **More AI engines** | ChatGPT plan (Codex CLI) and OpenAI API alongside Claude | Planned |
 | **Post directly** | Postline's own posting through platform APIs, no scheduler needed | Planned |

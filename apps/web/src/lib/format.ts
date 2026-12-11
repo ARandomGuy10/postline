@@ -34,3 +34,11 @@ export function fmtAgo(iso: string, now = Date.now()): string {
 export function plural(n: number, one: string, many = `${one}s`): string {
   return `${n} ${n === 1 ? one : many}`;
 }
+
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+
+/** "940", "1.2K", "18K": short counts for metrics. */
+export function fmtCount(n: number | null | undefined): string {
+  if (n === null || n === undefined) return "None";
+  return n < 1000 ? String(n) : compact.format(n);
+}

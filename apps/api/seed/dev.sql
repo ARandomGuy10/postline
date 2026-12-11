@@ -1,4 +1,5 @@
 -- Local demo data for `npm run db:seed:local`. Never run against production.
+DELETE FROM metrics WHERE post_id LIKE '01KBDEV%';
 DELETE FROM post_events WHERE post_id LIKE '01KBDEV%';
 DELETE FROM posts WHERE id LIKE '01KBDEV%';
 DELETE FROM runs WHERE id LIKE '01KBRUN%';
@@ -88,3 +89,28 @@ UPDATE posts SET scheduled_at = (
   FROM r WHERE r.id = posts.id
 )
 WHERE id IN (SELECT id FROM r);
+
+-- Posted demo posts with numbers from the scheduler, for Results and the weekly learnings.
+INSERT INTO posts (id,project_id,account_id,stage,format,hook,body,score,version,created_at,updated_at) VALUES
+ ('01KBDEV0000000000000000031','01KBNWT0000000000000000000','01KBNWTI000000000000000000','posted','video','My net worth moved 0.4% this month. That is the point.','Body',82,1,strftime('%Y-%m-%dT%H:%M:%fZ','now','-6 days'),strftime('%Y-%m-%dT%H:%M:%fZ','now','-6 days')),
+ ('01KBDEV0000000000000000032','01KBNWT0000000000000000000','01KBNWTX000000000000000000','posted','text','Three apps, three currencies, one question: am I ahead?','Body',76,1,strftime('%Y-%m-%dT%H:%M:%fZ','now','-8 days'),strftime('%Y-%m-%dT%H:%M:%fZ','now','-8 days')),
+ ('01KBDEV0000000000000000033','01KBNWT0000000000000000000','01KBNWTI000000000000000000','posted','video','The 10-minute monthly money check-in','Body',80,1,strftime('%Y-%m-%dT%H:%M:%fZ','now','-11 days'),strftime('%Y-%m-%dT%H:%M:%fZ','now','-11 days')),
+ ('01KBDEV0000000000000000034','01KBNWT0000000000000000000','01KBNWTX000000000000000000','posted','text','Your net worth is not your salary times your age.','Body',71,1,strftime('%Y-%m-%dT%H:%M:%fZ','now','-13 days'),strftime('%Y-%m-%dT%H:%M:%fZ','now','-13 days'));
+UPDATE posts SET hook = CASE id
+    WHEN '01KBDEV0000000000000000021' THEN 'EUR/USD moved 1.4% and so did my net worth.'
+    WHEN '01KBDEV0000000000000000022' THEN 'I stopped checking my portfolio daily. Here is month 3.'
+    WHEN '01KBDEV0000000000000000023' THEN 'One number every morning beats five apps' ELSE hook END,
+  pipeline_id = CASE WHEN format = 'video' THEN 'reels' ELSE 'posts' END,
+  scheduler_post_id = 'demo-' || substr(id, -2),
+  posted_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now', '-' || (CASE id WHEN '01KBDEV0000000000000000021' THEN 2 WHEN '01KBDEV0000000000000000022' THEN 3 WHEN '01KBDEV0000000000000000023' THEN 4
+    WHEN '01KBDEV0000000000000000031' THEN 6 WHEN '01KBDEV0000000000000000032' THEN 8 WHEN '01KBDEV0000000000000000033' THEN 11 ELSE 13 END) || ' days', '+8 hours')
+  WHERE stage = 'posted' AND id LIKE '01KBDEV%';
+INSERT INTO metrics (workspace_id,post_id,captured_at,impressions,likes,replies,reposts,clicks,saves,views) VALUES
+ ('default','01KBDEV0000000000000000021',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days'),2140,88,14,9,21,NULL,NULL),
+ ('default','01KBDEV0000000000000000022',strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'),1310,41,6,2,8,NULL,NULL),
+ ('default','01KBDEV0000000000000000022',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 hours'),1620,49,7,3,11,NULL,NULL),
+ ('default','01KBDEV0000000000000000023',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days'),980,22,3,1,4,NULL,NULL),
+ ('default','01KBDEV0000000000000000031',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days'),5400,310,41,18,0,96,7200),
+ ('default','01KBDEV0000000000000000032',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days'),890,12,2,0,3,NULL,NULL),
+ ('default','01KBDEV0000000000000000033',strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'),4100,205,22,11,0,61,5300),
+ ('default','01KBDEV0000000000000000034',strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'),760,9,1,0,2,NULL,NULL);

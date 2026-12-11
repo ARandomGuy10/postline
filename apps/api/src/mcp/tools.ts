@@ -70,6 +70,18 @@ export const TOOLS: Tool[] = [
     run: (a, api) => api("GET", `/api/studio${qs({ project: a.project })}`),
   },
   {
+    name: "get_metrics",
+    title: "Metrics",
+    description: "How posted posts did, read from the scheduler about 24 hours, 3 days and 7 days after they went out: totals (posts, impressions, engagements, engagement rate) and one row per post with its latest numbers, format, score and pipeline. Read only.",
+    input: z.object({
+      project: projectOrAll,
+      from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("First day posted, YYYY-MM-DD"),
+      to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Last day posted, YYYY-MM-DD"),
+    }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/metrics${qs({ project: a.project ?? "all", from: a.from, to: a.to })}`),
+  },
+  {
     name: "rename_workspace",
     title: "Rename workspace",
     description: "Renames the workspace.",
@@ -310,7 +322,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_post",
     title: "Get post",
-    description: "One post with its research, score breakdown, review note and stage history.",
+    description: "One post with its research, score breakdown, review note, stage history and, once it is posted, its metrics captures from the scheduler.",
     input: z.object({ postId: z.string().min(1) }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/posts/${enc(String(a.postId))}`),

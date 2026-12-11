@@ -21,6 +21,8 @@ export interface PostRow {
   posted_at: string | null;
   platform_url: string | null;
   run_id: string | null;
+  /** The pipeline whose run drafted it (null for older posts and hand-written ones). */
+  pipeline_id?: string | null;
   version: number;
   created_at: string;
   updated_at: string;
@@ -113,11 +115,13 @@ export async function createPost(db: D1Database, input: NewPost, actor: Actor): 
   await db.batch([
     db
       .prepare(
-        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, run_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        // pipeline_id comes from the run that drafted it, so results can be compared per pipeline.
+        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, run_id, pipeline_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
+           (SELECT json_extract(input_json, '$.pipelineId') FROM runs WHERE workspace_id = ? AND id = ?), ?, ?)`,
       )
       .bind(id, input.workspaceId, input.projectId, input.accountId ?? null, input.stage, input.format, input.hook, input.body,
-        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.runId ?? null, now, now),
+        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.runId ?? null, input.workspaceId, input.runId ?? null, now, now),
     db
       .prepare("INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at) VALUES (?, ?, NULL, ?, ?, NULL, ?)")
       .bind(ulid(), id, input.stage, actor, now),

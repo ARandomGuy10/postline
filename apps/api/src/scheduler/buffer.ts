@@ -1,4 +1,4 @@
-import type { RemoteStatus, ScheduleInput, Scheduler, SchedulerChannel } from "./types";
+import type { PostMetrics, RemoteStatus, ScheduleInput, Scheduler, SchedulerChannel } from "./types";
 import { schedulerError, toPlatform } from "./errors";
 
 // Buffer's public GraphQL API. Docs: https://developers.buffer.com/reference.md
@@ -6,6 +6,9 @@ import { schedulerError, toPlatform } from "./errors";
 // createPost (mode addToQueue | customScheduled, schedulingType automatic,
 // assets [{ image: { url } } | { video: { url } }]). post(input) and
 // deletePost(input) take { id } per the guides; confirm with a real key.
+// Verified 2026-12-11 (developers.buffer.com/types/PostMetricType): Post.metrics
+// is [PostMetric!] { type, value, unit } (null until sent, refreshed about daily),
+// plus Post.metricsUpdatedAt. Needs the key's insights:read scope.
 
 const ENDPOINT = "https://api.buffer.com";
 
@@ -96,4 +99,34 @@ export class BufferScheduler implements Scheduler {
     const r = data.deletePost;
     if (!r.id && r.__typename !== "NotFoundError") throw schedulerError("Buffer", 400, r.message ?? r.__typename);
   }
+
+  async metrics(id: string): Promise<PostMetrics | null> {
+    const { post } = await this.gql<{ post: { metrics: { type: string; value: number }[] | null } | null }>(
+      `query PostMetrics($id: PostId!) { post(input: { id: $id }) { metrics { type value } } }`,
+      { id },
+    );
+    return post?.metrics?.length ? bufferMetrics(post.metrics) : null;
+  }
+}
+
+/** Buffer's unified metric types to our columns. Deprecated names (favorites, retweets, replies) are read as a fallback. */
+export function bufferMetrics(list: { type: string; value: number }[]): PostMetrics {
+  const v = (...types: string[]) => {
+    for (const t of types) {
+      const m = list.find((x) => x.type === t);
+      if (m && Number.isFinite(m.value)) return Math.round(m.value);
+    }
+    return null;
+  };
+  return {
+    impressions: v("impressions"),
+    reach: v("reach"),
+    views: v("views"),
+    likes: v("reactions", "likes", "favorites"),
+    replies: v("comments", "replies"),
+    reposts: v("reposts", "retweets", "reblogs"),
+    shares: v("shares"),
+    clicks: v("clicks", "link_clicks"),
+    saves: v("saves"),
+  };
 }

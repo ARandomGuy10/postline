@@ -46,6 +46,22 @@ describe("BufferScheduler", () => {
   });
 });
 
+describe("Buffer metrics", () => {
+  it("maps Buffer's metric types to our columns, deprecated names as a fallback", async () => {
+    const { f, calls } = fake([
+      { data: { post: { metrics: [
+        { type: "impressions", value: 1200 }, { type: "reactions", value: 31 }, { type: "comments", value: 4 },
+        { type: "retweets", value: 2 }, { type: "clicks", value: 9.4 }, { type: "engagementRate", value: 3.8 },
+      ] } } },
+      { data: { post: { metrics: null } } },
+    ]);
+    const b = new BufferScheduler("key", f);
+    expect(await b.metrics("p1")).toEqual({ impressions: 1200, reach: null, views: null, likes: 31, replies: 4, reposts: 2, shares: null, clicks: 9, saves: null });
+    expect(JSON.parse(calls[0]!.init.body as string).variables).toEqual({ id: "p1" });
+    expect(await b.metrics("p2")).toBeNull();
+  });
+});
+
 describe("PostizScheduler", () => {
   it("finds the API base for hosted and self-hosted installs", () => {
     expect(postizBase("https://api.postiz.com")).toBe("https://api.postiz.com/public/v1");

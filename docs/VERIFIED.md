@@ -53,3 +53,14 @@ Source: https://developers.cloudflare.com/cloudflare-one/access-controls/applica
 ### AI engine (`apps/api/src/lib/ai-engine.ts`)
 - `@anthropic-ai/sdk` 1.17.0 runs in the Worker (adds ~365 KiB gzip to the bundle). Default model `claude-opus-5-5` (override with the `ai.model` setting), effort `medium`, structured output via `betaZodOutputFormat`, server-side refusal fallback (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) on models that accept it.
 - The engine runs inside the `/api/runs` request, not `waitUntil`, which stops 30 seconds after the response. Weekly learnings stay routine-only for now; no web research in the API engine yet.
+
+## 2026-12-11
+
+### Buffer post metrics (`BufferScheduler.metrics`)
+Sources: https://developers.buffer.com/types/PostMetricType.html, https://developers.buffer.com/types/PostMetricUnit.html, https://developers.buffer.com/guides/efficient-api-usage.html, the reference (`Post.metrics`).
+- `Post.metrics: [PostMetric!]` (null until the post is sent) and `Post.metricsUpdatedAt`; `PostMetric { type: PostMetricType!, name, description, unit: PostMetricUnit!, value: Float! }`. Values default to 0 when the network doesn't report one. Refreshed about daily; needs the key's `insights:read` scope.
+- `PostMetricType` (current): `impressions`, `reach`, `views`, `reactions`, `likes` (Facebook Like subcount), `comments`, `reposts`, `shares`, `quotes`, `saves`, `clicks`, `follows`, `engagementRate` (percentage), `viewers`, `averageTimeWatched`, `totalTimeWatched`, `postCount` (aggregates only). Deprecated (removal 2026-12-01, read only as a fallback): `favorites`, `retweets`, `reblogs`, `replies`, `link_clicks`, `repins`, `other`.
+- `PostMetricUnit`: `count`, `percentage`.
+- Our columns: impressions, reach, views, likes = `reactions`, replies = `comments`, reposts, shares, clicks, saves. Engagement rate is computed by us, not read.
+- Rate limits: one bucket per key shared with the MCP connector; 429 has `Retry-After`; up to 30 aliased `post` lookups per document. The outbox reads at most 10 posts an hour per workspace, one query each, at +24h, +72h and +7d.
+- Postiz: per-post analytics aren't in the public API reference we checked; `metrics()` returns null.

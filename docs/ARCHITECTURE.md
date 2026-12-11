@@ -126,7 +126,7 @@ D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0013`). Main t
 | `social_accounts` | Accounts per project and their scheduler channel |
 | `posts`, `post_events` | Posts with stage, version, score, research, scheduler id, send error; every stage move |
 | `media`, `media_usage` | Files on posts (R2 key, size, token) and the free-tier counter |
-| `metrics`, `learnings` | Post metrics, weekly learnings |
+| `metrics`, `learnings` | Post metrics (one row per read at +24h, +72h, +7d, written by the outbox), weekly learnings |
 | `runs`, `run_events` | Research runs and their live log, including the step each event belongs to |
 | `agent_tokens` | Agent tokens, stored as SHA-256 hashes |
 
