@@ -255,6 +255,19 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 ![New ideas](screens/new-ideas.jpg)
 
+### Add a post you wrote
+
+**Where:** from your agent (MCP `create_post`) or the API (`POST /api/posts`).
+
+**What it does:** loads a post you or your agent wrote by hand, with its account, format, text, optional notes, sources and image or video links. It lands in Drafts, or straight in Review if you ask, and never further: you still approve it in the app. Postline checks it for free on the way in, the same way it checks drafts: over the account's character limit is refused, and too many hashtags, a link where the project doesn't put links, a never-say phrase written out, or generic AI phrasing show up in Review and the post drawer. In Review it reads "Written by hand, not scored".
+
+- An image or video post with no file yet says "Needs media: won't be sent" in Review and the drawer (see Scheduler outbox).
+- Image and video links work before media storage is on: the post points at the file where it is, so keep it online until it posts. With storage on, Postline keeps its own copy.
+
+| A post written by hand in Review | An image post with no file |
+| --- | --- |
+| ![Hand-written post](screens/review-hand.jpg) | ![Needs media](screens/review-needs-media.jpg) |
+
 ---
 
 ## Where posts go
@@ -285,7 +298,7 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 - **Most posts to keep in the scheduler** (per channel): the outbox counts what's already scheduled on each channel and only sends up to that number, oldest approved first. The rest stay approved with no error and go as earlier posts go out. On by default at 10 for Buffer, because Buffer's free plan holds 10 scheduled posts per channel; off by default for Postiz. Paid Buffer plans can switch it off or raise it (up to 100 here, 1,000 through the API).
 - The hourly job sends at most 20 posts per run, so a big backlog drains over a few hours.
 - If the scheduler refuses a post, it stays approved, Today shows the reason, and it's retried next hour.
-- Threads and image or video posts without media stay approved for now.
+- Threads stay approved for now. An image, video or carousel post without its file can't be sent: Review and the post drawer say "Needs media: won't be sent", and Today lists approved ones until you add the file or send them back.
 
 ![Scheduler settings](screens/send-approved.jpg)
 

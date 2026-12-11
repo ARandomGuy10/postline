@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { skillLookup } from "../db/skills";
+import { approvedNeedingMedia } from "../db/posts";
 import { computeCoverage, pipelineProblems, projectRulesSchema, readPipelines } from "@postline/shared";
 import { notFound } from "../lib/errors";
 import { aiReady, publicConfig, schedulerReady } from "../lib/config";
@@ -138,6 +139,15 @@ views.get("/today", async (c) => {
     needs.unshift({
       kind: "send_failed", title: `Your scheduler refused ${r0.n} approved ${r0.n === 1 ? "post" : "posts"}`,
       detail: `${r0.error ?? "No reason given"}. Trying again every hour`, href: `/p/${c.req.query("project") ?? "all"}/board`, action: "Look",
+    });
+  }
+  // Approved image or video posts with no file never leave: the outbox skips them.
+  const noMedia = await approvedNeedingMedia(c.env.DB, c.get("workspaceId"), ids);
+  if (noMedia.n > 0) {
+    const slug = projects.length === 1 ? projects[0]!.slug : (byProject.get(noMedia.project_id ?? "")?.slug ?? "all");
+    needs.unshift({
+      kind: "needs_media", title: `${noMedia.n} approved ${noMedia.n === 1 ? "post needs" : "posts need"} media: won't be sent`,
+      detail: "Image and video posts go to your scheduler only with their file. Add it, or send them back", href: `/p/${slug}/board`, action: "Look",
     });
   }
   // Matched, approved posts only leave once the owner turns sending on.

@@ -1,4 +1,4 @@
-import { checkTransition, ulid, type Actor, type Stage } from "@postline/shared";
+import { checkTransition, MEDIA_FORMATS, ulid, type Actor, type Stage } from "@postline/shared";
 import { ApiError, notFound } from "../lib/errors";
 
 export interface PostRow {
@@ -14,6 +14,7 @@ export interface PostRow {
   research_json: string | null;
   score: number | null;
   score_json: string | null;
+  checks_json?: string | null;
   review_note: string | null;
   scheduler_post_id: string | null;
   send_error?: string | null;
@@ -94,18 +95,23 @@ export interface NewPost {
   workspaceId: string;
   projectId: string;
   accountId?: string | null;
-  stage: "research" | "draft";
+  stage: "research" | "draft" | "review";
   format: string;
   hook: string;
   body: string;
   threadJson?: string | null;
   altText?: string | null;
   researchJson?: string | null;
+  checksJson?: string | null;
   runId?: string | null;
 }
 
-/** Creates a post (routines only) and its first audit event in one batch. */
-export async function createPost(db: D1Database, input: NewPost, actor: Actor): Promise<PostRow> {
+/**
+ * Creates a post and its first audit event in one batch. Routines create at
+ * research or draft; the owner (or their agent, with `via`) writes one by hand
+ * at draft or review. The stage table decides, as for every move.
+ */
+export async function createPost(db: D1Database, input: NewPost, actor: Actor, via: string | null = null): Promise<PostRow> {
   const check = checkTransition(null, input.stage, actor);
   if (!check.ok) throw new ApiError(STATUS[check.code] ?? 400, check.code, check.message);
   const id = ulid();
@@ -113,14 +119,14 @@ export async function createPost(db: D1Database, input: NewPost, actor: Actor): 
   await db.batch([
     db
       .prepare(
-        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, run_id, created_at, updated_at)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, checks_json, run_id, created_at, updated_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .bind(id, input.workspaceId, input.projectId, input.accountId ?? null, input.stage, input.format, input.hook, input.body,
-        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.runId ?? null, now, now),
+        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.checksJson ?? null, input.runId ?? null, now, now),
     db
-      .prepare("INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at) VALUES (?, ?, NULL, ?, ?, NULL, ?)")
-      .bind(ulid(), id, input.stage, actor, now),
+      .prepare("INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at, via) VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)")
+      .bind(ulid(), id, input.stage, actor, now, via),
   ]);
   return (await getPost(db, input.workspaceId, id))!;
 }
@@ -131,6 +137,7 @@ export interface PostEdit {
   altText?: string | null;
   threadJson?: string | null;
   researchJson?: string | null;
+  checksJson?: string | null;
   accountId?: string | null;
 }
 
@@ -140,6 +147,7 @@ const EDIT_COLUMNS: Record<keyof PostEdit, string> = {
   altText: "alt_text",
   threadJson: "thread_json",
   researchJson: "research_json",
+  checksJson: "checks_json",
   accountId: "account_id",
 };
 
@@ -202,7 +210,7 @@ export async function listPosts(db: D1Database, ws: string, q: PostListQuery) {
   }
   const w = `WHERE ${where.join(" AND ")}`;
   const [rows, count] = await db.batch<PostRow | { n: number }>([
-    db.prepare(`SELECT p.* FROM posts p ${w} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`).bind(...args, q.pageSize, (q.page - 1) * q.pageSize),
+    db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM media m WHERE m.post_id = p.id) AS media_count FROM posts p ${w} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`).bind(...args, q.pageSize, (q.page - 1) * q.pageSize),
     db.prepare(`SELECT COUNT(*) AS n FROM posts p ${w}`).bind(...args),
   ]);
   return { posts: rows!.results as PostRow[], total: (count!.results[0] as { n: number } | undefined)?.n ?? 0 };
@@ -231,6 +239,7 @@ export interface Sendable {
 /**
  * Approved posts that can go to the scheduler now: their account is matched to
  * a scheduler channel, and an image or video post has its media attached.
+ * One without media waits here; Today, Review and the drawer say "Needs media".
  * Threads wait until the scheduler adapters can post them.
  */
 export async function sendablePosts(db: D1Database, ws: string, limit = 200): Promise<Sendable[]> {
@@ -260,6 +269,20 @@ export async function scheduledPerChannel(db: D1Database, ws: string): Promise<M
     .bind(ws)
     .all<{ channel_id: string; n: number }>();
   return new Map(results.map((r) => [r.channel_id, r.n]));
+}
+
+/** Approved image, video and carousel posts with no file, which the outbox can never send. */
+export async function approvedNeedingMedia(db: D1Database, ws: string, projectIds: string[]): Promise<{ n: number; project_id: string | null }> {
+  if (!projectIds.length) return { n: 0, project_id: null };
+  const row = await db
+    .prepare(
+      `SELECT COUNT(*) AS n, MIN(p.project_id) AS project_id FROM posts p
+       WHERE p.workspace_id = ? AND p.project_id IN (${projectIds.map(() => "?").join(",")}) AND p.stage = 'approved'
+         AND p.format IN (${MEDIA_FORMATS.map(() => "?").join(",")}) AND NOT EXISTS (SELECT 1 FROM media m WHERE m.post_id = p.id)`,
+    )
+    .bind(ws, ...projectIds, ...MEDIA_FORMATS)
+    .first<{ n: number; project_id: string | null }>();
+  return row ?? { n: 0, project_id: null };
 }
 
 /** Posts sitting in the scheduler, to check whether they went out. */

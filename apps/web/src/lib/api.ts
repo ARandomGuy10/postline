@@ -57,7 +57,13 @@ export interface Post {
   research_json: string | null;
   score: number | null;
   score_json: string | null;
+  /** Postline's own free checks ({ rules, slop }), set on posts written by hand and on edits. */
+  checks_json?: string | null;
   review_note: string | null;
+  /** Files on the post (list results only). */
+  media_count?: number;
+  /** The run that wrote it; null for a post written by hand. */
+  run_id?: string | null;
   scheduled_at: string | null;
   posted_at: string | null;
   platform_url: string | null;
@@ -175,7 +181,7 @@ export const api = {
   accounts: (project?: string) => request<{ accounts: Account[] }>(`/api/accounts${qs({ project })}`),
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>
     request<{ posts: Post[]; total: number; page: number; pageSize: number }>(`/api/posts${qs(o)}`),
-  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; notes?: Pick<Note, "id" | "body" | "url">[] }>(`/api/posts/${id}`),
+  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; needsMedia?: boolean; notes?: Pick<Note, "id" | "body" | "url">[] }>(`/api/posts/${id}`),
   notes: (o: { project: string; status: NoteStatus; q?: string; page: number; pageSize: number }) =>
     request<{ notes: Note[]; total: number }>(`/api/notes?${new URLSearchParams({ project: o.project, status: o.status, q: o.q ?? "", page: String(o.page), pageSize: String(o.pageSize) })}`),
   addNote: (body: { project: string; body: string; url?: string }) => request<{ note: Note }>("/api/notes", { method: "POST", body: JSON.stringify(body) }),

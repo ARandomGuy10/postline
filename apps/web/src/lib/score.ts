@@ -9,6 +9,17 @@ export function parseScore(post: Pick<Post, "score_json">): ParsedScore | null {
   try { return JSON.parse(post.score_json) as ParsedScore; } catch { return null; }
 }
 
+/**
+ * The rule check to show: Claude's from the score when the post was scored,
+ * else Postline's own free check (a post written by hand has no score).
+ */
+export function ruleCheckOf(post: Pick<Post, "score_json" | "checks_json">): ParsedScore["ruleCheck"] | null {
+  const scored = parseScore(post)?.ruleCheck;
+  if (scored) return scored;
+  if (!post.checks_json) return null;
+  try { return (JSON.parse(post.checks_json) as { rules?: ParsedScore["ruleCheck"] }).rules ?? null; } catch { return null; }
+}
+
 export function parseResearch(post: Pick<Post, "research_json">): Research {
   if (!post.research_json) return { sources: [] };
   try {
