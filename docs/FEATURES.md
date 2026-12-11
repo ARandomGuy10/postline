@@ -62,7 +62,7 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 - **Four numbers:** posts ready to review, posts in your scheduler, the average score of what's waiting, and empty slots in the next 14 days.
 - **Coverage, next 14 days:** one row per account. Filled squares are in your scheduler, outlined ones are approved and waiting, striped ones are empty slots.
-- **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused.
+- **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused, and **Runs can't start** when the runner on your computer is off while a run waits for it (10 minutes) or while a schedule is on (a day). It names the scheduled run it skipped and links to Settings > Claude.
 - **Up next:** what goes out soonest.
 - **The pill at the top** shows a run while Claude is working. Tap it to watch.
 
@@ -180,7 +180,7 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
   - You: Your review, then Schedule (always there, always last)
 - **Start from a template:** Research to post, Trend jacking, Repurpose a link, Evergreen series.
 - **Starts:** only when you press Run now, on chosen weekdays and time, and/or **keep N days covered** (Postline tops up when your calendar runs low, at most twice a day).
-- **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet). A check that rewrites drafts placed after Score shows in amber, "Runs after Score, so its fixes aren't scored", without blocking the run. Templates already put every check before Score.
+- **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet). A check that rewrites drafts placed after Score shows in amber, "Runs after Score, so its fixes aren't scored", without blocking the run. Templates already put every check before Score. With the Anthropic API key engine, steps that search or read the web (Web research, Trend scan, Watch accounts, From a link, Fact check) show "Needs the computer or routines engine" in amber too: the run still works, but those steps get no fresh research.
 - **Test with 1 draft** for a cheap trial, **Run now** for a full run. A test draft takes the format your mix leans to, text on a tie.
 - **... > Copy as JSON / Paste a pipeline** so another Claude can build a pipeline for you (see `docs/PIPELINE.md`).
 
@@ -297,10 +297,14 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 - Off by default. While it's off, approved posts wait in Postline and nothing reaches your scheduler; Today tells you how many are waiting. The text under the switch says which state you're in.
 - **Save** stays greyed out until you change the scheduler, its address or its key (same for the Claude settings), so you can see at a glance that nothing is unsaved.
+- **Most posts to keep in the scheduler** (per channel): the outbox counts what's already scheduled on each channel and only sends up to that number, oldest approved first. The rest stay approved with no error and go as earlier posts go out. On by default at 10 for Buffer, because Buffer's free plan holds 10 scheduled posts per channel; off by default for Postiz. Paid Buffer plans can switch it off or raise it (up to 100 here, 1,000 through the API).
+- The hourly job sends at most 20 posts per run, so a big backlog drains over a few hours.
 - If the scheduler refuses a post, it stays approved, Today shows the reason, and it's retried next hour.
 - Threads stay approved for now. An image, video or carousel post without its file can't be sent: Review and the post drawer say "Needs media: won't be sent", and Today lists approved ones until you add the file or send them back.
 
 ![Scheduler settings](screens/send-approved.jpg)
+
+![Queue limit](screens/queue-limit.jpg)
 
 ### Unschedule
 
@@ -316,9 +320,13 @@ Pick one per workspace:
 
 | Engine | Runs on | Good for |
 | --- | --- | --- |
-| **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. |
+| **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. Picking it in Settings names the pipelines with web steps first, and the editor marks those steps. |
 | **Claude Code routines** | claude.ai, on your Claude plan | Scheduled runs on your plan, with web research. Paste the prompts from `routines/`. |
 | **Claude Code on your computer** | Your Mac or PC, on your Claude plan | Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
+
+**When your computer is off:** if the runner hasn't checked in for a day, the hourly cron skips scheduled runs instead of queueing runs that would fail two hours later. Each skip shows in the run list (with Retry) and Today says **Runs can't start**, naming the pipeline. Turn on **If the computer is offline, use routines** (under the engine choice, off by default) and those runs go to your Research and draft routine instead; set the routine up first by picking Claude Code routines, saving, then switching back.
+
+![Runs can't start on Today](screens/today-runs-cant-start.jpg)
 
 ![Scheduler and AI settings](screens/settings-connections.jpg)
 

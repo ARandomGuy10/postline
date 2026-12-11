@@ -20,6 +20,8 @@ export const K = {
   schedulerKey: "scheduler.apiKey",
   /** "on" lets the hourly cron send approved posts to the scheduler. Off until the owner turns it on. */
   autoSend: "scheduler.autoSend",
+  /** Most posts the outbox keeps scheduled per channel: a number, or "none". Unset means the provider's default. */
+  queueLimit: "scheduler.queueLimit",
   aiEngine: "ai.engine",
   aiModel: "ai.model",
   aiKey: "ai.apiKey",
@@ -29,9 +31,23 @@ export const K = {
   localSeen: "local.lastSeen",
   /** The connectors and skills the runner found on the owner's computer (JSON, RunnerInventory). */
   localInventory: "local.inventory",
+  /** "routines" makes the cron fire the create routine when the runner on the owner's computer is offline. Off when absent. */
+  localFallback: "local.offlineFallback",
   /** Percent of R2's free tier media may use before uploads are refused (50, 75 or 90). */
   mediaStopAt: "media.stopAt",
 } as const;
+
+/** Buffer's free plan holds 10 scheduled posts per channel (support.buffer.com, "How many posts can I schedule in advance?"). */
+export const DEFAULT_QUEUE_LIMIT: Record<SchedulerProvider, number | null> = { buffer: 10, postiz: null, none: null };
+export const QUEUE_LIMIT_MAX = 1000;
+
+/** The per-channel cap the outbox respects, or null for no cap. */
+export function queueLimitFor(stored: string | undefined | null, provider: SchedulerProvider | null): number | null {
+  if (stored === "none") return null;
+  const n = Number(stored);
+  if (stored && Number.isInteger(n) && n >= 1) return Math.min(n, QUEUE_LIMIT_MAX);
+  return provider ? DEFAULT_QUEUE_LIMIT[provider] : null;
+}
 
 function readInventory(json: string | undefined): RunnerInventory | null {
   if (!json) return null;
@@ -41,6 +57,11 @@ function readInventory(json: string | undefined): RunnerInventory | null {
   } catch {
     return null;
   }
+}
+
+/** The workspace's AI engine, or null before setup. Pipeline warnings depend on it (an API key can't search the web). */
+export async function aiEngineOf(db: D1Database, ws: string): Promise<AiEngine | null> {
+  return (await getSetting(db, ws, K.aiEngine)) as AiEngine | null;
 }
 
 /** What the browser may see: choices and whether each key is set, never the keys. */
@@ -55,12 +76,17 @@ export async function publicConfig(env: Env, ws: string) {
       url: s[K.schedulerUrl] ?? env.SCHEDULER_URL ?? "",
       hasKey: has(K.schedulerKey) || !!env.SCHEDULER_API_KEY,
       autoSend: s[K.autoSend] === "on",
+      /** Most posts kept scheduled per channel; null means no limit. */
+      queueLimit: queueLimitFor(s[K.queueLimit], provider),
+      /** True while the owner hasn't set it, so the provider's default applies. */
+      queueLimitDefault: !has(K.queueLimit),
     },
     ai: {
       engine,
       model: s[K.aiModel] ?? null,
       hasKey: has(K.aiKey),
       localSeen: s[K.localSeen] ?? null,
+      offlineFallback: s[K.localFallback] === "routines",
       inventory: readInventory(s[K.localInventory]),
       routines: Object.fromEntries(
         ROUTINE_KINDS.map((k) => [
@@ -86,6 +112,11 @@ export function aiReady(c: PublicConfig): boolean {
   if (c.ai.engine === "local") return true;
   if (c.ai.engine === "routines") return !!c.ai.routines.create.id && c.ai.routines.create.hasToken;
   return false;
+}
+
+/** The local engine may hand scheduled runs to routines while the computer is offline: switched on and the create routine is set up. */
+export function fallbackReady(c: PublicConfig): boolean {
+  return c.ai.engine === "local" && c.ai.offlineFallback && !!c.ai.routines.create.id && c.ai.routines.create.hasToken;
 }
 
 export async function putSecret(env: Env, ws: string, key: string, value: string): Promise<void> {

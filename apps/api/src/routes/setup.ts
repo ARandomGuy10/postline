@@ -18,7 +18,7 @@ import {
   updateProject,
   type ProjectRow,
 } from "../db/projects";
-import { AI_ENGINES, K, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
+import { AI_ENGINES, K, QUEUE_LIMIT_MAX, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
 import { ApiError } from "../lib/errors";
 import { mediaUsage } from "../lib/media";
 import { matchByHandle, schedulerFor } from "../scheduler";
@@ -200,6 +200,16 @@ setup.put("/settings/auto-send", ownerOnly, async (c) => {
   return c.json(await publicConfig(c.env, ws));
 });
 
+// Most posts the outbox keeps in the scheduler per channel. null means no limit;
+// "default" goes back to the provider's default (10 on Buffer's free plan).
+setup.put("/settings/queue-limit", ownerOnly, async (c) => {
+  const body = parse(z.object({ limit: z.union([z.number().int().min(1).max(QUEUE_LIMIT_MAX), z.null(), z.literal("default")]) }), await json(c));
+  const ws = c.get("workspaceId");
+  if (body.limit === "default") await deleteSetting(c.env.DB, ws, K.queueLimit);
+  else await putSetting(c.env.DB, ws, K.queueLimit, body.limit === null ? "none" : String(body.limit));
+  return c.json(await publicConfig(c.env, ws));
+});
+
 // How much of R2's free tier media may use. Only the owner: it decides what may cost money.
 setup.put("/settings/media", ownerOnly, async (c) => {
   const body = parse(z.object({ stopAt: z.union(MEDIA_STOP_AT.map((n) => z.literal(n)) as [z.ZodLiteral<50>, z.ZodLiteral<75>, z.ZodLiteral<90>]) }), await json(c));
@@ -234,6 +244,8 @@ setup.put("/settings/ai", async (c) => {
       engine: z.enum(AI_ENGINES),
       model: z.string().trim().regex(/^[\w.\-[\]]{1,80}$/).optional(),
       apiKey: secret.optional(),
+      // Local engine only: fire the create routine for scheduled runs while the computer is offline.
+      offlineFallback: z.boolean().optional(),
       routines: z.object(Object.fromEntries(ROUTINE_KINDS.map((k) => [k, routineInput.optional()])) as Record<(typeof ROUTINE_KINDS)[number], z.ZodOptional<typeof routineInput>>).optional(),
     }),
     await json(c),
@@ -243,6 +255,7 @@ setup.put("/settings/ai", async (c) => {
   await putSetting(c.env.DB, ws, K.aiEngine, body.engine);
   if (body.model) await putSetting(c.env.DB, ws, K.aiModel, body.model);
   if (body.apiKey) await putSecret(c.env, ws, K.aiKey, body.apiKey);
+  if (body.offlineFallback !== undefined) await putSetting(c.env.DB, ws, K.localFallback, body.offlineFallback ? "routines" : "off");
   for (const kind of ROUTINE_KINDS) {
     const r = body.routines?.[kind];
     if (!r) continue;

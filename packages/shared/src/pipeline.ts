@@ -355,17 +355,27 @@ export function pipelineProblems(p: Pipeline, rules: Pick<ProjectRules, "themes"
 export const REWRITE_CHECKS: ReadonlySet<StepType> = new Set(["rules", "facts", "slop", "critic"]);
 
 /**
- * What doesn't stop a run but is likely a mistake: a check that rewrites drafts after Score.
+ * What doesn't stop a run but is likely a mistake: a check that rewrites drafts after Score, or a
+ * step that needs the web while the engine (when given) is an API key, which can't search.
  * Kept apart from pipelineProblems, which blocks runs; saved pipelines are never changed.
  */
-export function pipelineWarnings(p: Pipeline): StepProblem[] {
+export function pipelineWarnings(p: Pipeline, engine?: string | null): StepProblem[] {
+  const out: StepProblem[] = [];
+  // The API-key engine has no web search or page reading, so these steps run on what Claude already knows.
+  if (engine === "anthropic") for (const s of webSteps(p)) out.push({ stepId: s.id, message: NEEDS_WEB });
   const scoreAt = p.steps.findIndex((s) => s.on && s.type === "score");
-  if (scoreAt < 0) return [];
-  return p.steps
-    .slice(scoreAt + 1)
-    .filter((s) => s.on && REWRITE_CHECKS.has(s.type))
-    .map((s) => ({ stepId: s.id, message: "Runs after Score, so its fixes aren't scored: move it above Score" }));
+  if (scoreAt < 0) return out;
+  for (const s of p.steps.slice(scoreAt + 1)) {
+    if (s.on && REWRITE_CHECKS.has(s.type)) out.push({ stepId: s.id, message: "Runs after Score, so its fixes aren't scored: move it above Score" });
+  }
+  return out;
 }
+
+/** Shown on a step that searches or reads the web while the engine is an API key. */
+export const NEEDS_WEB = "Needs the computer or routines engine: an API key can't search the web";
+
+/** Steps that are on and use web search or page reading (Web research, Trend scan, Watch accounts, From a link, Fact check, or any step given those tools). */
+export const webSteps = (p: Pipeline): Step[] => p.steps.filter((s) => s.on && stepTools(s).some((t) => t === "search" || t === "read"));
 
 const FRESH = { "7d": "the last 7 days", "30d": "the last 30 days", "1y": "the last year" } as const;
 const HOOKS = { question: "a question", number: "a number first", contrarian: "a contrarian take", story: "a short story" } as const;

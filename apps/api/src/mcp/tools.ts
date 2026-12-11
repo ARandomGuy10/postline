@@ -40,7 +40,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_today",
     title: "Today",
-    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, pipelines not ready, posts waiting, approved image or video posts with no file that won't be sent), review count and the next scheduled posts. Start here.",
+    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, runs that can't start because the owner's computer is offline, pipelines not ready, posts waiting, approved image or video posts with no file that won't be sent), review count and the next scheduled posts. Start here.",
     input: z.object({ project: projectOrAll }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/today${qs({ project: a.project ?? "all" })}`),
@@ -225,7 +225,7 @@ export const TOOLS: Tool[] = [
   {
     name: "validate_pipeline",
     title: "Check a pipeline",
-    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score. Give a project to check its settings too.",
+    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score, or a web step (search or read) while the engine is an API key, which can't search. Give a project to check its settings too.",
     input: z.object({ pipeline: z.record(z.string(), z.unknown()), project: project.optional() }),
     readOnly: true,
     run: (a, api) => api("POST", "/api/pipeline/validate", a),
@@ -499,8 +499,8 @@ export const TOOLS: Tool[] = [
   {
     name: "set_ai_engine",
     title: "Choose AI engine",
-    description: "Picks who does the research and drafting: anthropic (API key), routines (claude.ai routines) or local (Claude Code on the owner's computer), and optionally the model. Keys are set by the owner in the app.",
-    input: z.object({ engine: z.enum(["anthropic", "routines", "local"]), model: z.string().max(80).optional() }),
+    description: "Picks who does the research and drafting: anthropic (API key), routines (claude.ai routines) or local (Claude Code on the owner's computer), and optionally the model. offlineFallback (local only): when the computer has been offline for a day, scheduled runs fire the create routine instead of being skipped; needs the create routine set up. Keys are set by the owner in the app.",
+    input: z.object({ engine: z.enum(["anthropic", "routines", "local"]), model: z.string().max(80).optional(), offlineFallback: z.boolean().optional() }),
     run: (a, api) => api("PUT", "/api/settings/ai", a),
   },
 ];
