@@ -50,6 +50,7 @@ function summary(s: Step, r: Project["rules"], bar: number): string {
     case "draft": { const m = c.mix ?? { text: 0, image: 0, video: 0 }; return `${c.perRun ?? 6} drafts: ${m.text} text, ${m.image} image, ${m.video} video`; }
     case "score": return `Sends drafts scoring ${bar} or more to you`;
     case "rules": return `${r.banned.length} banned claims, links ${r.links.linkPlacement === "body" ? "in the post" : r.links.linkPlacement === "none" ? "nowhere" : "in the first reply"}, ${r.hashtags.max} hashtags at most`;
+    case "facts": { const n = r.facts?.length ?? 0; return n ? `Checks claims against sources and ${n} product ${n === 1 ? "fact" : "facts"}` : STEP_INFO.facts.desc; }
     case "review": return "Nothing goes further without you";
     case "schedule": return "Approved posts go to your scheduler's free slots";
     case "custom": return s.instructions || "Write what Claude should do";
@@ -603,6 +604,15 @@ function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, warning
         </>
       );
       break;
+    case "facts": {
+      const facts = rules.facts ?? [];
+      body = (
+        <Shared label="Product facts" onOpenSettings={onOpenSettings}>
+          {facts.length ? <TextList label="Product facts" items={facts} /> : "No product facts yet. Add them so claims about the product count as sourced"}
+        </Shared>
+      );
+      break;
+    }
     case "rules":
       body = (
         <Shared label="Guardrails" onOpenSettings={onOpenSettings}>

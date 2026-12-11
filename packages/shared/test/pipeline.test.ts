@@ -178,3 +178,10 @@ describe("pipelineChanges", () => {
     expect(pipelineChanges(base, base)).toEqual([]);
   });
 });
+
+describe("product facts in briefs", () => {
+  it("draft and fact check steps point at rules.facts", () => {
+    expect(defaultStepBrief(step("draft", "d"), 70)).toContain("rules.facts");
+    expect(defaultStepBrief(step("facts", "f"), 70)).toContain("rules.facts");
+  });
+});

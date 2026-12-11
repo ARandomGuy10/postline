@@ -246,7 +246,9 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 **Where:** Studio > **Project settings**.
 
-**What it does:** who the project is, in one place every step reads: brand and voice (what it is, who it's for, persona, voice, visual style), themes, accounts and their posting limits, guardrails (banned claims, links, hashtags, currencies) and archive.
+**What it does:** who the project is, in one place every step reads: brand and voice (what it is, who it's for, persona, voice, visual style), themes, product facts, accounts and their posting limits, guardrails (banned claims, links, hashtags, currencies) and archive.
+
+**Product facts** are true things about the product, one per line: features, prices, dates, what's coming (up to 40). Drafts may only claim what is in this list or in a source, and Fact check counts a claim that matches a fact as sourced, so a product post never invents a feature, price or launch date. The Fact check step shows the list read-only. Agents set it with `update_project` (`rules.facts`).
 
 ![Project settings](screens/studio-project.jpg)
 
