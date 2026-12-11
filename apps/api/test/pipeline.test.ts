@@ -19,6 +19,8 @@ describe("pipeline", () => {
     await env.DB.prepare("DELETE FROM runs").run();
     await env.DB.prepare("UPDATE projects SET pipeline_json = NULL WHERE id = ?").bind(NWT).run();
     await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'ai.engine', 'local', 0, ?)").bind(new Date().toISOString()).run();
+    // The runner checked in shortly before the Monday 08:30 cron, so scheduled runs are queued, not skipped.
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'local.lastSeen', '2026-12-07T07:00:00.000Z', 0, ?)").bind(new Date().toISOString()).run();
   });
 
   it("saves the steps and the score bar, and lists them with the project", async () => {

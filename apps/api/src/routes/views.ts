@@ -4,7 +4,9 @@ import { requireActor } from "../auth/access";
 import { skillLookup } from "../db/skills";
 import { computeCoverage, pipelineProblems, projectRulesSchema, readPipelines } from "@postline/shared";
 import { notFound } from "../lib/errors";
-import { aiReady, publicConfig, schedulerReady } from "../lib/config";
+import { aiReady, fallbackReady, publicConfig, schedulerReady } from "../lib/config";
+import { runnerQueue } from "../db/runs";
+import { runnerProblem } from "../lib/runner-health";
 
 // Read-only summaries for the dashboard's Today and Studio screens.
 export const views = new Hono<AppEnv>();
@@ -56,7 +58,7 @@ views.get("/today", async (c) => {
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
     c.env.DB.prepare(`SELECT COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage = 'review'`).bind(...ids),
-    c.env.DB.prepare(`SELECT id, project_id, error, started_at FROM runs WHERE project_id IN (${marks}) AND status = 'failed' AND started_at > ? ORDER BY started_at DESC LIMIT 3`).bind(...ids, new Date(now - 2 * DAY).toISOString()),
+    c.env.DB.prepare(`SELECT id, project_id, error, started_at FROM runs WHERE project_id IN (${marks}) AND status = 'failed' AND json_extract(input_json, '$.skipped') IS NULL AND started_at > ? ORDER BY started_at DESC LIMIT 3`).bind(...ids, new Date(now - 2 * DAY).toISOString()),
     c.env.DB.prepare(`SELECT insight FROM learnings WHERE project_id IN (${marks}) ORDER BY week_of DESC, created_at DESC LIMIT 1`).bind(...ids),
     c.env.DB.prepare(
       `SELECT id, project_id, account_id, format, hook, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled' AND scheduled_at >= ? ORDER BY scheduled_at LIMIT 5`,
@@ -148,6 +150,8 @@ views.get("/today", async (c) => {
       detail: "Turn on sending and they go to your scheduler's queue within the hour", href: "/p/all/settings#scheduler", action: "Turn on",
     });
   }
+  const cantStart = await runsCantStart(c.env, c.get("workspaceId"), config, projects, now);
+  if (cantStart) needs.unshift(cantStart);
   if (!schedulerReady(config)) {
     needs.unshift({ kind: "setup_scheduler", title: "Connect your scheduler", detail: "Approved posts wait here until a scheduler can post them", href: "/p/all/settings#scheduler", action: "Connect" });
   }
@@ -172,6 +176,35 @@ views.get("/today", async (c) => {
     horizonDays: HORIZON_DAYS,
   });
 });
+
+/**
+ * "Runs can't start": the local engine's runner is offline while a run waits
+ * for it, or while a schedule or top-up is on. Names the scheduled run the
+ * cron skipped last, since each pipeline of a project schedules on its own.
+ */
+async function runsCantStart(env: AppEnv["Bindings"], ws: string, config: Awaited<ReturnType<typeof publicConfig>>, projects: ProjectRow[], now: number) {
+  if (config.ai.engine !== "local") return null;
+  const pipelines = projects.flatMap((p) => readPipelines(p.pipeline_json).map((pl) => ({ p, pl })));
+  const scheduled = pipelines.some(({ pl }) => pl.schedule.enabled || pl.keepDays > 0);
+  const queue = await runnerQueue(env.DB, ws, projects.map((p) => p.id), now);
+  const problem = runnerProblem({ engine: config.ai.engine, lastSeen: config.ai.localSeen, now, waitingRuns: queue.waiting, scheduled, fallbackReady: fallbackReady(config) });
+  if (!problem && (!queue.skipped || fallbackReady(config))) return null;
+  // A skip shows until the runner is back.
+  if (!problem && config.ai.localSeen && Date.parse(config.ai.localSeen) > Date.parse(queue.skipped!.started_at)) return null;
+  const seen = config.ai.localSeen
+    ? `The runner on your computer last checked in ${new Intl.DateTimeFormat("en-GB", { timeZone: env.DISPLAY_TZ || "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(Date.parse(config.ai.localSeen))}`
+    : "The runner on your computer hasn't checked in yet";
+  const skipped = queue.skipped && pipelines.find(({ p, pl }) => p.id === queue.skipped!.project_id && pl.id === (queue.skipped!.pipeline_id ?? "main"));
+  const what = problem === "waiting"
+    ? `${queue.waiting} ${queue.waiting === 1 ? "run is" : "runs are"} waiting. `
+    : skipped
+      ? `Skipped the scheduled run of ${skipped.p.name}${readPipelines(skipped.p.pipeline_json).length > 1 ? `: ${skipped.pl.name}` : ""}. `
+      : "Scheduled runs will be skipped. ";
+  return {
+    kind: "runs_cant_start", title: "Runs can't start",
+    detail: `${what}${seen}. Start the runner, or switch engine`, href: "/p/all/settings#ai", action: "Fix",
+  };
+}
 
 /** What the agents are doing right now, for the status pill at the top of every screen. */
 views.get("/activity", async (c) => {
