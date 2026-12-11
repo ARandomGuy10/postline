@@ -29,7 +29,8 @@ const CLAUDE = env.CLAUDE_BIN ?? "claude";
 // auto (recommended): Claude Code's safety classifier approves normal commands and blocks risky ones.
 // strict: only curl, web search and web fetch, nothing else.
 const MODE = env.POSTLINE_PERMISSION_MODE === "strict" ? "strict" : "auto";
-const PROMPTS = { create: "create.md", rescore: "rescore.md", weekly: "weekly.md" };
+// No weekly.md yet: weekly learnings come with the metrics work (BACKLOG "Metrics and learnings get written"); add it here then.
+const PROMPTS = { create: "create.md", rescore: "rescore.md" };
 
 const headers = {
   "CF-Access-Client-Id": env.CF_ACCESS_CLIENT_ID,

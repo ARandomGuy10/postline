@@ -244,6 +244,8 @@ setup.put("/settings/ai", async (c) => {
       engine: z.enum(AI_ENGINES),
       model: z.string().trim().regex(/^[\w.\-[\]]{1,80}$/).optional(),
       apiKey: secret.optional(),
+      // Local engine only: fire the create routine for scheduled runs while the computer is offline.
+      offlineFallback: z.boolean().optional(),
       routines: z.object(Object.fromEntries(ROUTINE_KINDS.map((k) => [k, routineInput.optional()])) as Record<(typeof ROUTINE_KINDS)[number], z.ZodOptional<typeof routineInput>>).optional(),
     }),
     await json(c),
@@ -253,6 +255,7 @@ setup.put("/settings/ai", async (c) => {
   await putSetting(c.env.DB, ws, K.aiEngine, body.engine);
   if (body.model) await putSetting(c.env.DB, ws, K.aiModel, body.model);
   if (body.apiKey) await putSecret(c.env, ws, K.aiKey, body.apiKey);
+  if (body.offlineFallback !== undefined) await putSetting(c.env.DB, ws, K.localFallback, body.offlineFallback ? "routines" : "off");
   for (const kind of ROUTINE_KINDS) {
     const r = body.routines?.[kind];
     if (!r) continue;
