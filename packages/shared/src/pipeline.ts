@@ -209,31 +209,31 @@ export const TEMPLATES: Template[] = [
     id: "basic",
     name: "Research to post",
     desc: "Research, angles, drafts, checks, you, schedule",
-    steps: [step("notes", "notes"), step("web", "web"), step("angles", "angles"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), skillIds: ["hooks", "principles"] } }), step("visual", "visual", { on: false }), step("slop", "slop"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("notes", "notes"), step("web", "web"), step("angles", "angles"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), skillIds: ["hooks", "principles"] } }), step("visual", "visual", { on: false }), step("slop", "slop"), step("rules", "rules"), step("score", "score"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "notes",
     name: "From your notes",
     desc: "Your own notes and links become posts in your voice",
-    steps: [step("notes", "notes"), step("angles", "angles", { instructions: "One angle per note, unless two notes clearly belong together." }), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("slop", "slop"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("notes", "notes"), step("angles", "angles", { instructions: "One angle per note, unless two notes clearly belong together." }), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("slop", "slop"), step("rules", "rules"), step("score", "score"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "trends",
     name: "Trend jacking",
     desc: "Trend scan, quick drafts, a same-day review",
-    steps: [step("trends", "trends"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("trends", "trends"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 3, mix: { text: 3, image: 0, video: 0 } } }), step("rules", "rules"), step("score", "score"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "repurpose",
     name: "Repurpose a link",
     desc: "Give it an article or video, get a version per platform",
-    steps: [step("source", "source"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 2 } }), step("repurpose", "repurpose", { cfg: { skillIds: ["repurpose"] } }), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("source", "source"), step("draft", "draft", { cfg: { ...defaultConfig("draft"), perRun: 2 } }), step("repurpose", "repurpose", { cfg: { skillIds: ["repurpose"] } }), step("rules", "rules"), step("score", "score"), step("review", "review"), step("schedule", "schedule")],
   },
   {
     id: "evergreen",
     name: "Evergreen series",
     desc: "Plans a weekly series from your best past posts",
-    steps: [step("angles", "angles", { instructions: "Base the angles on the best performers in recentPosted and on learnings, as one connected weekly series." }), step("calendar", "calendar"), step("draft", "draft"), step("score", "score"), step("rules", "rules"), step("review", "review"), step("schedule", "schedule")],
+    steps: [step("angles", "angles", { instructions: "Base the angles on the best performers in recentPosted and on learnings, as one connected weekly series." }), step("calendar", "calendar"), step("draft", "draft"), step("rules", "rules"), step("score", "score"), step("review", "review"), step("schedule", "schedule")],
   },
 ];
 
@@ -349,6 +349,22 @@ export function pipelineProblems(p: Pipeline, rules: Pick<ProjectRules, "themes"
     }
   }
   return out;
+}
+
+/** Check steps that rewrite drafts. They belong before Score, or the score no longer matches the text the owner sees. */
+export const REWRITE_CHECKS: ReadonlySet<StepType> = new Set(["rules", "facts", "slop", "critic"]);
+
+/**
+ * What doesn't stop a run but is likely a mistake: a check that rewrites drafts after Score.
+ * Kept apart from pipelineProblems, which blocks runs; saved pipelines are never changed.
+ */
+export function pipelineWarnings(p: Pipeline): StepProblem[] {
+  const scoreAt = p.steps.findIndex((s) => s.on && s.type === "score");
+  if (scoreAt < 0) return [];
+  return p.steps
+    .slice(scoreAt + 1)
+    .filter((s) => s.on && REWRITE_CHECKS.has(s.type))
+    .map((s) => ({ stepId: s.id, message: "Runs after Score, so its fixes aren't scored: move it above Score" }));
 }
 
 const FRESH = { "7d": "the last 7 days", "30d": "the last 30 days", "1y": "the last year" } as const;
