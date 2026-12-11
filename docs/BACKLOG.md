@@ -32,6 +32,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-11 | PR_HOOK | The hook goes out: one `postText` in shared builds the scheduler's text (hook in front when the body doesn't start with it) for the outbox, the Review preview and the drawer counter; `POST /api/posts` counts the hook against the platform limit |
 | 2026-12-11 | 57 | Time zone per workspace: `workspace.timeZone` setting (env `DISPLAY_TZ` is only the fallback) used by the cron's pipeline schedules and Today; Settings > Projects > Workspace card (name + zone), setup takes the device's zone, `PATCH /api/workspace { timeZone }`, MCP `set_time_zone`, the web app formats every date in it |
 | 2026-12-11 | 54 | Product facts: `rules.facts` (up to 40 lines) in Project settings and `update_project`; the Draft and Fact check briefs, the API-key engine and the create routine treat them as the only source for claims about the product besides a cited source |
 | 2026-12-11 | 50 | Scheduler queue limit: "Most posts to keep in the scheduler" per channel (default 10 on Buffer, whose free plan holds 10; none on Postiz), `PUT /api/settings/queue-limit` (owner only), the outbox checks what went out first, then sends oldest approved first up to the limit; posts that wait get no error |

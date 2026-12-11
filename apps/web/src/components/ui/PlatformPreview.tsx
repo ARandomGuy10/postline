@@ -1,3 +1,4 @@
+import { postText } from "@postline/shared";
 import type { Media, Post } from "../../lib/api";
 import { Icon } from "./Icon";
 import "./PlatformPreview.css";
@@ -5,9 +6,8 @@ import "./PlatformPreview.css";
 const LIMITS: Record<string, number> = { x: 280, threads: 500, instagram: 2200, tiktok: 2200, linkedin: 3000 };
 
 /** The post as it will look when published, at real size, on lit paper. */
-/** The post as it reads: the body alone when it already starts with the hook (runs and hand-written posts), else hook then body. */
-export const postText = (post: Pick<Post, "hook" | "body">) =>
-  post.hook && !post.body.startsWith(post.hook) ? [post.hook, post.body].filter(Boolean).join("\n\n") : post.body;
+/** The post as it goes out: the same function the outbox uses to build the scheduler's text. */
+export { postText };
 
 export function PlatformPreview({ post, name, handle, platform = "x", media, linkPlacement }: {
   post: Pick<Post, "hook" | "body" | "format" | "alt_text">; name: string; handle: string; platform?: string; media?: Media[]; linkPlacement?: string;

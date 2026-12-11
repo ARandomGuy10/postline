@@ -231,6 +231,7 @@ export interface Sendable {
   id: string;
   version: number;
   format: string;
+  hook: string | null;
   body: string;
   channel_id: string;
   media: string | null;
@@ -245,7 +246,7 @@ export interface Sendable {
 export async function sendablePosts(db: D1Database, ws: string, limit = 200): Promise<Sendable[]> {
   const { results } = await db
     .prepare(
-      `SELECT p.id, p.version, p.format, p.body, a.scheduler_channel_id AS channel_id,
+      `SELECT p.id, p.version, p.format, p.hook, p.body, a.scheduler_channel_id AS channel_id,
               (SELECT GROUP_CONCAT(m.public_url, ' ') FROM media m WHERE m.post_id = p.id) AS media
        FROM posts p JOIN social_accounts a ON a.id = p.account_id
        WHERE p.workspace_id = ? AND p.stage = 'approved' AND a.active = 1 AND a.scheduler_channel_id IS NOT NULL
