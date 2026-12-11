@@ -18,7 +18,7 @@ import {
   updateProject,
   type ProjectRow,
 } from "../db/projects";
-import { AI_ENGINES, K, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
+import { AI_ENGINES, K, QUEUE_LIMIT_MAX, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
 import { ApiError } from "../lib/errors";
 import { mediaUsage } from "../lib/media";
 import { matchByHandle, schedulerFor } from "../scheduler";
@@ -197,6 +197,16 @@ setup.put("/settings/auto-send", ownerOnly, async (c) => {
   const body = parse(z.object({ on: z.boolean() }), await json(c));
   const ws = c.get("workspaceId");
   await putSetting(c.env.DB, ws, K.autoSend, body.on ? "on" : "off");
+  return c.json(await publicConfig(c.env, ws));
+});
+
+// Most posts the outbox keeps in the scheduler per channel. null means no limit;
+// "default" goes back to the provider's default (10 on Buffer's free plan).
+setup.put("/settings/queue-limit", ownerOnly, async (c) => {
+  const body = parse(z.object({ limit: z.union([z.number().int().min(1).max(QUEUE_LIMIT_MAX), z.null(), z.literal("default")]) }), await json(c));
+  const ws = c.get("workspaceId");
+  if (body.limit === "default") await deleteSetting(c.env.DB, ws, K.queueLimit);
+  else await putSetting(c.env.DB, ws, K.queueLimit, body.limit === null ? "none" : String(body.limit));
   return c.json(await publicConfig(c.env, ws));
 });
 

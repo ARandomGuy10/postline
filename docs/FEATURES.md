@@ -180,7 +180,7 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
   - You: Your review, then Schedule (always there, always last)
 - **Start from a template:** Research to post, Trend jacking, Repurpose a link, Evergreen series.
 - **Starts:** only when you press Run now, on chosen weekdays and time, and/or **keep N days covered** (Postline tops up when your calendar runs low, at most twice a day).
-- **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet). A check that rewrites drafts placed after Score shows in amber, "Runs after Score, so its fixes aren't scored", without blocking the run. Templates already put every check before Score.
+- **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet). A check that rewrites drafts placed after Score shows in amber, "Runs after Score, so its fixes aren't scored", without blocking the run. Templates already put every check before Score. With the Anthropic API key engine, steps that search or read the web (Web research, Trend scan, Watch accounts, From a link, Fact check) show "Needs the computer or routines engine" in amber too: the run still works, but those steps get no fresh research.
 - **Test with 1 draft** for a cheap trial, **Run now** for a full run. A test draft takes the format your mix leans to, text on a tie.
 - **... > Copy as JSON / Paste a pipeline** so another Claude can build a pipeline for you (see `docs/PIPELINE.md`).
 - **... > Version history:** the last 10 saves of the pipeline, newest first, with when, who saved it (you, or the agent by its token name) and what changed in plain words ("Turned off Pick angles", "Runs Mon Thu 09:00"). **Restore** puts one back as a new save, with Undo in the toast, so nothing is ever lost. The first save after this shipped also keeps how the pipeline was before it.
@@ -298,10 +298,14 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 - Off by default. While it's off, approved posts wait in Postline and nothing reaches your scheduler; Today tells you how many are waiting. The text under the switch says which state you're in.
 - **Save** stays greyed out until you change the scheduler, its address or its key (same for the Claude settings), so you can see at a glance that nothing is unsaved.
+- **Most posts to keep in the scheduler** (per channel): the outbox counts what's already scheduled on each channel and only sends up to that number, oldest approved first. The rest stay approved with no error and go as earlier posts go out. On by default at 10 for Buffer, because Buffer's free plan holds 10 scheduled posts per channel; off by default for Postiz. Paid Buffer plans can switch it off or raise it (up to 100 here, 1,000 through the API).
+- The hourly job sends at most 20 posts per run, so a big backlog drains over a few hours.
 - If the scheduler refuses a post, it stays approved, Today shows the reason, and it's retried next hour.
 - Threads stay approved for now. An image, video or carousel post without its file can't be sent: Review and the post drawer say "Needs media: won't be sent", and Today lists approved ones until you add the file or send them back.
 
 ![Scheduler settings](screens/send-approved.jpg)
+
+![Queue limit](screens/queue-limit.jpg)
 
 ### Unschedule
 
@@ -317,7 +321,7 @@ Pick one per workspace:
 
 | Engine | Runs on | Good for |
 | --- | --- | --- |
-| **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. |
+| **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. Picking it in Settings names the pipelines with web steps first, and the editor marks those steps. |
 | **Claude Code routines** | claude.ai, on your Claude plan | Scheduled runs on your plan, with web research. Paste the prompts from `routines/`. |
 | **Claude Code on your computer** | Your Mac or PC, on your Claude plan | Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
 

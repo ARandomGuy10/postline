@@ -100,7 +100,7 @@ Pipelines save images and video onto drafts in a Cloudflare R2 bucket. Postline 
 
 ### Switch on sending
 
-Settings > Scheduler and AI > **Send approved posts automatically**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first.
+Settings > Scheduler and AI > **Send approved posts automatically**. From then on the hourly job sends what you approve into your scheduler's queue. This makes posts public, so check your scheduler's posting times first. On Buffer's free plan keep **Most posts to keep in the scheduler** at 10 (the default): Buffer holds only 10 scheduled posts per channel, and Postline holds the rest until there's room.
 
 ## Updating
 

@@ -28,3 +28,4 @@
 .pl-setupform__note { display: grid; gap: var(--space-2); color: var(--text-sub); font-size: var(--text-sm); line-height: 1.5; }
 .pl-setupform__note p { margin: 0; }
 .pl-setupform__note .is-ok { color: var(--positive); }
+.pl-setupform__warn { margin: 0; color: var(--caution); font-size: var(--text-sm); line-height: 1.5; }

@@ -1,7 +1,8 @@
 import { useState } from "react";
+import { webSteps } from "@postline/shared";
 import { Button, OptionCards, SecretField, Sk, TextField } from "../ui";
 import { ApiError, api, type AiEngine, type RoutineKind } from "../../lib/api";
-import { useConfig, useSetupMutation } from "../../lib/queries";
+import { useConfig, useProjects, useSetupMutation } from "../../lib/queries";
 import "./setup.css";
 
 const OPTIONS = [
@@ -14,6 +15,17 @@ const KINDS: { kind: RoutineKind; label: string }[] = [
   { kind: "rescore", label: "Rescore" },
   { kind: "weekly", label: "Weekly learnings" },
 ];
+
+/** Pipelines with a step that searches or reads the web, named "Project" or "Project: Pipeline" when it has several. */
+function useWebPipelines(): string[] {
+  const projects = useProjects().data ?? [];
+  return projects.flatMap((pr) =>
+    pr.pipelines.filter((pl) => webSteps(pl).length).map((pl) => (pr.pipelines.length > 1 ? `${pr.name}: ${pl.name}` : pr.name)),
+  );
+}
+
+const listText = (names: string[]) =>
+  names.length <= 3 ? names.join(", ").replace(/, ([^,]*)$/, " and $1") : `${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
 
 function seenLabel(iso: string | null): string {
   if (!iso) return "The runner hasn't checked in yet";
@@ -37,6 +49,7 @@ function AiFields({ submitLabel, onSaved, secondary, requireChange }: { submitLa
   const [tokens, setTokens] = useState<Record<RoutineKind, string>>({ create: "", rescore: "", weekly: "" });
   const [error, setError] = useState<string | null>(null);
   const save = useSetupMutation(api.saveAi);
+  const webPipelines = useWebPipelines();
   // In Settings, Save stays off until something differs from what's stored.
   const changed = engine !== ai?.engine || !!key.trim()
     || KINDS.some(({ kind }) => ids[kind].trim() !== (ai?.routines[kind].id ?? "") || !!tokens[kind].trim());
@@ -70,6 +83,12 @@ function AiFields({ submitLabel, onSaved, secondary, requireChange }: { submitLa
           <p className={ai?.localSeen && Date.now() - Date.parse(ai.localSeen) < 120_000 ? "is-ok" : undefined}>{seenLabel(ai?.localSeen ?? null)}</p>
         </div>
       ) : engine === "anthropic" ? (
+        <>
+        {webPipelines.length > 0 && (
+          <p className="pl-setupform__warn" role="status">
+            {listText(webPipelines)} {webPipelines.length === 1 ? "searches" : "search"} the web, which an API key can't do. Runs still work but draft from what Claude already knows. Keep your computer or routines for fresh research.
+          </p>
+        )}
         <SecretField
           label="API key"
           value={key}
@@ -78,6 +97,7 @@ function AiFields({ submitLabel, onSaved, secondary, requireChange }: { submitLa
           placeholder="sk-ant-..."
           help={<>Create one at <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noreferrer">console.anthropic.com</a>. It's encrypted before it's saved, and it's never shown again.</>}
         />
+        </>
       ) : (
         KINDS.map(({ kind, label }) => (
           <div key={kind} className="pl-setupform__pair">

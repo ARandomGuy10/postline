@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
 import { pipelineChanges } from "../src/pipeline-history";
 import { STEP_INFO } from "../src/pipeline";
 
@@ -145,6 +145,21 @@ describe("pipeline", () => {
     expect(pipelineWarnings(p).map((w) => w.stepId)).toEqual(["rules"]);
     expect(pipelineProblems(p, { themes: ["x"] })).toEqual([]);
     expect(pipelineWarnings({ ...p, steps: steps.filter((s) => s.type !== "score") })).toEqual([]);
+  });
+
+  it("warns about web steps only on the API-key engine, without blocking", () => {
+    const steps = [
+      step("web", "web"), step("trends", "trends"), step("watch", "watch", { cfg: { handles: ["@a"] } }), step("source", "source", { cfg: { url: "https://x.y" } }),
+      step("notes", "notes"), step("draft", "draft"), step("facts", "facts"), step("score", "score"),
+      step("custom", "own", { instructions: "Find a stat", cfg: { tools: ["search"] } }), step("custom", "plain", { instructions: "Tidy", cfg: { tools: ["postline"] } }),
+      step("web", "off", { on: false }), step("review", "review"), step("schedule", "schedule"),
+    ];
+    const p = { ...DEFAULT_PIPELINE, steps };
+    expect(webSteps(p).map((s) => s.id)).toEqual(["web", "trends", "watch", "source", "facts", "own"]);
+    expect(pipelineWarnings(p, "anthropic").map((w) => w.stepId)).toEqual(["web", "trends", "watch", "source", "facts", "own"]);
+    expect(pipelineWarnings(p, "anthropic")[0]?.message).toBe(NEEDS_WEB);
+    for (const engine of ["local", "routines", null, undefined]) expect(pipelineWarnings(p, engine)).toEqual([]);
+    expect(pipelineProblems(p, { themes: ["x"] })).toEqual([]);
   });
 });
 
