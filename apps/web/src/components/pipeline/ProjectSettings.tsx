@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { projectRulesSchema, type ProjectRules } from "@postline/shared";
-import { Button, Field, NumberStepper, Segmented, TagInput, TextField, toast } from "../ui";
+import { Button, Field, NumberStepper, Segmented, TagInput, TextArea, TextField, toast } from "../ui";
 import { AccountsEditor } from "../setup/AccountsEditor";
 import { ApiError, api, type Project } from "../../lib/api";
 import { useSetupMutation } from "../../lib/queries";
@@ -8,10 +8,15 @@ import "./ProjectSettings.css";
 
 const SECTIONS = [
   { id: "ps-brand", label: "Brand and voice" },
+  { id: "ps-facts", label: "Product facts" },
   { id: "ps-guard", label: "Guardrails" },
   { id: "ps-accounts", label: "Accounts" },
   { id: "ps-archive", label: "Archive" },
 ] as const;
+
+const FACT_MAX = 300;
+const FACT_COUNT = 40;
+const factLines = (text: string) => text.split("\n").map((l) => l.trim()).filter(Boolean).slice(0, FACT_COUNT);
 
 function Section({ id, title, hint, children }: { id: string; title: string; hint: string; children: ReactNode }) {
   return (
@@ -35,11 +40,16 @@ export function ProjectSettings({ project, onArchived }: { project: Project; onA
   const archive = useSetupMutation(api.archiveProject);
   const [confirm, setConfirm] = useState(false);
   const set = (patch: Partial<ProjectRules>) => setR((cur) => ({ ...cur, ...patch }));
-  const dirty = name !== project.name || JSON.stringify(r) !== JSON.stringify(projectRulesSchema.safeParse(project.rules).data ?? project.rules);
+  // Facts are edited as text, one per line; blank lines are dropped when read.
+  const [factsText, setFactsText] = useState(() => r.facts.join("\n"));
+  const facts = factLines(factsText);
+  const tooLong = facts.some((f) => f.length > FACT_MAX);
+  const saved = projectRulesSchema.safeParse(project.rules).data ?? project.rules;
+  const dirty = name !== project.name || JSON.stringify({ ...r, facts }) !== JSON.stringify(saved);
 
   const save = () =>
     update.mutate(
-      { name: name.trim(), rules: { ...r, about: r.about.trim(), audience: r.audience.trim(), tone: r.tone.trim(), visuals: r.visuals.trim() } },
+      { name: name.trim(), rules: { ...r, facts, about: r.about.trim(), audience: r.audience.trim(), tone: r.tone.trim(), visuals: r.visuals.trim() } },
       { onSuccess: () => toast(`${name.trim()} saved`), onError: (e) => toast(e instanceof ApiError ? e.message : "Couldn't save. Try again", { error: true }) },
     );
 
@@ -48,7 +58,7 @@ export function ProjectSettings({ project, onArchived }: { project: Project; onA
       <nav className="pl-glasscard pl-ps__nav" aria-label="Project settings sections">
         {SECTIONS.map((s) => <a key={s.id} href={`#${s.id}`} onClick={(e) => { e.preventDefault(); document.getElementById(s.id)?.scrollIntoView({ behavior: "smooth", block: "start" }); }}>{s.label}</a>)}
         <span className="pl-ps__grow" />
-        <Button variant={dirty ? "primary" : "secondary"} block disabled={!dirty || !name.trim() || update.isPending} onClick={save}>{update.isPending ? "Saving" : dirty ? "Save changes" : "Saved"}</Button>
+        <Button variant={dirty ? "primary" : "secondary"} block disabled={!dirty || !name.trim() || tooLong || update.isPending} onClick={save}>{update.isPending ? "Saving" : dirty ? "Save changes" : "Saved"}</Button>
       </nav>
       <div className="pl-ps__col">
         <Section id="ps-brand" title="Brand and voice" hint="Who's talking and to whom. Research, writing and scoring all read this.">
@@ -64,6 +74,13 @@ export function ProjectSettings({ project, onArchived }: { project: Project; onA
           </div>
           <TextField label="Voice" value={r.tone} onChange={(tone) => set({ tone })} max={500} placeholder="Plain, specific and friendly. No hype." />
           <TextField label="Visual style" value={r.visuals} onChange={(visuals) => set({ visuals })} multiline rows={2} max={500} placeholder="For image and video briefs: colours, layout, what a chart looks like" />
+        </Section>
+
+        <Section id="ps-facts" title="Product facts" hint="True things about the product: features, prices, dates, what's coming. Drafts may only claim what is here or in a source, and Fact check accepts these as sourced.">
+          <Field label="One fact per line" htmlFor="ps-facts-text" count={facts.length} max={FACT_COUNT}>
+            <TextArea id="ps-facts-text" rows={5} value={factsText} onChange={setFactsText} placeholder={"Free plan: up to 3 accounts\nPro is 8 EUR a month, billed yearly\nCSV import ships in January"} />
+          </Field>
+          {tooLong && <p className="pl-ps__err">Keep each fact under {FACT_MAX} characters</p>}
         </Section>
 
         <Section id="ps-guard" title="Guardrails" hint="Hard rules every draft is checked against, whatever the pipeline looks like.">

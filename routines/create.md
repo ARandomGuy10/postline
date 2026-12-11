@@ -25,7 +25,7 @@ Errors come back as `{ "error": { "code", "message" } }`. A 409 `version_conflic
 ## Steps
 
 1. `PATCH /agent/runs/{runId}` with `{ "status": "running" }`.
-2. `GET /agent/context?project={projectId}`. It returns `project.rules` (persona, tone, currencies, cadence, visuals, themes, banned, links, hashtags, platform limits), `project.scoreThreshold`, `accounts`, `recentPosted` (last 30 with metrics), `openPosts` (already in the pipeline, do not duplicate these angles), `sentBack` (drafts the owner returned with a `review_note`), `learnings` (what worked recently) and `notes` (the owner's own notes: things they did, saw or think, not used by a post yet).
+2. `GET /agent/context?project={projectId}`. It returns `project.rules` (persona, tone, currencies, cadence, visuals, themes, banned, facts, links, hashtags, platform limits), `project.scoreThreshold`, `accounts`, `recentPosted` (last 30 with metrics), `openPosts` (already in the pipeline, do not duplicate these angles), `sentBack` (drafts the owner returned with a `review_note`), `learnings` (what worked recently) and `notes` (the owner's own notes: things they did, saw or think, not used by a post yet).
 3. **Sent-back drafts first.** For each item in `sentBack`, rewrite it to address `review_note`, then `PATCH /agent/posts/{id}` with `{ "version", "hook", "body", "altText" }` and score it (step 6).
 4. **Research.** Use web search for current, specific angles that fit `rules.themes`, the `focus` if given, and the `learnings`. Prefer recent data, dated events and concrete numbers from reputable sources. Keep each source's title and URL.
 5. **Write `count` new posts**, following `rules.cadence.mix` for formats (for example 1 video + 1 image per day means half video, half image). For each, `POST /agent/posts`:
@@ -48,6 +48,7 @@ Errors come back as `{ "error": { "code", "message" } }`. A 409 `version_conflic
    - At most `rules.hashtags.max` hashtags.
    - When `notes` has any, build posts on them first: keep the owner's take and details, and never invent experiences, results or opinions the notes don't contain.
    - Never invent endorsements, quotes from real people, user counts, reviews, or results. Never promise returns or give financial advice. Never break anything in `rules.banned`.
+   - `rules.facts` are true statements about the product (features, prices, dates, plans). Anything a post says about the product must match one of them or a source; never invent a feature, price or date. Name the fact you used in `research.notes`.
    - Visuals: describe the intended visual in `research.notes` in the style given by `rules.visuals`. Never use real user data. When a plan step made the image or video as a file, attach it to the post: `POST /agent/posts/{id}/media` with the raw file as the body (`Content-Type: image/png`, `image/jpeg`, `image/webp`, `image/gif`, `video/mp4`, `video/quicktime` or `video/webm`; `curl --data-binary @file`), or JSON `{ "url": "https://..." }` for a file a tool hosts. Optional `?width=&height=&durationS=`. A 507 `media_limit` means storage is full for the month: keep the post without the file and say so in `research.notes`.
 
 6. **Score each draft** with `POST /agent/posts/{id}/score`:

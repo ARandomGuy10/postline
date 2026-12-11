@@ -1,17 +1,17 @@
 # Graph Report - postline  (2026-12-11)
 
 ## Corpus Check
-- 223 files · ~232,621 words
+- 223 files · ~233,987 words
 - Verdict: corpus is large enough that graph structure adds value.
 - Unclassified: 51 file(s) not represented in the graph (top: .css 46, .example 2, .jsonc 2)
 
 ## Summary
-- 1682 nodes · 4792 edges · 94 communities (80 shown, 14 thin omitted)
+- 1683 nodes · 4796 edges · 87 communities (73 shown, 14 thin omitted)
 - Extraction: 99% EXTRACTED · 1% INFERRED · 0% AMBIGUOUS · INFERRED: 61 edges (avg confidence: 0.91)
 - Token cost: 0 input · 0 output
 
 ## Graph Freshness
-- Built from commit: `18e50568`
+- Built from commit: `585bd9e0`
 - Run `git rev-parse HEAD` and compare to check if the graph is stale.
 - Run `graphify update .` after code changes (no API cost).
 
@@ -20,7 +20,7 @@
 - Settings.tsx
 - db/metrics.ts
 - web/package.json
-- sphere.ts
+- db/metrics.ts
 - outbox.ts
 - PipelineEditor.tsx
 - react
@@ -43,12 +43,12 @@
 - server.ts
 - shared/src/index.ts
 - queries.ts
-- Driving Postline from your own agent (MCP)
+- lib/api.ts
 - postline-runner.mjs
 - Button
 - Keeping hosted SaaS cheap
 - pipeline.ts
-- Studio.tsx
+- pipeline-run.ts
 - model.ts
 - Setting up Postline
 - shared/package.json
@@ -56,7 +56,7 @@
 - Making Claude work your way
 - api/test/pipeline.test.ts
 - README.md
-- lib/api.ts
+- Button
 - Architecture
 - Pipelines
 - server.ts
@@ -66,12 +66,12 @@
 - StepSkills.tsx
 - web/tsconfig.json
 - MediaStore
-- ref_vitest
-- runView.ts
+- db/skills.ts
+- scheduler/index.ts
 - guard.mjs
 - api/tsconfig.json
 - access.ts
-- 2026-12-04
+- Studio.tsx
 - Postline runner
 - rules.ts
 - shared/tsconfig.json
@@ -83,25 +83,18 @@
 - rescore.md
 - session-start.sh
 - BufferScheduler
-- Results.tsx
+- Driving Postline from your own agent (MCP)
 - log
-- MediaStore
+- StepTools.tsx
 - Postline
 - Credits
 - 7. Optional extras
 - stepTools
 - RoutineClient
 - protectedResource
-- manual-posts.test.ts
+- create
 - symbiote.ts
-- 2026-12-04
 - PipelineSwitcher.tsx
-- sphere.ts
-- scripts
-- Engine
-- scheduler/index.ts
-- How Postline is sold
-- api/test/skills.test.ts
 
 ## God Nodes (most connected - your core abstractions)
 1. `Icon()` - 84 edges
@@ -130,67 +123,67 @@
 ## Import Cycles
 - None detected.
 
-## Communities (94 total, 14 thin omitted)
+## Communities (87 total, 14 thin omitted)
 
 ### Community 0 - "buffer.ts"
-Cohesion: 0.14
-Nodes (11): BufferScheduler, Gql, MutationResult, PLATFORM_ALIASES, schedulerError(), toPlatform(), postizBase(), PostizScheduler (+3 more)
+Cohesion: 0.19
+Nodes (9): BufferScheduler, Gql, MutationResult, PLATFORM_ALIASES, schedulerError(), toPlatform(), RemoteStatus, ScheduleInput (+1 more)
 
 ### Community 1 - "Settings.tsx"
-Cohesion: 0.05
-Nodes (72): themeItems(), AiFields(), AiForm(), KINDS, listText(), OPTIONS, seenLabel(), useWebPipelines() (+64 more)
+Cohesion: 0.06
+Nodes (49): AngleDial(), snap(), AccentPicker(), MiniApp(), SceneTiles(), SettingGroup(), Swatch, UsageMeter() (+41 more)
 
 ### Community 2 - "db/metrics.ts"
-Cohesion: 0.24
-Nodes (10): createScheduledRun(), call(), addNote(), json(), list(), Note, at, post() (+2 more)
+Cohesion: 0.15
+Nodes (15): call(), MediaJson, PNG, usage(), addNote(), json(), list(), Note (+7 more)
 
 ### Community 3 - "web/package.json"
 Cohesion: 0.05
 Nodes (38): dependencies, @floating-ui/react, @fontsource-variable/geist, @fontsource-variable/instrument-sans, lucide-react, @postline/shared, react, react-dom (+30 more)
 
-### Community 4 - "sphere.ts"
-Cohesion: 0.16
-Nodes (13): listProjects(), claimLocalRun(), parse(), plain(), plainText(), AGENT_POST_FIELDS, hits, newPost (+5 more)
+### Community 4 - "db/metrics.ts"
+Cohesion: 0.18
+Nodes (18): COLS, latestMetrics(), metricsForPost(), MetricsQuery, metricsReport(), MetricsReportRow, MetricsRow, MetricsList() (+10 more)
 
 ### Community 5 - "outbox.ts"
-Cohesion: 0.14
-Nodes (15): insertMetrics(), postsInScheduler(), scheduledPerChannel(), sendablePosts(), setSendError(), workspacesWith(), queueLimitFor(), METRICS_PER_HOUR (+7 more)
+Cohesion: 0.19
+Nodes (15): insertMetrics(), postsDueForMetrics(), postsInScheduler(), scheduledPerChannel(), sendablePosts(), setSendError(), workspacesWith(), queueLimitFor() (+7 more)
 
 ### Community 6 - "PipelineEditor.tsx"
-Cohesion: 0.13
-Nodes (28): fixed(), insertStep(), moveStep(), newId(), orderOk(), stepName(), DAY, HOOKS (+20 more)
+Cohesion: 0.11
+Nodes (34): fixed(), insertStep(), moveStep(), newId(), orderOk(), stepName(), DAY, HOOKS (+26 more)
 
 ### Community 7 - "react"
-Cohesion: 0.17
-Nodes (26): ProgressBar(), LIMITS, PlatformPreview(), postText(), NeedsMedia(), RuleCheck(), ScoreBreakdown(), SlopFlags() (+18 more)
+Cohesion: 0.15
+Nodes (29): ProgressBar(), LIMITS, PlatformPreview(), postText(), NeedsMedia(), RuleCheck(), ScoreBreakdown(), SlopFlags() (+21 more)
 
 ### Community 8 - "0001_init.sql"
 Cohesion: 0.07
 Nodes (40): idx_accounts_project, idx_events_post, idx_learnings_project, idx_media_post, idx_metrics_post, idx_posts_project_stage, idx_posts_scheduler, idx_posts_stage_updated (+32 more)
 
 ### Community 9 - "ui/index.ts"
-Cohesion: 0.18
-Nodes (18): ButtonProps, IconButtonProps, AccentPicker(), MiniApp(), SceneTiles(), Swatch, Icon(), IconName (+10 more)
+Cohesion: 0.10
+Nodes (33): FORMAT_ICON, PostCard(), ButtonProps, IconButtonProps, Coverage(), dayNum(), platformName(), PLATFORMS (+25 more)
 
 ### Community 10 - "secrets.ts"
-Cohesion: 0.50
-Nodes (7): putSecret(), aad(), aesKey(), b64decode(), b64encode(), decryptSetting(), encryptSetting()
+Cohesion: 0.13
+Nodes (22): deleteSetting(), settingsFor(), AI_ENGINES, AiEngine, aiEngineOf(), DEFAULT_QUEUE_LIMIT, envRoutine(), K (+14 more)
 
 ### Community 11 - "pipeline-run.ts"
 Cohesion: 0.09
-Nodes (24): AGENT_TOKEN_PREFIX, sha256Hex(), approveRequest(), countClients(), createAppToken(), createClient(), createRequest(), denyRequest() (+16 more)
+Nodes (25): AGENT_TOKEN_PREFIX, sha256Hex(), approveRequest(), countClients(), createAppToken(), createClient(), createRequest(), denyRequest() (+17 more)
 
 ### Community 12 - "api/package.json"
-Cohesion: 0.09
-Nodes (21): dependencies, @anthropic-ai/sdk, hono, jose, @postline/shared, zod, devDependencies, @cloudflare/vitest-plugin (+13 more)
+Cohesion: 0.06
+Nodes (31): dependencies, @anthropic-ai/sdk, hono, jose, @postline/shared, zod, devDependencies, @cloudflare/vitest-plugin (+23 more)
 
 ### Community 13 - "setup.ts"
-Cohesion: 0.08
-Nodes (36): AgentTokenRow, createAgentToken(), listAgentTokens(), revokeAgentToken(), accountExists(), accountInProject(), accountPlatform(), AccountRow (+28 more)
+Cohesion: 0.09
+Nodes (33): AgentTokenRow, createAgentToken(), listAgentTokens(), revokeAgentToken(), accountExists(), accountInProject(), accountPlatform(), AccountRow (+25 more)
 
 ### Community 14 - "pipeline-run.ts"
-Cohesion: 0.28
-Nodes (13): CalendarGhost(), CalendarWeek(), Day(), dayFmt, postTime(), sameDay(), timeFmt, weekStart() (+5 more)
+Cohesion: 0.21
+Nodes (18): CalendarGhost(), CalendarWeek(), Day(), dayFmt, postTime(), sameDay(), timeFmt, weekStart() (+10 more)
 
 ### Community 15 - "Postline features"
 Cohesion: 0.05
@@ -201,16 +194,16 @@ Cohesion: 0.07
 Nodes (30): devDependencies, eslint, @eslint/js, eslint-plugin-react-hooks, typescript, typescript-eslint, vitest, engines (+22 more)
 
 ### Community 17 - "ref_vitest"
-Cohesion: 0.18
-Nodes (10): startRun(), publicSettings(), putSetting(), SettingRow, NWT, seedPost(), WS, configured (+2 more)
+Cohesion: 0.13
+Nodes (14): createScheduledRun(), startRun(), publicSettings(), putSetting(), SettingRow, asRoutine(), NWT, seedPost() (+6 more)
 
 ### Community 18 - "api/src/index.ts"
-Cohesion: 0.15
-Nodes (14): AppEnv, DEFAULT_WORKSPACE, Env, app, agent, api, oauth, oauthApi (+6 more)
+Cohesion: 0.08
+Nodes (33): AccessClaims, agentFrom(), Caller, keySet(), requireActor(), resolveActor(), resolveCaller(), workspaceFor() (+25 more)
 
 ### Community 19 - "cron.ts"
-Cohesion: 0.10
-Nodes (30): cron(), Route, routeFor(), seenDay(), startScheduledRuns(), pruneOAuth(), daysCovered(), scheduledProjects() (+22 more)
+Cohesion: 0.20
+Nodes (16): cron(), Route, routeFor(), seenDay(), startScheduledRuns(), pruneOAuth(), daysCovered(), scheduledProjects() (+8 more)
 
 ### Community 20 - "db/skills.ts"
 Cohesion: 0.10
@@ -218,51 +211,51 @@ Nodes (24): approvedNeedingMedia(), EDIT_COLUMNS, listPosts(), NewPost, postDeta
 
 ### Community 21 - "lib/media.ts"
 Cohesion: 0.08
-Nodes (56): countPostMedia(), deleteMediaRow(), getMedia(), insertMedia(), listPostMedia(), mediaByToken(), mediaIds(), MediaRow (+48 more)
+Nodes (54): countPostMedia(), deleteMediaRow(), getMedia(), insertMedia(), mediaByToken(), mediaIds(), MediaRow, monthOf() (+46 more)
 
 ### Community 22 - "RunLog.tsx"
-Cohesion: 0.19
-Nodes (18): RetryRun(), ICON, RunPanel(), Drawer(), Frame(), FullView(), OverlayProps, useModal() (+10 more)
+Cohesion: 0.21
+Nodes (15): ICON, RunPanel(), Drawer(), Frame(), FullView(), OverlayProps, useModal(), fmtTime() (+7 more)
 
 ### Community 23 - "ProjectSettings.tsx"
-Cohesion: 0.17
-Nodes (21): TriggerPanel(), ProjectSettings(), Section(), SECTIONS, lines(), ProjectDraft, ProjectForm(), Field() (+13 more)
+Cohesion: 0.16
+Nodes (20): clamp(), hex(), mix(), readPalette(), RGB, toRgb(), WHITE, createReactor() (+12 more)
 
 ### Community 24 - "server.ts"
-Cohesion: 0.10
-Nodes (26): apiFor(), capabilities, handle(), MANAGER_PROMPT, mountMcp(), PROMPTS, PROTOCOL_VERSIONS, rpcError() (+18 more)
+Cohesion: 0.11
+Nodes (21): checksFor(), guardrailCheck(), MEDIA_FORMATS, PLATFORM_NAME, postChecks, RuleCheckResult, currency, defaultProjectRules() (+13 more)
 
 ### Community 25 - "shared/src/index.ts"
-Cohesion: 0.18
-Nodes (18): COLS, latestMetrics(), metricsForPost(), MetricsQuery, metricsReport(), MetricsReportRow, MetricsRow, postsDueForMetrics() (+10 more)
+Cohesion: 0.19
+Nodes (18): Frame, Geo, Pointer, stageGeo(), Pal, CREATE, KIND_ICON, Rail() (+10 more)
 
 ### Community 26 - "queries.ts"
-Cohesion: 0.13
-Nodes (30): AgentIsland(), SHORT, WHAT, NAV, Overlays(), ProjectSwitcher(), Shell(), LibrarySheet() (+22 more)
+Cohesion: 0.18
+Nodes (23): AgentIsland(), SHORT, WHAT, NAV, Overlays(), ProjectSwitcher(), Shell(), themeItems() (+15 more)
 
-### Community 27 - "Driving Postline from your own agent (MCP)"
-Cohesion: 0.14
-Nodes (25): AccountsEditor(), WorkspaceForm(), SetupGate(), Button, BrandMark(), Sk(), StepBars(), Toaster() (+17 more)
+### Community 27 - "lib/api.ts"
+Cohesion: 0.08
+Nodes (47): AiFields(), AiForm(), KINDS, listText(), OPTIONS, seenLabel(), useWebPipelines(), ChannelMatcher() (+39 more)
 
 ### Community 28 - "postline-runner.mjs"
 Cohesion: 0.16
 Nodes (16): API, BUILTIN, claudeArgs(), clip(), headers, here, installGuard(), mcpName() (+8 more)
 
 ### Community 29 - "Button"
-Cohesion: 0.28
-Nodes (12): ProjectRow, skillLookup(), aiEngineOf(), Mix, runPayload(), scaleMix(), withDraftCount(), pipelineOut() (+4 more)
+Cohesion: 0.11
+Nodes (25): apiFor(), capabilities, handle(), MANAGER_PROMPT, mountMcp(), PROMPTS, PROTOCOL_VERSIONS, rpcError() (+17 more)
 
 ### Community 31 - "pipeline.ts"
-Cohesion: 0.08
-Nodes (42): BriefEditor(), BELOW, compilePlan(), defaultStepBrief(), emptySteps(), FRESH, HOOKS, isDue() (+34 more)
+Cohesion: 0.09
+Nodes (39): BELOW, compilePlan(), defaultStepBrief(), emptySteps(), FRESH, HOOKS, isDue(), legacySchema (+31 more)
 
-### Community 32 - "Studio.tsx"
-Cohesion: 0.13
-Nodes (20): AgentLine(), AgentNode, Select(), Studio, useStartRun(), useStudio(), RunSheet(), Actions (+12 more)
+### Community 32 - "pipeline-run.ts"
+Cohesion: 0.23
+Nodes (16): skillLookup(), Mix, runPayload(), scaleMix(), withDraftCount(), pipelineOut(), projectOut(), draftsPerRun() (+8 more)
 
 ### Community 33 - "model.ts"
 Cohesion: 0.25
-Nodes (5): MediaStore, Media storage, Shipped recently, Keeping hosted SaaS cheap, What hosted SaaS adds later (not now)
+Nodes (7): runs(), Data, How Postline is sold, Keeping hosted SaaS cheap, Self-hosted: what the buyer does, Sell-ready checklist (self-hosted), What hosted SaaS adds later (not now)
 
 ### Community 34 - "Setting up Postline"
 Cohesion: 0.18
@@ -277,16 +270,16 @@ Cohesion: 0.13
 Nodes (14): compilerOptions, esModuleInterop, isolatedModules, lib, module, moduleResolution, noEmit, noImplicitOverride (+6 more)
 
 ### Community 37 - "Making Claude work your way"
-Cohesion: 0.12
-Nodes (18): addRunEvents(), countRunPosts(), getRun(), listRunEvents(), listRunPosts(), listRuns(), logSkippedRun(), MAX_RUN_EVENTS (+10 more)
+Cohesion: 0.09
+Nodes (22): addRunEvents(), claimLocalRun(), countRunPosts(), getRun(), listRunEvents(), listRunPosts(), listRuns(), MAX_RUN_EVENTS (+14 more)
 
 ### Community 38 - "api/test/pipeline.test.ts"
-Cohesion: 0.25
-Nodes (6): local, MONDAY_0830_AMS, Need, Out, pipeline, save()
+Cohesion: 0.16
+Nodes (10): asAgent(), rpc(), tool(), local, MONDAY_0830_AMS, Need, Out, pipeline (+2 more)
 
-### Community 40 - "lib/api.ts"
-Cohesion: 0.08
-Nodes (23): Activity, ActivityRun, AgentToken, AiEngine, Channel, ConnectRequest, Media, MetricsCapture (+15 more)
+### Community 40 - "Button"
+Cohesion: 0.16
+Nodes (22): NotesStepBody(), Shared(), RetryRun(), AccountsEditor(), WorkspaceForm(), SetupGate(), Button, BrandMark() (+14 more)
 
 ### Community 41 - "Architecture"
 Cohesion: 0.18
@@ -309,48 +302,48 @@ Cohesion: 0.29
 Nodes (4): approvedFile, blocked, listing, MIGRATIONS
 
 ### Community 46 - "RunStage.tsx"
-Cohesion: 0.17
-Nodes (23): Frame, Geo, Pointer, stageGeo(), hex(), mix(), Pal, readPalette() (+15 more)
+Cohesion: 0.14
+Nodes (18): Run, RunEvent, RunPost, buildRail(), classify(), clip(), COARSE, deriveRun() (+10 more)
 
 ### Community 47 - "StepSkills.tsx"
 Cohesion: 0.13
-Nodes (25): HandoffField(), NotesStepBody(), PanelHead(), PasteSheet(), Shared(), StepPanel(), AddSkillSheet(), skillNames() (+17 more)
+Nodes (37): NoteRow(), BriefEditor(), HandoffField(), StepPanel(), factLines(), ProjectSettings(), Section(), SECTIONS (+29 more)
 
 ### Community 48 - "web/tsconfig.json"
 Cohesion: 0.25
 Nodes (7): compilerOptions, jsx, lib, types, extends, include, ../../tsconfig.base.json
 
 ### Community 49 - "MediaStore"
-Cohesion: 0.29
-Nodes (6): AI engines, Backlog, Next up, Pipelines, Product and selling, Runs and visibility
+Cohesion: 0.15
+Nodes (9): MediaStore, Media storage, AI engines, Backlog, Next up, Pipelines, Product and selling, Runs and visibility (+1 more)
 
-### Community 50 - "ref_vitest"
-Cohesion: 0.36
-Nodes (4): asAgent(), rpc(), tool(), DEFAULT_PIPELINE
+### Community 50 - "db/skills.ts"
+Cohesion: 0.18
+Nodes (15): addSkill(), builtin(), countSkills(), deleteSkill(), getSkill(), listSkills(), out(), SkillOut (+7 more)
 
-### Community 51 - "runView.ts"
-Cohesion: 0.14
-Nodes (18): Run, RunEvent, RunPost, buildRail(), classify(), clip(), COARSE, deriveRun() (+10 more)
+### Community 51 - "scheduler/index.ts"
+Cohesion: 0.23
+Nodes (8): getSetting(), getSecret(), routineCredentials(), bare(), matchByHandle(), schedulerFor(), postizBase(), PostizScheduler
 
 ### Community 53 - "api/tsconfig.json"
 Cohesion: 0.29
 Nodes (6): compilerOptions, lib, types, extends, include, ../../tsconfig.base.json
 
 ### Community 54 - "access.ts"
-Cohesion: 0.20
-Nodes (15): AccessClaims, actorFromClaims(), agentFrom(), Caller, keySet(), requireActor(), resolveActor(), resolveCaller() (+7 more)
+Cohesion: 0.11
+Nodes (15): actorFromClaims(), bufferMetrics(), env, 2026-12-04, 2026-12-07, 2026-12-11, AI engine (`apps/api/src/lib/ai-engine.ts`), Buffer GraphQL API (+7 more)
 
-### Community 55 - "2026-12-04"
-Cohesion: 0.19
-Nodes (24): Composer(), FILTERS, NoteRow(), NotesPanel(), IconButton, CopyField(), EmptyState(), FoldRow() (+16 more)
+### Community 55 - "Studio.tsx"
+Cohesion: 0.07
+Nodes (59): AgentLine(), AgentNode, Composer(), FILTERS, NotesPanel(), ResultRow(), CopyField(), EmptyState() (+51 more)
 
 ### Community 56 - "Postline runner"
 Cohesion: 0.29
 Nodes (6): Keep it running (optional, macOS), One-time setup, Postline runner, Run it, The run log, What Claude can do
 
 ### Community 57 - "rules.ts"
-Cohesion: 0.07
-Nodes (37): scheduled(), checksFor(), Account, Check that it needs sign-in, Connect the Claude app (phone, web, desktop), Driving Postline from your own agent (MCP), How the sign-in works, Is it safe that anyone can reach /mcp? (+29 more)
+Cohesion: 0.15
+Nodes (7): ownerOnly(), Scheduler, Code graph (graphify) and ponytail, Commands, Hard rules, Layout, UI rules (check every screen before showing it)
 
 ### Community 58 - "shared/tsconfig.json"
 Cohesion: 0.33
@@ -365,8 +358,8 @@ Cohesion: 0.40
 Nodes (4): Before you write, Levels, Ponytail, The smallest complete change
 
 ### Community 61 - "ApiError"
-Cohesion: 0.10
-Nodes (38): markNotesUsed(), createPost(), editPost(), getPost(), setScore(), transition(), agentContext(), projectBy() (+30 more)
+Cohesion: 0.09
+Nodes (49): markNotesUsed(), createPost(), editPost(), getPost(), setScore(), transition(), agentContext(), projectBy() (+41 more)
 
 ### Community 62 - "check-css.mjs"
 Cohesion: 0.40
@@ -381,20 +374,20 @@ Cohesion: 0.50
 Nodes (3): Calling the API, Input, Steps
 
 ### Community 73 - "BufferScheduler"
-Cohesion: 0.08
-Nodes (35): addNote(), deleteNote(), freshNotes(), getNote(), listNotes(), NoteRow, notesForPost(), NoteStatus (+27 more)
+Cohesion: 0.11
+Nodes (21): listPostMedia(), addNote(), deleteNote(), freshNotes(), getNote(), listNotes(), NoteRow, notesForPost() (+13 more)
 
-### Community 74 - "Results.tsx"
-Cohesion: 0.12
-Nodes (29): ResultRow(), Coverage(), dayNum(), platformName(), PLATFORMS, accentVar(), PAGE_SIZES, ProjectDot() (+21 more)
+### Community 74 - "Driving Postline from your own agent (MCP)"
+Cohesion: 0.15
+Nodes (13): scheduled(), Check that it needs sign-in, Connect the Claude app (phone, web, desktop), Driving Postline from your own agent (MCP), How the sign-in works, Is it safe that anyone can reach /mcp?, Let Claude's servers reach Postline (Cloudflare Access), Not built yet (+5 more)
 
 ### Community 75 - "log"
 Cohesion: 0.29
 Nodes (8): findSkills(), log(), mcpList(), okName(), parseMcpList(), reportInventory(), skillMeta(), skillsIn()
 
-### Community 76 - "MediaStore"
-Cohesion: 0.40
-Nodes (3): MediaJson, PNG, usage()
+### Community 76 - "StepTools.tsx"
+Cohesion: 0.22
+Nodes (8): TOOL_ICON, WorkspaceConfig, RunnerInventory, STEP_TOOLS, StepConfig, StepTool, TOOL_NAME, toolRefSchema
 
 ### Community 77 - "Postline"
 Cohesion: 0.44
@@ -408,49 +401,21 @@ Nodes (5): 7. Optional extras, Let runs reach Postline (routines or the runner),
 Cohesion: 0.36
 Nodes (6): addDays(), computeCoverage(), CoverageDay, CoverageInput, CoverageResult, base
 
-### Community 81 - "RoutineClient"
-Cohesion: 0.13
-Nodes (11): ownerOnly(), RoutineClient, Changelog, Milestone 1: scaffold (2026-12-04), Milestone 2: dashboard, Milestone 3: routine API (2026-12-04), Code graph (graphify) and ponytail, Commands (+3 more)
-
 ### Community 82 - "protectedResource"
-Cohesion: 0.13
-Nodes (16): fetchSkillText(), Pipeline, STEP_TYPES, BUILTIN, BUILTIN_SKILLS, humanName(), parseSkillMd(), rawSkillUrl() (+8 more)
+Cohesion: 0.11
+Nodes (18): fetchSkillText(), Pipeline, STEP_TYPES, StepType, BUILTIN, BUILTIN_SKILLS, humanName(), isBuiltinSkillId() (+10 more)
 
-### Community 83 - "manual-posts.test.ts"
-Cohesion: 0.47
-Nodes (4): asAgent(), create(), json(), Out
+### Community 83 - "create"
+Cohesion: 0.67
+Nodes (3): asAgent(), create(), json()
 
 ### Community 84 - "symbiote.ts"
-Cohesion: 0.18
-Nodes (11): clamp(), RGB, createSymbiote(), followPointer(), grab(), simulate(), snap(), Drop (+3 more)
+Cohesion: 0.36
+Nodes (5): createSymbiote(), followPointer(), grab(), simulate(), snap()
 
-### Community 85 - "2026-12-04"
-Cohesion: 0.14
-Nodes (12): bufferMetrics(), 2026-12-04, 2026-12-07, 2026-12-11, AI engine (`apps/api/src/lib/ai-engine.ts`), Buffer GraphQL API, Buffer post metrics (`BufferScheduler.metrics`), Claude Code routine fire endpoint (+4 more)
-
-### Community 86 - "PipelineSwitcher.tsx"
-Cohesion: 0.23
-Nodes (11): DAY, NewPipelineSheet(), PipelineSwitcher(), Start, whenText(), DISPLAY_TZ, fmtDayTime(), useCreatePipeline() (+3 more)
-
-### Community 88 - "sphere.ts"
-Cohesion: 0.27
-Nodes (9): dot3(), DOTS, DR_DOT, nearDots(), OWNER, REGION, SRC_DOT, V3 (+1 more)
-
-### Community 89 - "scripts"
-Cohesion: 0.22
-Nodes (9): scripts, cf-typegen, db:migrate:local, db:migrate:remote, db:seed:local, deploy, dev, test (+1 more)
-
-### Community 91 - "scheduler/index.ts"
-Cohesion: 0.52
-Nodes (6): getSetting(), getSecret(), routineCredentials(), bare(), matchByHandle(), schedulerFor()
-
-### Community 92 - "How Postline is sold"
-Cohesion: 0.33
-Nodes (5): runs(), Data, How Postline is sold, Self-hosted: what the buyer does, Sell-ready checklist (self-hosted)
-
-### Community 93 - "api/test/skills.test.ts"
-Cohesion: 0.47
-Nodes (4): add(), json(), savePipeline(), SkillOut
+### Community 85 - "PipelineSwitcher.tsx"
+Cohesion: 0.36
+Nodes (7): DAY, NewPipelineSheet(), PipelineSwitcher(), Start, whenText(), useCreatePipeline(), schedule()
 
 ## Knowledge Gaps
 - **20 isolated node(s):** `@postline/shared`, `zod`, `@cloudflare/workers-types`, `wrangler`, `RFC-9728` (+15 more)
@@ -461,16 +426,16 @@ Nodes (4): add(), json(), savePipeline(), SkillOut
 _Questions this graph is uniquely positioned to answer:_
 
 - **Why does `read()` connect `Pipelines` to `deploy-live.mjs`?**
-  _High betweenness centrality (0.059) - this node is a cross-community bridge._
+  _High betweenness centrality (0.058) - this node is a cross-community bridge._
 - **What connects `@postline/shared`, `zod`, `@cloudflare/workers-types` to the rest of the system?**
   _20 weakly-connected nodes found - possible documentation gaps or missing edges._
-- **Should `buffer.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.14022988505747128 - nodes in this community are weakly interconnected._
-- **Why does `score()` connect `Pipelines` to `ref_vitest`?**
-  _High betweenness centrality (0.056) - this node is a cross-community bridge._
 - **Should `Settings.tsx` be split into smaller, more focused modules?**
-  _Cohesion score 0.051490514905149054 - nodes in this community are weakly interconnected._
+  _Cohesion score 0.06464646464646465 - nodes in this community are weakly interconnected._
+- **Why does `score()` connect `Pipelines` to `ref_vitest`?**
+  _High betweenness centrality (0.055) - this node is a cross-community bridge._
+- **Should `db/metrics.ts` be split into smaller, more focused modules?**
+  _Cohesion score 0.14761904761904762 - nodes in this community are weakly interconnected._
 - **Should `web/package.json` be split into smaller, more focused modules?**
   _Cohesion score 0.05128205128205128 - nodes in this community are weakly interconnected._
-- **Should `outbox.ts` be split into smaller, more focused modules?**
-  _Cohesion score 0.14492753623188406 - nodes in this community are weakly interconnected._
+- **Should `PipelineEditor.tsx` be split into smaller, more focused modules?**
+  _Cohesion score 0.10510510510510511 - nodes in this community are weakly interconnected._

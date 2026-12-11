@@ -134,7 +134,7 @@ export const TOOLS: Tool[] = [
       name: z.string().min(1).max(60).optional(),
       accent: z.enum(PROJECT_ACCENTS).optional(),
       scoreThreshold: z.number().int().min(0).max(100).optional(),
-      rules: z.record(z.string(), z.unknown()).optional().describe("Partial settings: about, audience, persona, tone, themes, banned, links, hashtags, cadence, visuals, platforms, currencies"),
+      rules: z.record(z.string(), z.unknown()).optional().describe("Partial settings: about, audience, persona, tone, themes, banned, facts, links, hashtags, cadence, visuals, platforms, currencies. facts is a list of true statements about the product (features, prices, dates, plans), up to 40 of 300 characters; drafts may only claim what is in it or a source"),
     }),
     run: async (a, api) => {
       const path = `/api/projects/${enc(String(a.project))}`;

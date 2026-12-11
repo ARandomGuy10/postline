@@ -19,6 +19,14 @@ describe("rules", () => {
     expect(r.cadence.mix.text).toBe(0);
   });
 
+  it("defaults product facts to none and caps them", () => {
+    const base = { persona: { name: "A", note: "" }, tone: "", currencies: { default: [], occasional: [] }, cadence: { perDay: 1, mix: {}, useSchedulerSlots: true }, visuals: "", themes: [], banned: [], links: { site: "", linkPlacement: "none" }, hashtags: { max: 0 } };
+    expect(projectRulesSchema.parse(base).facts).toEqual([]);
+    expect(projectRulesSchema.parse({ ...base, facts: [" Pro is 8 EUR a month "] }).facts).toEqual(["Pro is 8 EUR a month"]);
+    expect(projectRulesSchema.safeParse({ ...base, facts: ["x".repeat(301)] }).success).toBe(false);
+    expect(projectRulesSchema.safeParse({ ...base, facts: Array.from({ length: 41 }, (_, i) => `fact ${i}`) }).success).toBe(false);
+  });
+
   it("rejects bad currency codes", () => {
     const bad = projectRulesSchema.safeParse({ currencies: { default: ["euro"], occasional: [] } });
     expect(bad.success).toBe(false);
