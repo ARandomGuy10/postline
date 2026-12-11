@@ -41,6 +41,15 @@ export async function accountInProject(db: D1Database, ws: string, accountId: st
   return !!row;
 }
 
+/** The account's platform when it exists in this workspace and belongs to the project, else null. */
+export async function accountPlatform(db: D1Database, ws: string, accountId: string, projectId: string): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT platform FROM social_accounts WHERE workspace_id = ? AND id = ? AND project_id = ? AND active = 1")
+    .bind(ws, accountId, projectId)
+    .first<{ platform: string }>();
+  return row?.platform ?? null;
+}
+
 /** Everything a routine needs to write for a project. */
 export async function agentContext(db: D1Database, ws: string, projectId: string) {
   const [accounts, recent, open, sentBack, learnings] = await db.batch([

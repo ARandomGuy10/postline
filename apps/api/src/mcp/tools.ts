@@ -40,7 +40,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_today",
     title: "Today",
-    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, runs that can't start because the owner's computer is offline, pipelines not ready, posts waiting), review count and the next scheduled posts. Start here.",
+    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, runs that can't start because the owner's computer is offline, pipelines not ready, posts waiting, approved image or video posts with no file that won't be sent), review count and the next scheduled posts. Start here.",
     input: z.object({ project: projectOrAll }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/today${qs({ project: a.project ?? "all" })}`),
@@ -310,10 +310,30 @@ export const TOOLS: Tool[] = [
   {
     name: "get_post",
     title: "Get post",
-    description: "One post with its research, score breakdown, review note and stage history.",
+    description: "One post with its research, score breakdown, review note, stage history, files, and needsMedia (true when an image, video or carousel post has no file, so it won't be sent).",
     input: z.object({ postId: z.string().min(1) }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/posts/${enc(String(a.postId))}`),
+  },
+  {
+    name: "create_post",
+    title: "Create post",
+    description:
+      "Adds a post you or the owner wrote (a hand-written draft, say), instead of a run writing it. It lands at draft (default) or review, never further: the owner approves in the app, and only approved posts go to the scheduler. The body is capped at the account's platform limit. Postline runs its free checks (guardrails it can check, slop) and returns them as checks. mediaUrls are public https files (image or video) added like add_media; any that fail come back in mediaErrors, and the post shows \"Needs media\" until it has one.",
+    input: z.object({
+      projectId: project,
+      accountId: z.string().min(1).describe("One of the project's accounts (see list_accounts)"),
+      format: z.enum(FORMATS),
+      body: z.string().min(1).max(10_000).describe("The text that gets posted"),
+      hook: z.string().max(300).optional().describe("Short label for the post; the body's first line when left out"),
+      thread: z.array(z.string().max(1000)).max(25).optional().describe("Later parts, for a thread"),
+      altText: z.string().max(1000).optional(),
+      notes: z.string().max(2000).optional().describe("Why or where it came from, shown in the post's research notes"),
+      sources: z.array(z.object({ title: z.string().max(200), url: z.url().max(2000) })).max(10).optional(),
+      mediaUrls: z.array(z.url().max(2000)).max(10).optional().describe("Public https addresses of images or videos to attach"),
+      stage: z.enum(["draft", "review"]).optional().describe("review puts it straight in front of the owner; default draft"),
+    }),
+    run: (a, api) => api("POST", "/api/posts", a),
   },
   {
     name: "edit_post",
