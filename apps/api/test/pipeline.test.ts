@@ -84,6 +84,19 @@ describe("pipeline", () => {
     expect(JSON.parse(run!.input_json)).toMatchObject({ count: 4, focus: "Year-end reviews", engine: "local" });
   });
 
+  it("schedules in the workspace's own time zone over the env fallback", async () => {
+    await save(pipeline);
+    // 08:30 in New York on Monday is 13:30 UTC; Amsterdam (the env value) would be 14:30 there.
+    const ny = new Date("2026-12-07T13:30:00Z");
+    expect(await startScheduledRuns(local, ny)).toBe(0);
+    const res = await call("/api/workspace", { method: "PATCH", body: JSON.stringify({ timeZone: "America/New_York" }) });
+    expect(((await res.json()) as { workspace: { timeZone: string } }).workspace.timeZone).toBe("America/New_York");
+    expect(await startScheduledRuns(local, MONDAY_0830_AMS)).toBe(0);
+    expect(await startScheduledRuns(local, ny)).toBe(1);
+    expect((await call("/api/workspace", { method: "PATCH", body: JSON.stringify({ timeZone: "Mars/Olympus" }) })).status).toBe(400);
+    await env.DB.prepare("DELETE FROM settings WHERE key = 'workspace.timeZone'").run();
+  });
+
   it("tops up when fewer days are covered than the pipeline keeps, at most twice a day", async () => {
     await save({ ...pipeline, schedule: { ...pipeline.schedule, enabled: false }, keepDays: 30 });
     expect(await startScheduledRuns(local, MONDAY_0830_AMS)).toBe(1);

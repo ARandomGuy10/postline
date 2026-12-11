@@ -1,4 +1,4 @@
-import { runnerInventorySchema, type RunnerInventory } from "@postline/shared";
+import { isTimeZone, runnerInventorySchema, type RunnerInventory } from "@postline/shared";
 import type { Env } from "../env";
 import { getSetting, putSetting, deleteSetting, settingsFor } from "../db/settings";
 import { decryptSetting, encryptSetting } from "./secrets";
@@ -35,6 +35,8 @@ export const K = {
   localFallback: "local.offlineFallback",
   /** Percent of R2's free tier media may use before uploads are refused (50, 75 or 90). */
   mediaStopAt: "media.stopAt",
+  /** The workspace's time zone (IANA name): pipeline schedules, Today and the calendar use it. */
+  timeZone: "workspace.timeZone",
 } as const;
 
 /** Buffer's free plan holds 10 scheduled posts per channel (support.buffer.com, "How many posts can I schedule in advance?"). */
@@ -47,6 +49,13 @@ export function queueLimitFor(stored: string | undefined | null, provider: Sched
   const n = Number(stored);
   if (stored && Number.isInteger(n) && n >= 1) return Math.min(n, QUEUE_LIMIT_MAX);
   return provider ? DEFAULT_QUEUE_LIMIT[provider] : null;
+}
+
+/** The workspace's time zone: its own setting, else the DISPLAY_TZ var of older installs, else UTC. */
+export async function workspaceTimeZone(env: Env, ws: string): Promise<string> {
+  const own = await getSetting(env.DB, ws, K.timeZone);
+  if (own && isTimeZone(own)) return own;
+  return env.DISPLAY_TZ && isTimeZone(env.DISPLAY_TZ) ? env.DISPLAY_TZ : "UTC";
 }
 
 function readInventory(json: string | undefined): RunnerInventory | null {

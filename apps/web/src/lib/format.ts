@@ -1,9 +1,38 @@
-// All dates show in the display timezone, whatever the browser's zone is.
-export const DISPLAY_TZ = "Europe/Amsterdam";
+// All dates show in the workspace's time zone, whatever the browser's zone is.
+// SetupGate sets it from the workspace before any screen renders; until then
+// (and on the setup screens) the last known zone or the browser's is used.
+const KEY = "postline.tz";
+const browserTz = () => Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+let tz = (typeof localStorage !== "undefined" && localStorage.getItem(KEY)) || browserTz();
+let day = makeDay(tz);
+let time = makeTime(tz);
 
-const day = new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: DISPLAY_TZ });
-const time = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: DISPLAY_TZ });
+function makeDay(zone: string) {
+  return new Intl.DateTimeFormat("en-GB", { weekday: "short", day: "numeric", month: "short", timeZone: zone });
+}
+function makeTime(zone: string) {
+  return new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: zone });
+}
 
+/** The time zone dates are shown in. */
+export const displayTz = (): string => tz;
+
+/** "Europe/Amsterdam" -> "Amsterdam", for labels like "At, Amsterdam time". */
+export const tzCity = (zone = tz): string => zone.split("/").pop()?.replace(/_/g, " ") ?? zone;
+
+/** Switches every date in the app to `zone`. Returns true when it changed. */
+export function setDisplayTz(zone: string): boolean {
+  if (!zone || zone === tz) return false;
+  try {
+    day = makeDay(zone);
+    time = makeTime(zone);
+  } catch {
+    return false;
+  }
+  tz = zone;
+  try { localStorage.setItem(KEY, zone); } catch { /* private mode */ }
+  return true;
+}
 /** "Wed 10 Dec" */
 export function fmtDay(iso: string | null | undefined): string {
   if (!iso) return "";

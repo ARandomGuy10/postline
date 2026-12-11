@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { AccentPicker, AngleDial, Icon, SceneTiles, Segmented, SettingGroup, Tabs, tabPanelProps, type Tab } from "../components/ui";
 import { ProjectsSection } from "./settings/ProjectsSection";
+import { WorkspaceSection } from "./settings/WorkspaceSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { AgentsSection } from "./settings/AgentsSection";
 import { MediaSection } from "./settings/MediaSection";
@@ -23,7 +24,7 @@ const TABS: readonly Tab<TabId>[] = [
   { id: "agents", label: "Agents", icon: "bot" },
 ];
 // Old links point at a section (#scheduler, #ai, #projects); each lives on one tab.
-const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", media: "media", agents: "agents" };
+const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", workspace: "projects", media: "media", agents: "agents" };
 
 const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
 
@@ -124,7 +125,7 @@ export function Settings() {
       <Tabs label="Settings" tabs={TABS} value={tab} onChange={pick} />
       <div className="pl-settings__panel" {...tabPanelProps(tab)}>
         {tab === "appearance" && <AppearanceTab a={a} />}
-        {tab === "projects" && <ProjectsSection />}
+        {tab === "projects" && <div className="pl-settings__stack"><WorkspaceSection /><ProjectsSection /></div>}
         {tab === "agents" && <AgentsSection />}
         {tab === "media" && <MediaSection />}
         {tab === "connections" && (

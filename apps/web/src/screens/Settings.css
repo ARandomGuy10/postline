@@ -82,3 +82,4 @@
   .pl-agents__meta { grid-column: 1; grid-row: 2; }
   .pl-agents__row > :last-child { grid-row: 1 / span 2; grid-column: 2; }
 }
+.pl-settings__stack { display: grid; gap: var(--space-5); }

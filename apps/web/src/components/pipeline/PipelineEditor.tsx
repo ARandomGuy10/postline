@@ -6,7 +6,7 @@ import {
 } from "@postline/shared";
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
 import { api, ApiError, type Project } from "../../lib/api";
-import { DISPLAY_TZ, fmtDayTime } from "../../lib/format";
+import { displayTz, fmtDayTime, tzCity } from "../../lib/format";
 import { useConfig, useDeletePipeline, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
 import { NewPipelineSheet } from "./PipelineSwitcher";
 import { StepTools } from "./StepTools";
@@ -113,7 +113,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
       { id: project.id, pipeline: p, scoreThreshold: bar },
       {
         onSuccess: () => {
-          const next = p.schedule.enabled ? nextRun(p, new Date(), DISPLAY_TZ) : null;
+          const next = p.schedule.enabled ? nextRun(p, new Date(), displayTz()) : null;
           toast(next ? `Saved. Next run ${fmtDayTime(next.toISOString())}` : "Saved");
         },
         onError: (e) => toast(e.message, { error: true }),
@@ -392,7 +392,7 @@ function TriggerPanel({ p, setP, engine }: { p: Pipeline; setP: (p: Pipeline) =>
   const sched = p.schedule;
   const setSched = (s: Partial<Pipeline["schedule"]>) => setP({ ...p, schedule: { ...sched, ...s } });
   const toggleDay = (d: Weekday) => setSched({ days: sched.days.includes(d) ? sched.days.filter((x) => x !== d) : WEEKDAYS.filter((x) => x === d || sched.days.includes(x)) });
-  const next = sched.enabled ? nextRun(p, new Date(), DISPLAY_TZ) : null;
+  const next = sched.enabled ? nextRun(p, new Date(), displayTz()) : null;
   return (
     <>
       <PanelHead icon="zap" title="Starts" sub="When this pipeline runs on its own" />
@@ -405,7 +405,7 @@ function TriggerPanel({ p, setP, engine }: { p: Pipeline; setP: (p: Pipeline) =>
             <Field label="Days">
               <div className="pl-insp__chips">{WEEKDAYS.map((d) => <Chip key={d} pressed={sched.days.includes(d)} onClick={() => toggleDay(d)}>{DAY[d]}</Chip>)}</div>
             </Field>
-            <Field label={`At, ${DISPLAY_TZ.split("/")[1]?.replace("_", " ") ?? DISPLAY_TZ} time`} htmlFor="pe-hour">
+            <Field label={`At, ${tzCity()} time`} htmlFor="pe-hour">
               <Select id="pe-hour" label="Time" value={sched.hour} onChange={(hour) => setSched({ hour })} options={HOURS} />
             </Field>
             {next && <p className="pl-insp__note">Next run {fmtDayTime(next.toISOString())}</p>}
