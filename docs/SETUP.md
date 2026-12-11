@@ -29,7 +29,7 @@ npx wrangler d1 create postline
 Copy `apps/api/wrangler.jsonc` over `apps/api/wrangler.live.jsonc` (the file in the repo holds another install's ids) and in the copy:
 
 - set `database_id` to the id the command printed;
-- set `DISPLAY_TZ` to your time zone, for example `Europe/London` (posting slots and schedules use it);
+- optionally set `DISPLAY_TZ` to your time zone, for example `Europe/London`. It is only the starting value: setup takes your device's zone, and Settings > Projects > Workspace changes it;
 - set `SCHEDULER` to `buffer` or `postiz` (you can change the scheduler in the app later; for self-hosted Postiz also set `SCHEDULER_URL`).
 
 ## 3. Set the secrets

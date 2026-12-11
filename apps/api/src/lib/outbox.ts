@@ -1,6 +1,7 @@
 import type { Env } from "../env";
 import { getPost, postsInScheduler, scheduledPerChannel, sendablePosts, setSendError, transition, type Sendable } from "../db/posts";
 import { getSetting, workspacesWith } from "../db/settings";
+import { insertMetrics, postsDueForMetrics } from "../db/metrics";
 import { schedulerFor, type Scheduler } from "../scheduler";
 import { K, queueLimitFor } from "./config";
 import { ApiError, notFound } from "./errors";
@@ -9,8 +10,13 @@ import { ApiError, notFound } from "./errors";
 // and posts the scheduler has sent are marked posted. Only the hourly cron runs
 // it, only for workspaces that switched "Send approved posts" on, and only
 // through transition() as the system actor. Nothing here can approve a post.
+// Last, it reads how sent posts did (+24h, +72h, +7d): read-only calls, at most
+// METRICS_PER_HOUR a workspace, so the cron stays inside the free plan's
+// 50 outside calls per run.
 
-export interface OutboxResult { sent: number; failed: number; posted: number; waiting: number }
+export interface OutboxResult { sent: number; failed: number; posted: number; waiting: number; metrics: number }
+
+export const METRICS_PER_HOUR = 10;
 
 /** Most sends per hour, so one cron stays well inside the Worker's CPU limit. */
 export const SENDS_PER_RUN = 20;
@@ -33,8 +39,8 @@ export function pickForQueue(posts: Sendable[], inQueue: Map<string, number>, li
   return { send, waiting };
 }
 
-export async function runOutbox(env: Env, ws: string, scheduler: Scheduler): Promise<OutboxResult> {
-  const out: OutboxResult = { sent: 0, failed: 0, posted: 0, waiting: 0 };
+export async function runOutbox(env: Env, ws: string, scheduler: Scheduler, now = new Date()): Promise<OutboxResult> {
+  const out: OutboxResult = { sent: 0, failed: 0, posted: 0, waiting: 0, metrics: 0 };
   // Check what went out first, so posts that left the queue free their slot this hour.
   for (const p of await postsInScheduler(env.DB, ws)) {
     try {
@@ -66,7 +72,24 @@ export async function runOutbox(env: Env, ws: string, scheduler: Scheduler): Pro
       console.log(JSON.stringify({ event: "outbox_send_failed", post: p.id, reason }));
     }
   }
+  out.metrics = await readMetrics(env, ws, scheduler, now);
   return out;
+}
+
+/** Reads the numbers of posts whose next checkpoint has passed. A post without numbers yet is tried next hour. */
+export async function readMetrics(env: Env, ws: string, scheduler: Scheduler, now = new Date()): Promise<number> {
+  let read = 0;
+  for (const p of await postsDueForMetrics(env.DB, ws, now, METRICS_PER_HOUR)) {
+    try {
+      const m = await scheduler.metrics(p.scheduler_post_id);
+      if (!m) continue;
+      await insertMetrics(env.DB, ws, p.id, m, now.toISOString());
+      read++;
+    } catch (err) {
+      console.log(JSON.stringify({ event: "outbox_metrics_failed", post: p.id, reason: err instanceof Error ? err.message : String(err) }));
+    }
+  }
+  return read;
 }
 
 /** Every workspace with sending switched on. */
@@ -75,7 +98,7 @@ export async function runOutboxes(env: Env, fetcher: typeof fetch = fetch): Prom
     const scheduler = await schedulerFor(env, ws, fetcher);
     if (!scheduler) continue;
     const r = await runOutbox(env, ws, scheduler);
-    if (r.sent || r.failed || r.posted) console.log(JSON.stringify({ event: "outbox", workspace: ws, ...r }));
+    if (r.sent || r.failed || r.posted || r.metrics) console.log(JSON.stringify({ event: "outbox", workspace: ws, ...r }));
   }
 }
 

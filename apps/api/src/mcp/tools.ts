@@ -48,7 +48,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_setup_status",
     title: "Setup status",
-    description: "Which setup steps are done (project, accounts, scheduler, AI engine) and the workspace name.",
+    description: "Which setup steps are done (project, accounts, scheduler, AI engine), the workspace name and its time zone.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/setup"),
@@ -70,11 +70,30 @@ export const TOOLS: Tool[] = [
     run: (a, api) => api("GET", `/api/studio${qs({ project: a.project })}`),
   },
   {
+    name: "get_metrics",
+    title: "Metrics",
+    description: "How posted posts did, read from the scheduler about 24 hours, 3 days and 7 days after they went out: totals (posts, impressions, engagements, engagement rate) and one row per post with its latest numbers, format, score and pipeline. Read only.",
+    input: z.object({
+      project: projectOrAll,
+      from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("First day posted, YYYY-MM-DD"),
+      to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().describe("Last day posted, YYYY-MM-DD"),
+    }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/metrics${qs({ project: a.project ?? "all", from: a.from, to: a.to })}`),
+  },
+  {
     name: "rename_workspace",
     title: "Rename workspace",
     description: "Renames the workspace.",
     input: z.object({ name: z.string().min(1).max(80) }),
     run: (a, api) => api("PATCH", "/api/workspace", { name: a.name }),
+  },
+  {
+    name: "set_time_zone",
+    title: "Set time zone",
+    description: "Sets the workspace's time zone (an IANA name like Europe/London or America/New_York). Pipeline schedules, Today and the calendar use it. get_setup_status shows the current one.",
+    input: z.object({ timeZone: z.string().min(1).max(64) }),
+    run: (a, api) => api("PATCH", "/api/workspace", { timeZone: a.timeZone }),
   },
   {
     name: "complete_setup",
@@ -330,7 +349,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_post",
     title: "Get post",
-    description: "One post with its research, score breakdown, review note, stage history, files, and needsMedia (true when an image, video or carousel post has no file, so it won't be sent).",
+    description: "One post with its research, score breakdown, review note, stage history, files, needsMedia (true when an image, video or carousel post has no file, so it won't be sent) and, once it is posted, every metrics read from the scheduler.",
     input: z.object({ postId: z.string().min(1) }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/posts/${enc(String(a.postId))}`),

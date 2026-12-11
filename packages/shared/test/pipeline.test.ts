@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { compilePlan, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
 import { pipelineChanges } from "../src/pipeline-history";
 import { STEP_INFO } from "../src/pipeline";
 
@@ -183,5 +183,14 @@ describe("product facts in briefs", () => {
   it("draft and fact check steps point at rules.facts", () => {
     expect(defaultStepBrief(step("draft", "d"), 70)).toContain("rules.facts");
     expect(defaultStepBrief(step("facts", "f"), 70)).toContain("rules.facts");
+  });
+});
+
+describe("isTimeZone", () => {
+  it("knows IANA names and refuses the rest", () => {
+    expect(isTimeZone("Europe/London")).toBe(true);
+    expect(isTimeZone("UTC")).toBe(true);
+    expect(isTimeZone("Mars/Olympus")).toBe(false);
+    expect(isTimeZone("")).toBe(false);
   });
 });

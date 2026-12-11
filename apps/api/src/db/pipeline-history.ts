@@ -1,6 +1,6 @@
 import { PIPELINE_HISTORY_MAX, ulid, type Pipeline, type PipelineVersionAction } from "@postline/shared";
 
-// Pipeline history (migration 0015): the last PIPELINE_HISTORY_MAX saves of each
+// Pipeline history (migration 0016): the last PIPELINE_HISTORY_MAX saves of each
 // pipeline, written in the same batch as the save itself.
 
 export interface PipelineVersionRow {

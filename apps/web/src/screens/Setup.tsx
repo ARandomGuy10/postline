@@ -62,7 +62,8 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
   const [projectId, setProjectId] = useState<string | null>(null);
   const [matching, setMatching] = useState(false);
   const current = projectId ? projects.data?.find((p) => p.id === projectId) : projects.data?.at(-1);
-  const rename = useSetupMutation(api.renameWorkspace);
+  // Naming the workspace also takes this device's time zone; Settings > Projects > Workspace changes it.
+  const rename = useSetupMutation((name: string) => api.updateWorkspace({ name, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone || undefined }));
   const create = useSetupMutation(api.createProject);
   const finish = useSetupMutation(api.completeSetup);
   const back = (s: Step) => <Button variant="ghost" onClick={() => setStep(s)}>Back</Button>;

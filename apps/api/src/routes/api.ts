@@ -19,6 +19,7 @@ import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 import { addMediaFromRequest, addMediaFromUrl, mediaUsage, removeMediaById } from "../lib/media";
 import { getMedia, listPostMedia } from "../db/media";
+import { latestMetrics, metricsForPost, metricsReport } from "../db/metrics";
 
 // Routes for the owner's browser, and for the owner's agents (agent tokens, /mcp)
 // with fewer rights: an agent can't approve or schedule (see AGENT_FORBIDDEN).
@@ -187,8 +188,11 @@ const listQuery = z.object({
 
 api.get("/posts", async (c) => {
   const q = parse(listQuery, c.req.query());
-  const { posts, total } = await listPosts(c.env.DB, c.get("workspaceId"), { project: q.project, stages: q.stage, q: q.q, page: q.page, pageSize: q.pageSize });
-  return c.json({ posts, total, page: q.page, pageSize: q.pageSize });
+  const ws = c.get("workspaceId");
+  const { posts, total } = await listPosts(c.env.DB, ws, { project: q.project, stages: q.stage, q: q.q, page: q.page, pageSize: q.pageSize });
+  // Posted posts carry their latest numbers from the scheduler.
+  const latest = await latestMetrics(c.env.DB, ws, posts.filter((p) => p.stage === "posted").map((p) => p.id));
+  return c.json({ posts: posts.map((p) => (p.stage === "posted" ? { ...p, metrics: latest.get(p.id) ?? null } : p)), total, page: q.page, pageSize: q.pageSize });
 });
 
 api.get("/posts/:id", async (c) => {
@@ -197,7 +201,23 @@ api.get("/posts/:id", async (c) => {
   if (!detail) throw notFound("Post");
   // An image, video or carousel post with no file never goes to the scheduler: say so.
   const needs = needsMedia((detail.post as { format: string }).format, detail.media.length);
-  return c.json({ ...detail, needsMedia: needs, notes: await notesForPost(c.env.DB, ws, c.req.param("id")) });
+  return c.json({ ...detail, needsMedia: needs, notes: await notesForPost(c.env.DB, ws, c.req.param("id")), metrics: await metricsForPost(c.env.DB, ws, c.req.param("id")) });
+});
+
+const day = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/, "Use YYYY-MM-DD");
+const metricsQuery = z.object({
+  project: z.string().optional(),
+  from: day.optional(),
+  to: day.optional(),
+  limit: z.coerce.number().int().min(1).max(500).optional(),
+});
+
+// How posted posts did: totals and one row per post with its latest numbers. Read only.
+api.get("/metrics", async (c) => {
+  const q = parse(metricsQuery, c.req.query());
+  const ws = c.get("workspaceId");
+  const project = q.project && q.project !== "all" ? await projectBy(c.env.DB, ws, q.project) : null;
+  return c.json(await metricsReport(c.env.DB, ws, { projectId: project?.id, from: q.from, to: q.to, limit: q.limit }));
 });
 
 // A post written by hand, by the owner or their agent: lands at draft (default)

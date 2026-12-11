@@ -1,4 +1,4 @@
-import type { RemoteStatus, ScheduleInput, Scheduler, SchedulerChannel } from "./types";
+import type { PostMetrics, RemoteStatus, ScheduleInput, Scheduler, SchedulerChannel } from "./types";
 import { schedulerError, toPlatform } from "./errors";
 
 // Postiz public API. Docs: https://docs.postiz.com/public-api/introduction
@@ -80,4 +80,10 @@ export class PostizScheduler implements Scheduler {
   async unschedule(id: string): Promise<void> {
     await this.call("DELETE", `/posts/${encodeURIComponent(id)}`);
   }
+
+  /** Postiz's public API has no per-post analytics we have verified yet. */
+  async metrics(_id: string): Promise<PostMetrics | null> {
+    return null;
+  }
 }
+

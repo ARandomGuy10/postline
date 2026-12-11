@@ -1,0 +1,7 @@
+.pl-metrics { display: grid; gap: var(--space-3); font-size: var(--text-sm); }
+.pl-metrics__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: var(--space-3); }
+.pl-metrics__grid dt { color: var(--text-sub); font-size: var(--text-xs); }
+.pl-metrics__grid dd { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.pl-metrics__reads { display: grid; gap: var(--space-1); color: var(--text-sub); }
+.pl-metrics__reads time { color: var(--text-faint); margin-right: var(--space-2); }
+.pl-metrics__when, .pl-metrics__empty { color: var(--text-faint); }
