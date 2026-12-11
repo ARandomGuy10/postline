@@ -3,7 +3,9 @@ import { runPayload } from "./lib/pipeline-run";
 import { runOutboxes } from "./lib/outbox";
 import type { Env } from "./env";
 import { daysCovered, projectBy, scheduledProjects } from "./db/projects";
-import { createRunSince, startRun, timeOutStaleRuns } from "./db/runs";
+import { createRunSince, logSkippedRun, startRun, timeOutStaleRuns } from "./db/runs";
+import { fallbackReady, publicConfig, type PublicConfig } from "./lib/config";
+import { RUNNER_GONE_MS, runnerAway } from "./lib/runner-health";
 import { pruneOAuth } from "./db/oauth";
 import { pruneMedia } from "./lib/media";
 
@@ -21,8 +23,25 @@ export async function cron(env: Env, now = new Date()): Promise<void> {
   if (pruned) console.log(JSON.stringify({ event: "media_pruned", count: pruned }));
 }
 
+/**
+ * Where a scheduled run of this workspace goes. With the local engine and a
+ * runner not seen for a day, a queued run would only time out 2 hours later:
+ * hand it to routines when the owner allowed that, otherwise skip it.
+ */
+type Route = { engine?: "routines" } | { skip: string };
+function routeFor(config: PublicConfig, now: Date, tz: string): Route {
+  if (config.ai.engine !== "local" || !runnerAway(config.ai.localSeen, now.getTime(), RUNNER_GONE_MS)) return {};
+  if (fallbackReady(config)) return { engine: "routines" };
+  const seen = config.ai.localSeen ? `since ${seenDay(config.ai.localSeen, tz)}` : "yet";
+  return { skip: `Skipped: the runner on your computer hasn't checked in ${seen}. Start the runner, or switch engine in Settings` };
+}
+
+/** "7 Dec" in the display timezone. */
+export const seenDay = (iso: string, tz: string) => new Intl.DateTimeFormat("en-GB", { timeZone: tz, day: "numeric", month: "short" }).format(Date.parse(iso));
+
 export async function startScheduledRuns(env: Env, now = new Date()): Promise<number> {
   let started = 0;
+  const routes = new Map<string, Route>();
   for (const p of await scheduledProjects(env.DB)) {
     for (const pipeline of readPipelines(p.pipeline_json)) {
       const due = pipeline.schedule.enabled && isDue(pipeline, now, env.DISPLAY_TZ || "UTC");
@@ -30,6 +49,15 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
       if (!due && !low) continue;
       // A top-up runs at most twice a day, so an empty calendar doesn't start a run every hour.
       if (!due && (await createRunSince(env.DB, p.id, pipeline.id, new Date(now.getTime() - 12 * 60 * 60 * 1000)))) continue;
+      if (!routes.has(p.workspace_id)) routes.set(p.workspace_id, routeFor(await publicConfig(env, p.workspace_id), now, env.DISPLAY_TZ || "UTC"));
+      const route = routes.get(p.workspace_id)!;
+      if ("skip" in route) {
+        // Logged once per due hour, even if the cron runs twice.
+        if (await createRunSince(env.DB, p.id, pipeline.id, new Date(now.getTime() - 60 * 60 * 1000))) continue;
+        await logSkippedRun(env.DB, p.workspace_id, p.id, pipeline.id, route.skip, now);
+        console.log(JSON.stringify({ event: "scheduled_run_skipped", project: p.id, pipeline: pipeline.id, pipelineName: pipeline.name, reason: "runner_offline" }));
+        continue;
+      }
       try {
         // startRun refuses (409) while a run of this pipeline is still going, so a retry of the cron can't double up.
         await startRun(env, {
@@ -37,6 +65,7 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
           projectId: p.id,
           kind: "create",
           requestedBy: "schedule",
+          ...route,
           payload: await runPayload(env.DB, p.workspace_id, await projectBy(env.DB, p.workspace_id, p.id), { pipelineId: pipeline.id }),
         });
         started++;

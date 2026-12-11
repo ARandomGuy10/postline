@@ -29,7 +29,7 @@ const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
  */
 export async function startRun(
   env: Env,
-  input: { workspaceId: string; projectId: string | null; kind: RoutineKind; requestedBy: string; payload: Record<string, unknown> },
+  input: { workspaceId: string; projectId: string | null; kind: RoutineKind; requestedBy: string; payload: Record<string, unknown>; engine?: "routines" },
   client = new RoutineClient(env),
   complete?: Complete,
 ): Promise<RunRow> {
@@ -41,7 +41,8 @@ export async function startRun(
     .bind(input.workspaceId, input.kind, input.projectId, typeof input.payload.pipelineId === "string" ? input.payload.pipelineId : null, since)
     .first();
   if (active) throw new ApiError(409, "run_active", "A run like this is already going. Wait for it to finish");
-  const engineName = await getSetting(env.DB, input.workspaceId, K.aiEngine);
+  // The cron passes engine "routines" when the owner's computer is offline and the fallback is on.
+  const engineName = input.engine ?? (await getSetting(env.DB, input.workspaceId, K.aiEngine));
   const engine = engineName === "anthropic";
   const local = engineName === "local";
   if ((engine || local) && input.kind === "weekly") throw new ApiError(400, "not_supported", "Weekly learnings run on Claude Code routines for now");
@@ -79,6 +80,43 @@ export async function listRuns(db: D1Database, ws: string, projectId?: string): 
     ? db.prepare("SELECT * FROM runs WHERE workspace_id = ? AND project_id = ? ORDER BY started_at DESC LIMIT 50").bind(ws, projectId)
     : db.prepare("SELECT * FROM runs WHERE workspace_id = ? ORDER BY started_at DESC LIMIT 50").bind(ws);
   return (await stmt.all<RunRow>()).results;
+}
+
+/**
+ * Cron: a scheduled run that wasn't queued because nothing could run it (the
+ * runner on the owner's computer is offline). Stored as a failed run marked
+ * `skipped`, so it shows in the run list, counts for the twice-a-day top-up
+ * limit and can be retried, while Today folds it into "Runs can't start".
+ */
+export async function logSkippedRun(db: D1Database, ws: string, projectId: string, pipelineId: string, reason: string, now = new Date()): Promise<RunRow> {
+  const id = ulid();
+  const at = now.toISOString();
+  const input = JSON.stringify({ kind: "create", projectId, pipelineId, runId: id, skipped: true });
+  await db
+    .prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at, finished_at, error) VALUES (?, ?, ?, 'create', 'failed', 'schedule', ?, ?, ?, ?)")
+    .bind(id, ws, projectId, input, at, at, reason.slice(0, 500))
+    .run();
+  return (await getRun(db, ws, id))!;
+}
+
+export interface RunnerQueue { waiting: number; skipped: { project_id: string; pipeline_id: string | null; started_at: string } | null }
+
+/** For Today: runs queued for the owner's computer, and the latest scheduled run skipped because it was offline (last 2 days). */
+export async function runnerQueue(db: D1Database, ws: string, projectIds: string[], now = Date.now()): Promise<RunnerQueue> {
+  if (!projectIds.length) return { waiting: 0, skipped: null };
+  const marks = projectIds.map(() => "?").join(",");
+  const [waiting, skipped] = await db.batch([
+    db.prepare(`SELECT COUNT(*) AS n FROM runs WHERE workspace_id = ? AND project_id IN (${marks}) AND status = 'requested' AND json_extract(input_json, '$.engine') = 'local'`).bind(ws, ...projectIds),
+    db.prepare(
+      `SELECT project_id, json_extract(input_json, '$.pipelineId') AS pipeline_id, started_at FROM runs
+       WHERE workspace_id = ? AND project_id IN (${marks}) AND status = 'failed' AND json_extract(input_json, '$.skipped') = 1 AND started_at > ?
+       ORDER BY started_at DESC LIMIT 1`,
+    ).bind(ws, ...projectIds, new Date(now - 2 * 86_400_000).toISOString()),
+  ]);
+  return {
+    waiting: (waiting!.results[0] as { n: number } | undefined)?.n ?? 0,
+    skipped: (skipped!.results[0] as RunnerQueue["skipped"] | undefined) ?? null,
+  };
 }
 
 /** A run a routine started on its own schedule (no row was created for it). */

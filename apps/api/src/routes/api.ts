@@ -1,20 +1,22 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
+import { aiEngineOf } from "../lib/config";
 import { schedulerFor } from "../scheduler";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
-import { editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
-import { accountInProject, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
+import { createPost, editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
+import { checksFor } from "../lib/post-checks";
+import { accountInProject, accountPlatform, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
 import { addNote, deleteNote, getNote, listNotes, notesForPost, updateNote } from "../db/notes";
 import { addSkill, countSkills, deleteSkill, getSkill, listSkills, skillLookup, updateSkill } from "../db/skills";
 import { fetchSkillText } from "../lib/skill-import";
 import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
-import { attachMedia, mediaUsage, readUpload, removeMediaById } from "../lib/media";
+import { addMediaFromRequest, addMediaFromUrl, mediaUsage, removeMediaById } from "../lib/media";
 import { getMedia, listPostMedia } from "../db/media";
 import { latestMetrics, metricsForPost, metricsReport } from "../db/metrics";
 
@@ -99,7 +101,7 @@ async function pipelineOut(db: D1Database, ws: string, project: Awaited<ReturnTy
   const pipeline = readPipeline(project.pipeline_json, pipelineId);
   const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
   const problems = rules.success ? pipelineProblems(pipeline, rules.data, (await skillLookup(db, ws)).has) : [];
-  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems, warnings: pipelineWarnings(pipeline) };
+  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems, warnings: pipelineWarnings(pipeline, await aiEngineOf(db, ws)) };
 }
 
 // Checks a pipeline without saving it: schema errors, then what would stop a run
@@ -116,7 +118,7 @@ api.post("/pipeline/validate", async (c) => {
     themes = rules.success ? rules.data.themes : [];
   }
   const problems = pipelineProblems(parsed.data, { themes }, (await skillLookup(c.env.DB, c.get("workspaceId"))).has);
-  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data), pipeline: parsed.data });
+  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data, await aiEngineOf(c.env.DB, c.get("workspaceId"))), pipeline: parsed.data });
 });
 
 const listQuery = z.object({
@@ -141,7 +143,9 @@ api.get("/posts/:id", async (c) => {
   const ws = c.get("workspaceId");
   const detail = await postDetail(c.env.DB, ws, c.req.param("id"));
   if (!detail) throw notFound("Post");
-  return c.json({ ...detail, notes: await notesForPost(c.env.DB, ws, c.req.param("id")), metrics: await metricsForPost(c.env.DB, ws, c.req.param("id")) });
+  // An image, video or carousel post with no file never goes to the scheduler: say so.
+  const needs = needsMedia((detail.post as { format: string }).format, detail.media.length);
+  return c.json({ ...detail, needsMedia: needs, notes: await notesForPost(c.env.DB, ws, c.req.param("id")), metrics: await metricsForPost(c.env.DB, ws, c.req.param("id")) });
 });
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/, "Use YYYY-MM-DD");
@@ -158,6 +162,61 @@ api.get("/metrics", async (c) => {
   const ws = c.get("workspaceId");
   const project = q.project && q.project !== "all" ? await projectBy(c.env.DB, ws, q.project) : null;
   return c.json(await metricsReport(c.env.DB, ws, { projectId: project?.id, from: q.from, to: q.to, limit: q.limit }));
+});
+
+// A post written by hand, by the owner or their agent: lands at draft (default)
+// or review, never further, so approving stays a tap in the app. Gets the same
+// free checks (guardrails, slop) a pipeline's draft shows in Review.
+const newPostBody = z.object({
+  projectId: z.string().min(1).max(60),
+  accountId: z.string().min(1).max(60),
+  format: z.enum(FORMATS),
+  body: plainText(10_000).pipe(z.string().min(1, "Write the post first")),
+  hook: plainText(300).optional(),
+  thread: z.array(plainText(1000)).max(25).optional(),
+  altText: plainText(1000).optional(),
+  notes: plainText(2000).optional(),
+  sources: z.array(z.object({ title: plainText(200), url: z.url().max(2000) })).max(10).optional(),
+  mediaUrls: z.array(z.url().max(2000)).max(10).optional(),
+  stage: z.enum(["draft", "review"]).default("draft"),
+});
+
+api.post("/posts", async (c) => {
+  const body = parse(newPostBody, await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, body.projectId);
+  const platform = await accountPlatform(c.env.DB, ws, body.accountId, project.id);
+  if (!platform) throw new ApiError(400, "invalid_input", "That account isn't one of this project's accounts");
+  const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
+  const max = rules.success && (PLATFORMS as readonly string[]).includes(platform) ? rules.data.platforms[platform as (typeof PLATFORMS)[number]].maxChars : undefined;
+  if (max && body.body.length > max) throw new ApiError(400, "too_long", `The post is ${body.body.length} characters; this account's limit is ${max}`);
+  const checks = checksFor(project.rules_json, platform, body.body, body.thread);
+  const research = body.notes || body.sources?.length ? { notes: body.notes ?? null, sources: body.sources ?? [] } : null;
+  const via = viaOf(c);
+  const post = await createPost(
+    c.env.DB,
+    {
+      workspaceId: ws, projectId: project.id, accountId: body.accountId, stage: body.stage, format: body.format,
+      hook: body.hook ?? body.body.split("\n")[0]!.slice(0, 300), body: body.body,
+      threadJson: body.thread?.length ? JSON.stringify(body.thread) : null, altText: body.altText ?? null,
+      researchJson: research ? JSON.stringify(research) : null, checksJson: checks ? JSON.stringify(checks) : null,
+    },
+    "me",
+    via,
+  );
+  // Files go on after the post exists. One that fails is reported, and the post
+  // then shows "Needs media" until a file is added, so nothing is lost silently.
+  const origin = new URL(c.req.url).origin;
+  const media = [];
+  const mediaErrors: { url: string; error: string }[] = [];
+  for (const url of body.mediaUrls ?? []) {
+    try {
+      media.push(await addMediaFromUrl(c.env, ws, post.id, url, via ?? "me", origin));
+    } catch (e) {
+      mediaErrors.push({ url, error: e instanceof Error ? e.message : "Couldn't add the file" });
+    }
+  }
+  return c.json({ post, media, checks, ...(mediaErrors.length ? { mediaErrors } : {}) }, 201);
 });
 
 const transitionBody = z.object({
@@ -203,12 +262,23 @@ api.patch("/posts/:id", async (c) => {
   if (body.accountId && !(await accountInProject(c.env.DB, ws, body.accountId, current.project_id))) {
     throw new ApiError(400, "invalid_input", "That account belongs to another project");
   }
+  // Text or account changed: run the free checks again on what will be sent.
+  let checksJson: string | undefined;
+  if (body.body !== undefined || body.thread !== undefined || body.accountId !== undefined) {
+    const project = await projectBy(c.env.DB, ws, current.project_id).catch(() => null);
+    const accountId = body.accountId === undefined ? current.account_id : body.accountId;
+    const platform = accountId ? await accountPlatform(c.env.DB, ws, accountId, current.project_id) : null;
+    const thread = body.thread ?? (current.thread_json ? (JSON.parse(current.thread_json) as string[]) : []);
+    const checks = project && checksFor(project.rules_json, platform, body.body ?? current.body, thread);
+    checksJson = checks ? JSON.stringify(checks) : undefined;
+  }
   const post = await editPost(c.env.DB, ws, id, body.version, {
     hook: body.hook,
     body: body.body,
     altText: body.altText,
     accountId: body.accountId,
     threadJson: body.thread ? JSON.stringify(body.thread) : undefined,
+    checksJson,
   });
   return c.json({ post });
 });
@@ -414,7 +484,7 @@ api.get("/posts/:id/media", async (c) => {
 
 api.post("/posts/:id/media", async (c) => {
   const post = await editableForMedia(c, c.req.param("id"));
-  const media = await attachMedia(c.env, c.get("workspaceId"), post.id, await readUpload(c.req.raw), viaOf(c) ?? "me", new URL(c.req.url).origin);
+  const media = await addMediaFromRequest(c.env, c.get("workspaceId"), post.id, c.req.raw, viaOf(c) ?? "me", new URL(c.req.url).origin);
   return c.json({ media }, 201);
 });
 

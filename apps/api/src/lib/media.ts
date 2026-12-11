@@ -119,7 +119,7 @@ export function uploadFromBase64(data: string, mime: string): Upload {
 }
 
 export async function removeMedia(env: Env, m: MediaRow): Promise<void> {
-  if (env.MEDIA) await mediaStoreFor(env)!.delete(m.r2_key); // free in R2
+  if (env.MEDIA && m.r2_key) await mediaStoreFor(env)!.delete(m.r2_key); // free in R2; a linked file has no key
   await deleteMediaRow(env.DB, m);
 }
 
@@ -141,7 +141,7 @@ export async function serveMedia(env: Env, req: Request, id: string, token: stri
   if (hit) return hit;
   const m = await mediaByToken(env.DB, id, token);
   const s = mediaStoreFor(env);
-  if (!m || !m.workspace_id || !s) return new Response("Not found", { status: 404 });
+  if (!m || !m.workspace_id || !m.r2_key || !s) return new Response("Not found", { status: 404 });
   const caps = mediaLimits(await stopAtFor(env.DB, m.workspace_id));
   if (!(await reserveRead(env.DB, m.workspace_id, caps.classB))) {
     return new Response("Media reads paused: this month's free-tier limit is reached", { status: 503, headers: { "retry-after": "86400" } });
@@ -188,8 +188,61 @@ export async function pruneMedia(env: Env, now = new Date()): Promise<number> {
   return stale.length;
 }
 
+/** What an upload request carries: the file itself, or a public address to fetch it from. */
+export type UploadRequest = Upload | { url: string; width?: number; height?: number; durationS?: number };
+
+/**
+ * Adds a file to a post from an upload request: raw bytes, base64, or a public
+ * https url. A url goes through addMediaFromUrl, so it works with storage off.
+ */
+export async function addMediaFromRequest(env: Env, ws: string, postId: string, req: Request, addedBy: string, origin: string): Promise<MediaRow> {
+  const up = await readUpload(req);
+  if ("url" in up) return addMediaFromUrl(env, ws, postId, up.url, addedBy, origin, up);
+  return attachMedia(env, ws, postId, up, addedBy, origin);
+}
+
+/**
+ * Adds a file from a public https url. With media storage on, Postline keeps its
+ * own copy (under the free-tier guard). With it off, the post links to the url
+ * itself, so the scheduler fetches it from there: it must stay up until posted.
+ */
+export async function addMediaFromUrl(env: Env, ws: string, postId: string, url: string, addedBy: string, origin: string, dims: { width?: number; height?: number; durationS?: number } = {}): Promise<MediaRow> {
+  if (mediaStoreFor(env)) {
+    let up: Upload;
+    try { up = await uploadFromUrl(url); } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError(400, "invalid_input", "url is not a valid https URL"); }
+    return attachMedia(env, ws, postId, { ...up, ...dims }, addedBy, origin);
+  }
+  return linkMedia(env.DB, ws, postId, url, addedBy, dims);
+}
+
+/** Records a file that stays at its own public address (no copy, no storage used). Checks it serves an image or video first. */
+export async function linkMedia(db: D1Database, ws: string, postId: string, url: string, addedBy: string, dims: { width?: number; height?: number; durationS?: number } = {}): Promise<MediaRow> {
+  let u: URL;
+  try { u = new URL(url); } catch { throw new ApiError(400, "invalid_input", "url is not a valid https URL"); }
+  if (u.protocol !== "https:") throw new ApiError(400, "invalid_input", "The file URL must start with https://");
+  if ((await countPostMedia(db, ws, postId)) >= MAX_FILES_PER_POST) {
+    throw new ApiError(409, "too_many_files", `A post can have up to ${MAX_FILES_PER_POST} files`);
+  }
+  const mime = await probeMime(u.toString());
+  if (!mediaKind(mime)) throw new ApiError(415, "unsupported_media", `That URL serves ${mime || "an unknown type"}, not an image or video`);
+  // No R2 key and no bytes: nothing to delete later and nothing counted against the free tier.
+  return insertMedia(db, { ...mediaIds(ws), key: "" }, { workspaceId: ws, postId, mime, bytes: 0, ...dims, addedBy }, u.toString());
+}
+
+/** The content type a url serves, asking with HEAD and falling back to GET (some hosts refuse HEAD) without reading the body. */
+async function probeMime(url: string): Promise<string> {
+  const type = (res: Response) => (res.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
+  let res = await fetch(url, { method: "HEAD", redirect: "follow" }).catch(() => null);
+  if (!res?.ok) {
+    res = await fetch(url, { redirect: "follow" }).catch(() => null);
+    await res?.body?.cancel().catch(() => undefined);
+  }
+  if (!res?.ok) throw new ApiError(502, "fetch_failed", `Couldn't reach the file (HTTP ${res?.status ?? "error"})`);
+  return type(res);
+}
+
 /** Reads an upload request: raw bytes (Content-Type + Content-Length), or JSON { url } / { data, mime }. */
-export async function readUpload(req: Request): Promise<Upload> {
+export async function readUpload(req: Request): Promise<UploadRequest> {
   const type = (req.headers.get("content-type") ?? "").split(";")[0]!.trim().toLowerCase();
   const q = new URL(req.url).searchParams;
   const num = (v: unknown) => {
@@ -200,11 +253,7 @@ export async function readUpload(req: Request): Promise<Upload> {
     const body = (await req.json().catch(() => null)) as Record<string, unknown> | null;
     if (!body || typeof body !== "object") throw new ApiError(400, "invalid_input", "Send JSON with url, or data and mime");
     const dims = { width: num(body.width), height: num(body.height), durationS: num(body.durationS) };
-    if (typeof body.url === "string" && body.url) {
-      let up: Upload;
-      try { up = await uploadFromUrl(body.url); } catch (e) { if (e instanceof ApiError) throw e; throw new ApiError(400, "invalid_input", "url is not a valid https URL"); }
-      return { ...up, ...dims };
-    }
+    if (typeof body.url === "string" && body.url) return { url: body.url, ...dims };
     if (typeof body.data === "string" && typeof body.mime === "string") return { ...uploadFromBase64(body.data, body.mime.toLowerCase()), ...dims };
     throw new ApiError(400, "invalid_input", "Send url, or data (base64) and mime");
   }

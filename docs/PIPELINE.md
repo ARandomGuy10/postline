@@ -38,10 +38,16 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
   with no themes in project settings, Watch accounts with no handles, From a
   link with no link, Your own step (`custom`) with no instructions, or a format mix that
   doesn't add up to the drafts per run.
-- Warnings don't stop a run. Today there is one: a check step that rewrites
+- Warnings don't stop a run. Today there are two: a check step that rewrites
   drafts (Guardrail check `rules`, Fact check `facts`, Slop check `slop`,
   Second opinion `critic`) placed after Score, since its fixes wouldn't be
-  scored. Every template puts these checks before Score. `POST /api/pipeline/validate`
+  scored (every template puts these checks before Score); and, when the
+  workspace's engine is the API key (`anthropic`), every step that searches or
+  reads the web (Web research, Trend scan, Watch accounts, From a link, Fact
+  check, or any step given the `search` or `read` tool): "Needs the computer or
+  routines engine". The API-key engine has no web search, so the run still works
+  but those steps get no fresh research. A warning, not a blocker, so switching
+  engine never stops scheduled runs. `POST /api/pipeline/validate`
   and `GET /api/projects/{id}/pipeline` return them as `warnings`, next to `problems`.
 - A test run (`count` smaller than the pipeline's drafts per run) scales the
   format mix by largest remainder, ties going to text: a 3 text / 3 image mix

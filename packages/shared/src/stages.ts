@@ -42,7 +42,9 @@ export interface Transition {
 
 export const TRANSITIONS: readonly Transition[] = [
   { from: null, to: "research", actors: ["routine"], label: "Create idea" },
-  { from: null, to: "draft", actors: ["routine"], label: "Create draft" },
+  { from: null, to: "draft", actors: ["routine", "me"], label: "Create draft" },
+  // A post written by hand (the owner, or their agent acting as me) can go straight to review, never further.
+  { from: null, to: "review", actors: ["me"], label: "Create for review" },
   { from: "research", to: "draft", actors: ["routine"], label: "Draft" },
   { from: "draft", to: "scored", actors: ["routine"], label: "Score" },
   { from: "scored", to: "review", actors: ["system", "me"], label: "Send to review" },

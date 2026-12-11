@@ -29,6 +29,8 @@ export const K = {
   localSeen: "local.lastSeen",
   /** The connectors and skills the runner found on the owner's computer (JSON, RunnerInventory). */
   localInventory: "local.inventory",
+  /** "routines" makes the cron fire the create routine when the runner on the owner's computer is offline. Off when absent. */
+  localFallback: "local.offlineFallback",
   /** Percent of R2's free tier media may use before uploads are refused (50, 75 or 90). */
   mediaStopAt: "media.stopAt",
 } as const;
@@ -41,6 +43,11 @@ function readInventory(json: string | undefined): RunnerInventory | null {
   } catch {
     return null;
   }
+}
+
+/** The workspace's AI engine, or null before setup. Pipeline warnings depend on it (an API key can't search the web). */
+export async function aiEngineOf(db: D1Database, ws: string): Promise<AiEngine | null> {
+  return (await getSetting(db, ws, K.aiEngine)) as AiEngine | null;
 }
 
 /** What the browser may see: choices and whether each key is set, never the keys. */
@@ -61,6 +68,7 @@ export async function publicConfig(env: Env, ws: string) {
       model: s[K.aiModel] ?? null,
       hasKey: has(K.aiKey),
       localSeen: s[K.localSeen] ?? null,
+      offlineFallback: s[K.localFallback] === "routines",
       inventory: readInventory(s[K.localInventory]),
       routines: Object.fromEntries(
         ROUTINE_KINDS.map((k) => [
@@ -86,6 +94,11 @@ export function aiReady(c: PublicConfig): boolean {
   if (c.ai.engine === "local") return true;
   if (c.ai.engine === "routines") return !!c.ai.routines.create.id && c.ai.routines.create.hasToken;
   return false;
+}
+
+/** The local engine may hand scheduled runs to routines while the computer is offline: switched on and the create routine is set up. */
+export function fallbackReady(c: PublicConfig): boolean {
+  return c.ai.engine === "local" && c.ai.offlineFallback && !!c.ai.routines.create.id && c.ai.routines.create.hasToken;
 }
 
 export async function putSecret(env: Env, ws: string, key: string, value: string): Promise<void> {

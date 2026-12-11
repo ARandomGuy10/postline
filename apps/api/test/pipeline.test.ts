@@ -19,6 +19,8 @@ describe("pipeline", () => {
     await env.DB.prepare("DELETE FROM runs").run();
     await env.DB.prepare("UPDATE projects SET pipeline_json = NULL WHERE id = ?").bind(NWT).run();
     await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'ai.engine', 'local', 0, ?)").bind(new Date().toISOString()).run();
+    // The runner checked in shortly before the Monday 08:30 cron, so scheduled runs are queued, not skipped.
+    await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'local.lastSeen', '2026-12-07T07:00:00.000Z', 0, ?)").bind(new Date().toISOString()).run();
   });
 
   it("saves the steps and the score bar, and lists them with the project", async () => {
@@ -27,6 +29,18 @@ describe("pipeline", () => {
     const p = projects.find((x) => x.id === NWT)!;
     expect(p.score_threshold).toBe(75);
     expect(p.pipeline).toEqual(pipeline);
+  });
+
+  it("warns, without blocking, that web steps need the computer or routines when the engine is an API key", async () => {
+    const check = async () => (await (await call("/api/pipeline/validate", { method: "POST", body: JSON.stringify({ pipeline }) })).json()) as { ok: boolean; warnings: { stepId: string; message: string }[] };
+    expect((await check()).warnings).toEqual([]);
+    await env.DB.prepare("UPDATE settings SET value = 'anthropic' WHERE workspace_id = 'default' AND key = 'ai.engine'").run();
+    const res = await check();
+    expect(res.ok).toBe(true);
+    const web = pipeline.steps.find((s) => s.type === "web")!;
+    expect(res.warnings).toContainEqual({ stepId: web.id, message: expect.stringContaining("computer or routines") });
+    const saved = (await (await save(pipeline)).json()) as { warnings: { stepId: string }[] };
+    expect(saved.warnings.map((w) => w.stepId)).toContain(web.id);
   });
 
   it("refuses a pipeline that puts schedule before your review", async () => {

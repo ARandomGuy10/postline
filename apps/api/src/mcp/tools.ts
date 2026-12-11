@@ -40,7 +40,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_today",
     title: "Today",
-    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, pipelines not ready, posts waiting), review count and the next scheduled posts. Start here.",
+    description: "The Today screen: how many days each channel is covered, what needs the owner (failed runs, runs that can't start because the owner's computer is offline, pipelines not ready, posts waiting, approved image or video posts with no file that won't be sent), review count and the next scheduled posts. Start here.",
     input: z.object({ project: projectOrAll }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/today${qs({ project: a.project ?? "all" })}`),
@@ -237,7 +237,7 @@ export const TOOLS: Tool[] = [
   {
     name: "validate_pipeline",
     title: "Check a pipeline",
-    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score. Give a project to check its settings too.",
+    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score, or a web step (search or read) while the engine is an API key, which can't search. Give a project to check its settings too.",
     input: z.object({ pipeline: z.record(z.string(), z.unknown()), project: project.optional() }),
     readOnly: true,
     run: (a, api) => api("POST", "/api/pipeline/validate", a),
@@ -322,10 +322,30 @@ export const TOOLS: Tool[] = [
   {
     name: "get_post",
     title: "Get post",
-    description: "One post with its research, score breakdown, review note, stage history and, once it is posted, its metrics captures from the scheduler.",
+    description: "One post with its research, score breakdown, review note, stage history, files, needsMedia (true when an image, video or carousel post has no file, so it won't be sent) and, once it is posted, every metrics read from the scheduler.",
     input: z.object({ postId: z.string().min(1) }),
     readOnly: true,
     run: (a, api) => api("GET", `/api/posts/${enc(String(a.postId))}`),
+  },
+  {
+    name: "create_post",
+    title: "Create post",
+    description:
+      "Adds a post you or the owner wrote (a hand-written draft, say), instead of a run writing it. It lands at draft (default) or review, never further: the owner approves in the app, and only approved posts go to the scheduler. The body is capped at the account's platform limit. Postline runs its free checks (guardrails it can check, slop) and returns them as checks. mediaUrls are public https files (image or video) added like add_media; any that fail come back in mediaErrors, and the post shows \"Needs media\" until it has one.",
+    input: z.object({
+      projectId: project,
+      accountId: z.string().min(1).describe("One of the project's accounts (see list_accounts)"),
+      format: z.enum(FORMATS),
+      body: z.string().min(1).max(10_000).describe("The text that gets posted"),
+      hook: z.string().max(300).optional().describe("Short label for the post; the body's first line when left out"),
+      thread: z.array(z.string().max(1000)).max(25).optional().describe("Later parts, for a thread"),
+      altText: z.string().max(1000).optional(),
+      notes: z.string().max(2000).optional().describe("Why or where it came from, shown in the post's research notes"),
+      sources: z.array(z.object({ title: z.string().max(200), url: z.url().max(2000) })).max(10).optional(),
+      mediaUrls: z.array(z.url().max(2000)).max(10).optional().describe("Public https addresses of images or videos to attach"),
+      stage: z.enum(["draft", "review"]).optional().describe("review puts it straight in front of the owner; default draft"),
+    }),
+    run: (a, api) => api("POST", "/api/posts", a),
   },
   {
     name: "edit_post",
@@ -491,8 +511,8 @@ export const TOOLS: Tool[] = [
   {
     name: "set_ai_engine",
     title: "Choose AI engine",
-    description: "Picks who does the research and drafting: anthropic (API key), routines (claude.ai routines) or local (Claude Code on the owner's computer), and optionally the model. Keys are set by the owner in the app.",
-    input: z.object({ engine: z.enum(["anthropic", "routines", "local"]), model: z.string().max(80).optional() }),
+    description: "Picks who does the research and drafting: anthropic (API key), routines (claude.ai routines) or local (Claude Code on the owner's computer), and optionally the model. offlineFallback (local only): when the computer has been offline for a day, scheduled runs fire the create routine instead of being skipped; needs the create routine set up. Keys are set by the owner in the app.",
+    input: z.object({ engine: z.enum(["anthropic", "routines", "local"]), model: z.string().max(80).optional(), offlineFallback: z.boolean().optional() }),
     run: (a, api) => api("PUT", "/api/settings/ai", a),
   },
 ];

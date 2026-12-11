@@ -13,7 +13,7 @@ export type AiEngine = "anthropic" | "routines" | "local";
 export type RoutineKind = "create" | "rescore" | "weekly";
 export interface WorkspaceConfig {
   scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean; autoSend: boolean };
-  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
+  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; offlineFallback: boolean; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
 export interface Note {
@@ -57,7 +57,13 @@ export interface Post {
   research_json: string | null;
   score: number | null;
   score_json: string | null;
+  /** Postline's own free checks ({ rules, slop }), set on posts written by hand and on edits. */
+  checks_json?: string | null;
   review_note: string | null;
+  /** Files on the post (list results only). */
+  media_count?: number;
+  /** The run that wrote it; null for a post written by hand. */
+  run_id?: string | null;
   scheduled_at: string | null;
   posted_at: string | null;
   platform_url: string | null;
@@ -191,7 +197,7 @@ export const api = {
   accounts: (project?: string) => request<{ accounts: Account[] }>(`/api/accounts${qs({ project })}`),
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>
     request<{ posts: Post[]; total: number; page: number; pageSize: number }>(`/api/posts${qs(o)}`),
-  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; notes?: Pick<Note, "id" | "body" | "url">[]; metrics?: MetricsCapture[] }>(`/api/posts/${id}`),
+  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; needsMedia?: boolean; notes?: Pick<Note, "id" | "body" | "url">[]; metrics?: MetricsCapture[] }>(`/api/posts/${id}`),
   metrics: (o: { project?: string; from?: string; to?: string }) =>
     request<MetricsReport>(`/api/metrics?${new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString()}`),
   notes: (o: { project: string; status: NoteStatus; q?: string; page: number; pageSize: number }) =>
@@ -237,7 +243,7 @@ export const api = {
   saveScheduler: (body: { provider: SchedulerProvider; url?: string; apiKey?: string }) =>
     request<WorkspaceConfig>("/api/settings/scheduler", { method: "PUT", body: JSON.stringify(body) }),
   saveAutoSend: (on: boolean) => request<WorkspaceConfig>("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on }) }),
-  saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
+  saveAi: (body: { engine: AiEngine; apiKey?: string; offlineFallback?: boolean; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
   mediaUsage: () => request<MediaUsage>("/api/media/usage"),
   saveMediaStopAt: (stopAt: MediaStopAt) => request<MediaUsage>("/api/settings/media", { method: "PUT", body: JSON.stringify({ stopAt }) }),

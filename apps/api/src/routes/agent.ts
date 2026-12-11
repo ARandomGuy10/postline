@@ -13,7 +13,7 @@ import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 import { applyScore } from "../lib/scoring";
 import { runPayload } from "../lib/pipeline-run";
-import { attachMedia, readUpload, removeMediaById } from "../lib/media";
+import { addMediaFromRequest, removeMediaById } from "../lib/media";
 import { getMedia } from "../db/media";
 
 // Routes for Claude routines (Access service token). A routine can create and
@@ -218,7 +218,7 @@ const routinePost = async (db: D1Database, ws: string, id: string) => {
 agent.post("/posts/:id/media", async (c) => {
   const ws = c.get("workspaceId");
   const post = await routinePost(c.env.DB, ws, c.req.param("id"));
-  const media = await attachMedia(c.env, ws, post.id, await readUpload(c.req.raw), "routine", new URL(c.req.url).origin);
+  const media = await addMediaFromRequest(c.env, ws, post.id, c.req.raw, "routine", new URL(c.req.url).origin);
   return c.json({ media }, 201);
 });
 
