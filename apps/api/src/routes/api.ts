@@ -1,10 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-<<<<<<< HEAD
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
-=======
-import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
->>>>>>> origin/main
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
