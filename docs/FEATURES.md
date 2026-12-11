@@ -62,7 +62,7 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 - **Four numbers:** posts ready to review, posts in your scheduler, the average score of what's waiting, and empty slots in the next 14 days.
 - **Coverage, next 14 days:** one row per account. Filled squares are in your scheduler, outlined ones are approved and waiting, striped ones are empty slots.
-- **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused.
+- **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused, and **Runs can't start** when the runner on your computer is off while a run waits for it (10 minutes) or while a schedule is on (a day). It names the scheduled run it skipped and links to Settings > Claude.
 - **Up next:** what goes out soonest.
 - **The pill at the top** shows a run while Claude is working. Tap it to watch.
 
@@ -317,6 +317,10 @@ Pick one per workspace:
 | **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. Picking it in Settings names the pipelines with web steps first, and the editor marks those steps. |
 | **Claude Code routines** | claude.ai, on your Claude plan | Scheduled runs on your plan, with web research. Paste the prompts from `routines/`. |
 | **Claude Code on your computer** | Your Mac or PC, on your Claude plan | Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
+
+**When your computer is off:** if the runner hasn't checked in for a day, the hourly cron skips scheduled runs instead of queueing runs that would fail two hours later. Each skip shows in the run list (with Retry) and Today says **Runs can't start**, naming the pipeline. Turn on **If the computer is offline, use routines** (under the engine choice, off by default) and those runs go to your Research and draft routine instead; set the routine up first by picking Claude Code routines, saving, then switching back.
+
+![Runs can't start on Today](screens/today-runs-cant-start.jpg)
 
 ![Scheduler and AI settings](screens/settings-connections.jpg)
 

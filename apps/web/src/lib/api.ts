@@ -13,7 +13,7 @@ export type AiEngine = "anthropic" | "routines" | "local";
 export type RoutineKind = "create" | "rescore" | "weekly";
 export interface WorkspaceConfig {
   scheduler: { provider: SchedulerProvider | null; url: string; hasKey: boolean; autoSend: boolean };
-  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
+  ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; offlineFallback: boolean; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
 export interface Note {
@@ -225,7 +225,7 @@ export const api = {
   saveScheduler: (body: { provider: SchedulerProvider; url?: string; apiKey?: string }) =>
     request<WorkspaceConfig>("/api/settings/scheduler", { method: "PUT", body: JSON.stringify(body) }),
   saveAutoSend: (on: boolean) => request<WorkspaceConfig>("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on }) }),
-  saveAi: (body: { engine: AiEngine; apiKey?: string; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
+  saveAi: (body: { engine: AiEngine; apiKey?: string; offlineFallback?: boolean; routines?: Partial<Record<RoutineKind, { id: string; token?: string }>> }) =>
     request<WorkspaceConfig>("/api/settings/ai", { method: "PUT", body: JSON.stringify(body) }),
   mediaUsage: () => request<MediaUsage>("/api/media/usage"),
   saveMediaStopAt: (stopAt: MediaStopAt) => request<MediaUsage>("/api/settings/media", { method: "PUT", body: JSON.stringify({ stopAt }) }),
