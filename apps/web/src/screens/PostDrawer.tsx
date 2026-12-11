@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { PRE_SCHEDULER } from "@postline/shared";
-import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, RuleCheck, ScoreBreakdown, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
+import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, NeedsMedia, postText, RuleCheck, ScoreBreakdown, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { fmtDayTime } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useAccounts, useEditPost, usePost, useStartRun, useTransition } from "../lib/queries";
-import { parseResearch, parseScore } from "../lib/score";
+import { parseResearch, parseScore, ruleCheckOf } from "../lib/score";
 import "./PostDrawer.css";
 
 const LIMITS: Record<string, number> = { x: 280, threads: 500, instagram: 2200, tiktok: 2200, linkedin: 3000 };
@@ -40,9 +40,11 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
   const locked = post.stage === "scheduled" || post.stage === "posted";
   const account = accounts.data?.find((a) => a.id === accountId);
   const limit = LIMITS[account?.platform ?? "x"] ?? 280;
-  const length = [hook, body].filter(Boolean).join("\n\n").length;
+  const length = postText({ hook, body }).length;
   const dirty = hook !== post.hook || body !== post.body || alt !== (post.alt_text ?? "") || accountId !== (post.account_id ?? "");
   const score = parseScore(post);
+  // No score (a post written by hand): show Postline's own guardrail check instead.
+  const ownCheck = score ? null : ruleCheckOf(post);
   const research = parseResearch(post);
 
   const save = () =>
@@ -79,6 +81,7 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
   return (
     <div className="pl-pd">
       {locked && <p className="pl-pd__locked">This post is in your scheduler, so it can't be edited here.</p>}
+      {!locked && post.stage !== "archived" && <NeedsMedia format={post.format} mediaCount={data.media.length} />}
       <Field label="Account" htmlFor="pd-acc">
         <Select
           id="pd-acc"
@@ -96,6 +99,11 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
       {post.format !== "text" && post.format !== "thread" && <TextField label="Alt text" multiline rows={2} value={alt} onChange={setAlt} max={1000} />}
       {post.review_note && <p className="pl-pd__locked">Your note: {post.review_note}</p>}
       <div className="pl-pd__folds">
+        {ownCheck && (
+          <FoldRow label="Guardrails" value={ownCheck.passed ? "Pass" : `${ownCheck.failures.length} to fix`} defaultOpen={!ownCheck.passed}>
+            <RuleCheck check={ownCheck} />
+          </FoldRow>
+        )}
         {score && (
           <FoldRow label="Score" value={`${score.total} of 100`}>
             <div style={{ display: "grid", gap: 16 }}><RuleCheck check={score.ruleCheck} /><ScoreBreakdown score={score} /></div>

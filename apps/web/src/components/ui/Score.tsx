@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ParsedScore } from "../../lib/score";
-import { slopCheck } from "@postline/shared";
+import { needsMedia, slopCheck } from "@postline/shared";
 import { Icon } from "./Icon";
 import "./Score.css";
 
@@ -43,6 +43,20 @@ export function RuleCheck({ check, persona }: { check: ParsedScore["ruleCheck"] 
       <div>
         {check.passed ? `Safe to post${persona ? `, written as ${persona}` : ""}` : "Breaks a project rule"}
         {!check.passed && check.failures.length > 0 && <ul>{check.failures.map((f) => <li key={f}>{f}</li>)}</ul>}
+      </div>
+    </div>
+  );
+}
+
+/** An image, video or carousel post with no file: the scheduler won't get it. Renders nothing otherwise. */
+export function NeedsMedia({ format, mediaCount }: { format: string; mediaCount: number | undefined }) {
+  if (mediaCount === undefined || !needsMedia(format, mediaCount)) return null;
+  return (
+    <div className="pl-rules" data-passed="false" role="note">
+      <Icon name="image" />
+      <div>
+        Needs media: won't be sent
+        <ul><li>Add the {format === "video" ? "video" : "image"} before approving, or it stays approved and never reaches your scheduler</li></ul>
       </div>
     </div>
   );

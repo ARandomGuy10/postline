@@ -1,13 +1,13 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { Stage } from "@postline/shared";
-import { Button, EmptyState, FoldRow, Icon, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SlopFlags, SkLines, toast } from "../components/ui";
+import { Button, EmptyState, FoldRow, Icon, NeedsMedia, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SlopFlags, SkLines, toast } from "../components/ui";
 import { SendBackSheet } from "../components/SendBackSheet";
 import type { Post } from "../lib/api";
 import { fmtDay, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useAccounts, usePost, usePosts, useToday, useTransition } from "../lib/queries";
-import { parseResearch, parseScore, verdict, weakestPart } from "../lib/score";
+import { parseResearch, parseScore, ruleCheckOf, verdict, weakestPart } from "../lib/score";
 import { useShortcuts } from "../lib/shortcuts";
 import "./Review.css";
 
@@ -137,9 +137,10 @@ export function Review() {
         <aside className="pl-why" aria-label="Why this post">
           <div className="pl-why__score">
             <b>{post.score ?? "-"}</b>
-            <span>{post.score !== null ? `${verdict(post.score, threshold)}. Your bar is ${threshold}.` : "Not scored yet"}</span>
+            <span>{post.score !== null ? `${verdict(post.score, threshold)}. Your bar is ${threshold}.` : post.run_id === null ? "Written by hand, not scored" : "Not scored yet"}</span>
           </div>
-          <RuleCheck check={score?.ruleCheck ?? null} persona={project?.rules.persona?.name} />
+          <NeedsMedia format={post.format} mediaCount={detail.data?.post.id === post.id ? detail.data.media.length : undefined} />
+          <RuleCheck check={ruleCheckOf(post)} persona={project?.rules.persona?.name} />
           <SlopFlags text={[post.body, ...(post.thread_json ? (JSON.parse(post.thread_json) as string[]) : [])].join("\n")} />
           {tip && tip.points < tip.max && (
             <p className="pl-why__tip"><b>One thing to improve</b>{tip.reason || `${tip.label} is the weakest part`}</p>
