@@ -60,7 +60,7 @@ views.get("/today", async (c) => {
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
     c.env.DB.prepare(`SELECT COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage = 'review'`).bind(...ids),
-    c.env.DB.prepare(`SELECT id, project_id, error, started_at FROM runs WHERE project_id IN (${marks}) AND status = 'failed' AND json_extract(input_json, '$.skipped') IS NULL AND started_at > ? ORDER BY started_at DESC LIMIT 3`).bind(...ids, new Date(now - 2 * DAY).toISOString()),
+    c.env.DB.prepare(`SELECT id, project_id, kind, error, started_at FROM runs WHERE project_id IN (${marks}) AND status = 'failed' AND json_extract(input_json, '$.skipped') IS NULL AND started_at > ? ORDER BY started_at DESC LIMIT 3`).bind(...ids, new Date(now - 2 * DAY).toISOString()),
     c.env.DB.prepare(`SELECT insight FROM learnings WHERE project_id IN (${marks}) ORDER BY week_of DESC, created_at DESC LIMIT 1`).bind(...ids),
     c.env.DB.prepare(
       `SELECT id, project_id, account_id, format, hook, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled' AND scheduled_at >= ? ORDER BY scheduled_at LIMIT 5`,
@@ -100,8 +100,11 @@ views.get("/today", async (c) => {
       kind: "unconnected", title: `${ch.projectName} ${ch.handle} isn't connected to your scheduler`,
       detail: `${ch._approved} approved ${ch._approved === 1 ? "post" : "posts"} can't be scheduled`, href: `/p/${byProject.get(ch.projectId)!.slug}/settings`, action: "Connect",
     })),
-    ...(failed!.results as { id: string; project_id: string; error: string | null }[]).map((r) => ({
-      kind: "run_failed", title: `A research run for ${byProject.get(r.project_id)?.name ?? "a project"} failed`,
+    ...(failed!.results as { id: string; project_id: string; kind: string; error: string | null }[]).map((r) => ({
+      kind: "run_failed",
+      title: r.kind === "weekly"
+        ? `The weekly review for ${byProject.get(r.project_id)?.name ?? "a project"} didn't run`
+        : `A research run for ${byProject.get(r.project_id)?.name ?? "a project"} failed`,
       detail: r.error ?? "No reason given", href: `/p/${byProject.get(r.project_id)?.slug ?? "all"}/studio?tab=live&runlog=${r.id}`, action: "Look",
     })),
   ];

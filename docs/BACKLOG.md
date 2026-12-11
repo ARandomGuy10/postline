@@ -32,6 +32,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-11 | 56 | Weekly learnings: Saturday 09:00 cron reviews each project with 5+ measured posts on its engine (API key in the Worker, `routines/weekly.md` for the runner and routines; weekly no longer refused on the API or local engine), `/agent/results` and `/agent/learnings` for routines, skips said on Today, `GET /api/learnings`, MCP `get_learnings`, and "What the writer learned" on Results |
 | 2026-12-11 | 55 | Metrics get written: `Scheduler.metrics()` (Buffer `Post.metrics`, Postiz null), the hourly outbox reads sent posts at +24h, +72h and +7d (10 an hour), `posts.pipeline_id` from the run (migration 0015), metrics on `GET /api/posts(/:id)`, `GET /api/metrics` and MCP `get_metrics`, and a real Results screen plus Results in the post drawer |
 | 2026-12-11 | 57 | Time zone per workspace: `workspace.timeZone` setting (env `DISPLAY_TZ` is only the fallback) used by the cron's pipeline schedules and Today; Settings > Projects > Workspace card (name + zone), setup takes the device's zone, `PATCH /api/workspace { timeZone }`, MCP `set_time_zone`, the web app formats every date in it |
 | 2026-12-11 | 54 | Product facts: `rules.facts` (up to 40 lines) in Project settings and `update_project`; the Draft and Fact check briefs, the API-key engine and the create routine treat them as the only source for claims about the product besides a cited source |

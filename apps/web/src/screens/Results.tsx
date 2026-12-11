@@ -5,7 +5,7 @@ import type { MetricsRow } from "../lib/api";
 import { fmtCount, fmtDay, plural } from "../lib/format";
 import { metricsLine } from "../lib/metrics";
 import { useOverlayParam, useProject } from "../lib/project";
-import { useMetrics, usePosts } from "../lib/queries";
+import { useLearnings, useMetrics, usePosts } from "../lib/queries";
 import { ResultRow } from "../components/ResultRow";
 import "./Results.css";
 
@@ -51,6 +51,7 @@ export function Results() {
   const [days, setDays] = useState(30);
   const from = useMemo(() => new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10), [days]);
   const report = useMetrics({ project: projectParam ?? "all", from });
+  const learned = useLearnings(projectParam);
   const posted = usePosts({ project: projectParam, stage: "posted", pageSize: 10 });
   const review = usePosts({ project: projectParam, stage: "review", pageSize: 10 });
   const [, openRun] = useOverlayParam("run");
@@ -158,6 +159,16 @@ export function Results() {
       </section>
 
       <div className="pl-res__folds">
+        <FoldRow label="What the writer learned" value={learned.data?.learnings.length ? plural(learned.data.learnings.length, "learning") : "Saturday's review writes the first ones"} defaultOpen={!!learned.data?.learnings.length}>
+          <ul className="pl-res__learned">
+            {(learned.data?.learnings ?? []).slice(0, 6).map((l) => (
+              <li key={l.id}>
+                <p>{l.insight}</p>
+                <span>Week of {fmtDay(l.week_of)}{l.evidence.length ? `, from ${plural(l.evidence.length, "post")}` : ""}{!project && projects.length > 1 ? `, ${projects.find((p) => p.id === l.project_id)?.name ?? ""}` : ""}</span>
+              </li>
+            ))}
+          </ul>
+        </FoldRow>
         <FoldRow label="By format" value={formats.map((f) => `${f.name} ${f.rate ?? 0}%`).join(", ")}>
           <ul className="pl-res__groups">
             {formats.map((f) => <li key={f.name}><span>{f.name}</span><span>{plural(f.n, "post")}, {fmtCount(f.avgImpressions)} impressions on average, {f.rate ?? 0}% engaged</span></li>)}

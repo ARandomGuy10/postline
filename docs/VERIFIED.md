@@ -52,7 +52,7 @@ Source: https://developers.cloudflare.com/cloudflare-one/access-controls/applica
 
 ### AI engine (`apps/api/src/lib/ai-engine.ts`)
 - `@anthropic-ai/sdk` 1.17.0 runs in the Worker (adds ~365 KiB gzip to the bundle). Default model `claude-opus-5-5` (override with the `ai.model` setting), effort `medium`, structured output via `betaZodOutputFormat`, server-side refusal fallback (`server-side-fallback-2026-07-01`, `fallbacks: "default"`) on models that accept it.
-- The engine runs inside the `/api/runs` request, not `waitUntil`, which stops 30 seconds after the response. Weekly learnings stay routine-only for now; no web research in the API engine yet, so `pipelineWarnings` flags web steps when the engine is `anthropic`.
+- The engine runs inside the `/api/runs` request, not `waitUntil`, which stops 30 seconds after the response. Weekly learnings run on every engine since PR 56 (`weeklyWithEngine`, no web needed); no web research in the API engine yet, so `pipelineWarnings` flags web steps when the engine is `anthropic`.
 
 ## 2026-12-11
 
