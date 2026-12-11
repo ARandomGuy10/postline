@@ -50,6 +50,23 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - Runs can only write research, drafts and scores. Approving, scheduling and
   posting stay with the owner, whatever a step's prompt says.
 
+## History
+
+Postline keeps the last 10 saves of each pipeline (`pipeline_versions`,
+migration 0015): when, who saved it (`me`, or `agent:<token name>`) and what it
+changed from the save before. A save that changes nothing but the score bar adds
+no version. The first save of a pipeline saved before history existed also
+keeps how it was before, so that save can be undone too.
+
+- `GET /api/projects/{id}/pipelines/{pipelineId}/versions`: newest first, each
+  with `action` (`save`, `restore` or `before`), `savedBy`, `createdAt`,
+  `changes` (plain words), `current` and the full `pipeline`.
+- `POST /api/projects/{id}/pipelines/{pipelineId}/versions/{versionId}/restore`:
+  puts that version back as a new save (action `restore`). A deleted pipeline
+  comes back this way if the project has room.
+- MCP: `list_pipeline_versions`, `restore_pipeline_version`. In the app:
+  Studio > Pipeline > ... > Version history.
+
 ## Shape
 
 ```json

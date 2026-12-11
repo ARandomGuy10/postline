@@ -32,6 +32,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-11 | PR_H | Pipeline history: last 10 saves per pipeline with who saved them (`me` or `agent:<name>`) and what changed in plain words (`pipeline_versions`, migration 0015), Restore with Undo under Studio > Pipeline > ... > Version history, MCP `list_pipeline_versions` and `restore_pipeline_version` |
 | 2026-12-11 | 51 | Runs never silently go nowhere: Today and `get_today` show "Runs can't start" when the local runner is off while a run waits (10 min) or a schedule is on (24 h); the cron skips scheduled runs for a runner gone a day (logged as a failed run marked `skipped`, pipeline named on Today) instead of queueing runs that time out; optional "If the computer is offline, use routines" (`local.offlineFallback`, off by default); runner no longer maps `weekly` to a missing `weekly.md` |
 | 2026-12-11 | PR_A | Create a post by hand: `POST /api/posts` and MCP `create_post` (draft or review only, capped at the account's platform limit, HTML stripped), free guardrail and slop checks stored on the post (`posts.checks_json`, migration 0014) and shown in Review and the drawer, `mediaUrls` through the same function as `add_media`, which now links a public url when media storage is off. Posts that can't send say so: "Needs media: won't be sent" in Review and the drawer, `needs_media` on Today and `get_today`, `needsMedia` on `get_post` |
 | 2026-12-11 | 49 | Test runs keep a sendable format (largest-remainder mix scaling, ties to text); every template runs Guardrail, Fact, Slop and Second opinion checks before Score, and the editor warns (without blocking) when one sits after Score |
@@ -58,7 +59,6 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 - **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
 - **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
 - **Template picker for a new project** in setup, and "describe the pipeline in a sentence".
-- **Pipeline history.** Keep earlier saves so an agent's change can be undone.
 - **Several pipelines per project.** For example a "daily tips" pipeline and a "weekly deep dive" pipeline in the same project, each with its own schedule and settings.
 - **Notify me step**, once notifications exist.
 

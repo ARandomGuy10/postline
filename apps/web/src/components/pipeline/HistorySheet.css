@@ -1,0 +1,30 @@
+/* Version history of a pipeline: a quiet timeline, newest on top. */
+.pl-hist { display: grid; gap: var(--space-4); }
+.pl-hist__list { list-style: none; margin: 0; padding: 0; display: grid; }
+.pl-hist__row {
+  position: relative;
+  display: grid;
+  grid-template-columns: 12px 1fr auto;
+  gap: var(--space-3);
+  align-items: center;
+  padding: var(--space-3) 0;
+  min-height: var(--control-h-lg);
+}
+/* The line that joins the dots, stopping at the last row. */
+.pl-hist__row:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 5px;
+  top: calc(50% + 6px);
+  bottom: calc(-50% + 6px);
+  width: 2px;
+  background: var(--border);
+}
+.pl-hist__dot { width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--text-faint); background: var(--surface); }
+.pl-hist__row[data-current] .pl-hist__dot { border-color: var(--positive); background: var(--positive); }
+.pl-hist__text { display: grid; gap: 2px; min-width: 0; }
+.pl-hist__text b { display: flex; gap: var(--space-2); align-items: baseline; font-weight: var(--weight-medium); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pl-hist__text small { font-size: var(--text-xs); color: var(--text-sub); line-height: 1.4; overflow-wrap: anywhere; }
+.pl-hist__who { font-size: var(--text-xs); color: var(--text-faint); font-weight: var(--weight-regular); }
+.pl-hist__now { display: inline-flex; gap: 4px; align-items: center; font-size: var(--text-xs); color: var(--positive); padding-right: var(--space-3); }
+.pl-hist__empty { font-size: var(--text-sm); color: var(--text-sub); }

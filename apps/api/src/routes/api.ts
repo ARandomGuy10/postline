@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -9,6 +9,7 @@ import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
 import { checksFor } from "../lib/post-checks";
 import { accountInProject, accountPlatform, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
+import { getPipelineVersion, listPipelineVersions, savePipelinesWithHistory } from "../db/pipeline-history";
 import { addNote, deleteNote, getNote, listNotes, notesForPost, updateNote } from "../db/notes";
 import { addSkill, countSkills, deleteSkill, getSkill, listSkills, skillLookup, updateSkill } from "../db/skills";
 import { fetchSkillText } from "../lib/skill-import";
@@ -30,6 +31,8 @@ const viaOf = (c: { get: (k: "agent") => { name: string } | undefined }) => {
   const a = c.get("agent");
   return a ? `agent:${a.name}` : null;
 };
+/** Who made a change, for history rows: "me", or "agent:<token name>". */
+const savedBy = (c: { get: (k: "agent") => { name: string } | undefined }) => viaOf(c) ?? "me";
 
 api.get("/projects", async (c) => {
   const projects = await listProjects(c.env.DB, c.get("workspaceId"));
@@ -54,7 +57,12 @@ api.put("/projects/:id/pipeline", async (c) => {
   const all = readPipelines(project.pipeline_json);
   const at = all.findIndex((p) => p.id === pipeline.id);
   if (at < 0 && all.length >= PIPELINES_MAX) throw new ApiError(409, "too_many_pipelines", `A project can have ${PIPELINES_MAX} pipelines`);
-  await setPipeline(c.env.DB, ws, project.id, writePipelines(at < 0 ? [...all, pipeline] : all.map((p, i) => (i === at ? pipeline : p))));
+  const json = writePipelines(at < 0 ? [...all, pipeline] : all.map((p, i) => (i === at ? pipeline : p)));
+  // A project that never saved a pipeline reads as the default one: nothing to keep from before.
+  const previous = at < 0 || !project.pipeline_json ? null : all[at]!;
+  // A save that only moves the score bar (or changes nothing) adds no version.
+  if (previous && JSON.stringify(previous) === JSON.stringify(pipeline)) await setPipeline(c.env.DB, ws, project.id, json);
+  else await savePipelinesWithHistory(c.env.DB, ws, project.id, json, { pipeline, previous, action: "save", savedBy: savedBy(c) });
   const saved = await updateProject(c.env.DB, ws, project.id, { scoreThreshold });
   return c.json(await pipelineOut(c.env.DB, ws, saved, pipeline.id));
 });
@@ -78,8 +86,56 @@ api.post("/projects/:id/pipelines", async (c) => {
     name: body.name,
     schedule: { enabled: false, days: source?.schedule.days ?? ["mon", "thu"], hour: source?.schedule.hour ?? 8 },
   };
-  await setPipeline(c.env.DB, ws, project.id, writePipelines([...all, pipeline]));
+  await savePipelinesWithHistory(c.env.DB, ws, project.id, writePipelines([...all, pipeline]), { pipeline, previous: null, action: "save", savedBy: savedBy(c) });
   return c.json(await pipelineOut(c.env.DB, ws, await projectBy(c.env.DB, ws, project.id), pipeline.id), 201);
+});
+
+// Pipeline history: the last saves of one pipeline, newest first, each with who
+// saved it and what it changed from the save before. The newest is the current one.
+api.get("/projects/:id/pipelines/:pipelineId/versions", async (c) => {
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  const pipelineId = c.req.param("pipelineId");
+  const rows = await listPipelineVersions(c.env.DB, ws, project.id, pipelineId);
+  const current = readPipelines(project.pipeline_json).find((p) => p.id === pipelineId) ?? null;
+  if (!rows.length && !current) throw notFound("Pipeline");
+  const parsed = rows.map((r) => ({ row: r, pipeline: pipelineSchema.safeParse(JSON.parse(r.pipeline_json)) }));
+  const versions = parsed.map(({ row, pipeline }, i) => {
+    const older = parsed[i + 1]?.pipeline;
+    return {
+      id: row.id,
+      action: row.action,
+      savedBy: row.saved_by,
+      restoredFrom: row.restored_from,
+      createdAt: row.created_at,
+      // Saves the current schema can't read any more can't be restored.
+      restorable: pipeline.success,
+      current: i === 0 && pipeline.success && !!current && JSON.stringify(pipeline.data) === JSON.stringify(current),
+      changes: pipeline.success && older?.success ? pipelineChanges(older.data, pipeline.data) : [],
+      pipeline: pipeline.success ? pipeline.data : null,
+    };
+  });
+  return c.json({ pipelineId, versions });
+});
+
+// Puts an older version back as the pipeline's current one. It's a save like any
+// other, so it shows in the history and can itself be undone by restoring again.
+api.post("/projects/:id/pipelines/:pipelineId/versions/:versionId/restore", async (c) => {
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, c.req.param("id"));
+  const pipelineId = c.req.param("pipelineId");
+  const row = await getPipelineVersion(c.env.DB, ws, project.id, pipelineId, c.req.param("versionId"));
+  if (!row) throw notFound("Version");
+  const parsed = pipelineSchema.safeParse(JSON.parse(row.pipeline_json));
+  if (!parsed.success) throw new ApiError(409, "version_unreadable", "This version was saved in an older format and can't be restored");
+  const pipeline = { ...parsed.data, id: pipelineId };
+  const all = readPipelines(project.pipeline_json);
+  const at = all.findIndex((p) => p.id === pipelineId);
+  // A pipeline deleted since comes back, if the project has room.
+  if (at < 0 && all.length >= PIPELINES_MAX) throw new ApiError(409, "too_many_pipelines", `A project can have ${PIPELINES_MAX} pipelines`);
+  const json = writePipelines(at < 0 ? [...all, pipeline] : all.map((p, i) => (i === at ? pipeline : p)));
+  await savePipelinesWithHistory(c.env.DB, ws, project.id, json, { pipeline, previous: at < 0 ? null : all[at]!, action: "restore", savedBy: savedBy(c), restoredFrom: row.id });
+  return c.json(await pipelineOut(c.env.DB, ws, await projectBy(c.env.DB, ws, project.id), pipelineId));
 });
 
 // Removes a pipeline. Its past runs and drafts stay. A project keeps at least one.

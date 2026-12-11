@@ -118,6 +118,22 @@ export interface Channel {
   days: { date: string; slots: number; scheduled: number; approved: number }[];
   coveredUntil: string | null;
 }
+/** One save in a pipeline's history (the last 10), newest first. */
+export interface PipelineVersion {
+  id: string;
+  /** save, restore, or before = the pipeline as it was before history started. */
+  action: "save" | "restore" | "before";
+  /** "me", "agent:<token name>", or null for a "before" version. */
+  savedBy: string | null;
+  restoredFrom: string | null;
+  createdAt: string;
+  restorable: boolean;
+  current: boolean;
+  /** What changed from the save before it, in plain words. */
+  changes: string[];
+  pipeline: Pipeline | null;
+}
+
 export interface Need { kind: "unconnected" | "run_failed" | "sent_back" | "setup_scheduler" | "setup_ai" | "pipeline_not_ready" | "first_run" | "auto_send_off" | "send_failed"; title: string; detail: string; href: string; action: string }
 export interface UpNext { id: string; project_id: string; account_id: string | null; format: Post["format"]; hook: string; scheduled_at: string }
 export interface Today {
@@ -211,6 +227,9 @@ export const api = {
     request<{ pipeline: Pipeline; pipelines: Pipeline[]; scoreThreshold: number }>(`/api/projects/${id}/pipeline`, { method: "PUT", body: JSON.stringify(body) }),
   createPipeline: (id: string, body: { name: string; template?: string; copyOf?: string }) =>
     request<{ pipeline: Pipeline; pipelines: Pipeline[] }>(`/api/projects/${id}/pipelines`, { method: "POST", body: JSON.stringify(body) }),
+  pipelineVersions: (id: string, pipelineId: string) => request<{ pipelineId: string; versions: PipelineVersion[] }>(`/api/projects/${id}/pipelines/${pipelineId}/versions`),
+  restorePipelineVersion: (id: string, pipelineId: string, versionId: string) =>
+    request<{ pipeline: Pipeline; pipelines: Pipeline[]; scoreThreshold: number }>(`/api/projects/${id}/pipelines/${pipelineId}/versions/${versionId}/restore`, { method: "POST" }),
   deletePipeline: (id: string, pipelineId: string) => request<{ ok: true; pipelines: Pipeline[] }>(`/api/projects/${id}/pipelines/${pipelineId}`, { method: "DELETE" }),
   archiveProject: (id: string) => request<void>(`/api/projects/${id}`, { method: "DELETE" }),
   addAccount: (projectId: string, body: { platform: Platform; handle: string }) =>

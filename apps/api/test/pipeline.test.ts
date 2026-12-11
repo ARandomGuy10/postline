@@ -18,6 +18,7 @@ describe("pipeline", () => {
     await env.DB.prepare("DELETE FROM run_events").run();
     await env.DB.prepare("DELETE FROM runs").run();
     await env.DB.prepare("UPDATE projects SET pipeline_json = NULL WHERE id = ?").bind(NWT).run();
+    await env.DB.prepare("DELETE FROM pipeline_versions").run();
     await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'ai.engine', 'local', 0, ?)").bind(new Date().toISOString()).run();
     // The runner checked in shortly before the Monday 08:30 cron, so scheduled runs are queued, not skipped.
     await env.DB.prepare("INSERT OR REPLACE INTO settings (workspace_id, key, value, secret, updated_at) VALUES ('default', 'local.lastSeen', '2026-12-07T07:00:00.000Z', 0, ?)").bind(new Date().toISOString()).run();
@@ -29,6 +30,55 @@ describe("pipeline", () => {
     const p = projects.find((x) => x.id === NWT)!;
     expect(p.score_threshold).toBe(75);
     expect(p.pipeline).toEqual(pipeline);
+  });
+
+  describe("history", () => {
+    type V = { id: string; action: string; savedBy: string | null; current: boolean; changes: string[]; pipeline: Pipeline };
+    const versions = async (id = "main") => ((await (await call(`/api/projects/${NWT}/pipelines/${id}/versions`)).json()) as { versions: V[] }).versions;
+
+    it("keeps the state before the first save, then each save with who made it", async () => {
+      await env.DB.prepare("UPDATE projects SET pipeline_json = ? WHERE id = ?").bind(JSON.stringify({ pipelines: [pipeline] }), NWT).run();
+      await save({ ...pipeline, keepDays: 4 });
+      const v = await versions();
+      expect(v.map((x) => x.action)).toEqual(["save", "before"]);
+      expect(v[0]).toMatchObject({ savedBy: "me", current: true, changes: ["Keeps 4 days lined up"] });
+      expect(v[1]).toMatchObject({ savedBy: null, current: false });
+    });
+
+    it("adds no version when only the score bar changes", async () => {
+      await save(pipeline);
+      await save(pipeline, 80);
+      expect(await versions()).toHaveLength(1);
+    });
+
+    it("keeps the last 10 saves", async () => {
+      for (let i = 1; i <= 12; i++) await save({ ...pipeline, keepDays: i });
+      const v = await versions();
+      expect(v).toHaveLength(10);
+      expect(v[0]!.pipeline.keepDays).toBe(12);
+      expect(v.at(-1)!.pipeline.keepDays).toBe(3);
+      const { n } = (await env.DB.prepare("SELECT COUNT(*) AS n FROM pipeline_versions").first<{ n: number }>())!;
+      expect(n).toBe(10);
+    });
+
+    it("restores a version as a new save", async () => {
+      await save(pipeline);
+      await save(withSteps(pipeline, (s) => (s.type === "angles" ? { ...s, on: false } : s)));
+      const [now, old] = await versions();
+      expect(now!.changes).toEqual(["Turned off Pick angles"]);
+      const res = await call(`/api/projects/${NWT}/pipelines/main/versions/${old!.id}/restore`, { method: "POST" });
+      expect(res.status).toBe(200);
+      expect(((await res.json()) as { pipeline: Pipeline }).pipeline).toEqual(pipeline);
+      const after = await versions();
+      expect(after).toHaveLength(3);
+      expect(after[0]).toMatchObject({ action: "restore", current: true, changes: ["Turned on Pick angles"] });
+    });
+
+    it("404s a version of another pipeline", async () => {
+      await save(pipeline);
+      const [v] = await versions();
+      expect((await call(`/api/projects/${NWT}/pipelines/reels/versions/${v!.id}/restore`, { method: "POST" })).status).toBe(404);
+    });
   });
 
   it("refuses a pipeline that puts schedule before your review", async () => {

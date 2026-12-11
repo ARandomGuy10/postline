@@ -253,6 +253,26 @@ export const TOOLS: Tool[] = [
     run: (a, api) => api("DELETE", `/api/projects/${enc(String(a.project))}/pipelines/${enc(String(a.pipeline))}`),
   },
 
+  {
+    name: "list_pipeline_versions",
+    title: "Pipeline history",
+    description: "The last 10 saves of one of a project's pipelines, newest first: when, who saved it (me = the owner in the app, agent:<name> = an agent), what changed from the save before, and the full pipeline. The newest is the current one (current: true). Use restore_pipeline_version to put one back.",
+    input: z.object({ project, pipeline: z.string().min(1).max(40).describe("Pipeline id, like main or reels") }),
+    readOnly: true,
+    run: async (a, api) => {
+      const r = (await api("GET", `/api/projects/${enc(String(a.project))}/pipelines/${enc(String(a.pipeline))}/versions`)) as { versions: { pipeline: unknown }[] };
+      // The full pipeline of every version is long: keep it on the newest only and say how to see another.
+      return { ...r, versions: r.versions.map((v, i) => (i === 0 ? v : { ...v, pipeline: undefined })), note: "Only the newest version includes its steps. Restoring puts a version back as a new save, which can itself be undone." };
+    },
+  },
+  {
+    name: "restore_pipeline_version",
+    title: "Restore a pipeline version",
+    description: "Puts an older save of a pipeline back (from list_pipeline_versions). It's saved as a new version, so it can be undone the same way. Tell the owner what changed back.",
+    input: z.object({ project, pipeline: z.string().min(1).max(40), version: z.string().min(1).max(40).describe("Version id from list_pipeline_versions") }),
+    run: (a, api) => api("POST", `/api/projects/${enc(String(a.project))}/pipelines/${enc(String(a.pipeline))}/versions/${enc(String(a.version))}/restore`),
+  },
+
   // Runs
   {
     name: "start_run",
