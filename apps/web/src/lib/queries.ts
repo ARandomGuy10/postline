@@ -9,6 +9,7 @@ export const keys = {
   studio: (p: string) => ["studio", p] as const,
   posts: (o: object) => ["posts", o] as const,
   post: (id: string) => ["post", id] as const,
+  metrics: (o: object) => ["metrics", o] as const,
   runs: (p?: string) => ["runs", p ?? "all"] as const,
   accounts: (p?: string) => ["accounts", p ?? "all"] as const,
 };
@@ -33,6 +34,10 @@ export const useRuns = (project?: string) => useQuery({ queryKey: keys.runs(proj
 export function usePosts(o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }, enabled = true) {
   return useQuery({ queryKey: keys.posts(o), queryFn: () => api.posts(o), placeholderData: (prev) => prev, enabled });
 }
+
+/** How posted posts did, with totals. The outbox refreshes the numbers hourly at most, so this can be cached a while. */
+export const useMetrics = (o: { project?: string; from?: string; to?: string }) =>
+  useQuery({ queryKey: keys.metrics(o), queryFn: () => api.metrics(o), staleTime: 5 * 60_000, placeholderData: (prev) => prev });
 
 export const usePost = (id: string | null) =>
   useQuery({ queryKey: keys.post(id ?? ""), queryFn: () => api.post(id!), enabled: !!id });

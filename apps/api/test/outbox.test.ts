@@ -2,13 +2,14 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { env } from "cloudflare:workers";
 import { SENDS_PER_RUN, pickForQueue, runOutbox, unschedule } from "../src/lib/outbox";
 import type { Sendable } from "../src/db/posts";
-import type { RemoteStatus, Scheduler, ScheduleInput } from "../src/scheduler/types";
+import type { PostMetrics, RemoteStatus, Scheduler, ScheduleInput } from "../src/scheduler/types";
 import { WS, call, seedPost } from "./helpers";
 
 const ACCOUNT = "01KBNWTX000000000000000000";
 let remoteIds = 0;
 
-function fakeScheduler(opts: { fail?: boolean; status?: RemoteStatus } = {}) {
+function fakeScheduler(opts: { fail?: boolean; status?: RemoteStatus; metrics?: PostMetrics | null } = {}) {
+  const read: string[] = [];
   const sent: ScheduleInput[] = [];
   const s: Scheduler = {
     name: "buffer",
@@ -20,8 +21,12 @@ function fakeScheduler(opts: { fail?: boolean; status?: RemoteStatus } = {}) {
     },
     status: async () => opts.status ?? { state: "scheduled", dueAt: null },
     unschedule: async () => {},
+    metrics: async (id) => {
+      read.push(id);
+      return opts.metrics === undefined ? null : opts.metrics;
+    },
   };
-  return { s, sent };
+  return { s, sent, read };
 }
 
 const stageOf = async (id: string) =>
@@ -98,6 +103,39 @@ describe("outbox", () => {
     expect((await res.json<{ scheduler: { autoSend: boolean } }>()).scheduler.autoSend).toBe(true);
     const routine = await call("/api/settings/auto-send", { method: "PUT", body: JSON.stringify({ on: true }), actor: "routine" });
     expect(routine.status).toBe(403);
+  });
+
+  it("reads metrics at +24h, +72h and +7d, and shows them on the post", async () => {
+    const hours = (h: number) => new Date(Date.parse("2027-02-01T10:00:00.000Z") + h * 3_600_000);
+    const id = await seedPost("posted", { format: "text", account_id: ACCOUNT, scheduler_post_id: "remote-m1", posted_at: hours(0).toISOString() });
+    const m: PostMetrics = { impressions: 1000, reach: null, views: null, likes: 40, replies: 5, reposts: 3, shares: null, clicks: 2, saves: null };
+    const { s, read } = fakeScheduler({ metrics: m });
+    const reads = async (at: Date) => { read.length = 0; await runOutbox(env, WS, s, at); return read.filter((r) => r === "remote-m1").length; };
+    expect(await reads(hours(23))).toBe(0); // not due yet
+    expect(await reads(hours(25))).toBe(1); // +24h
+    expect(await reads(hours(26))).toBe(0); // already read for +24h
+    expect(await reads(hours(80))).toBe(1); // +72h
+    expect(await reads(hours(200))).toBe(1); // +7d
+    expect(await reads(hours(300))).toBe(0); // done
+    const detail = await (await call(`/api/posts/${id}`)).json<{ metrics: { impressions: number; likes: number }[] }>();
+    expect(detail.metrics).toHaveLength(3);
+    expect(detail.metrics[0]).toMatchObject({ impressions: 1000, likes: 40 });
+    const list = await (await call(`/api/posts?stage=posted&pageSize=50`)).json<{ posts: { id: string; metrics: { impressions: number } | null }[] }>();
+    expect(list.posts.find((p) => p.id === id)?.metrics?.impressions).toBe(1000);
+    const report = await (await call(`/api/metrics?project=all&from=2027-02-01&to=2027-02-01`)).json<{ totals: { posts: number; impressions: number; engagements: number; engagementRate: number }; posts: { postId: string }[] }>();
+    expect(report.totals).toMatchObject({ posts: 1, impressions: 1000, engagements: 50, engagementRate: 5 });
+    expect(report.posts[0]!.postId).toBe(id);
+  });
+
+  it("tries again next hour when the scheduler has no numbers yet, and caps reads per hour", async () => {
+    const at = new Date("2027-03-10T10:00:00.000Z");
+    const ids: string[] = [];
+    for (let i = 0; i < 12; i++) ids.push(await seedPost("posted", { format: "text", account_id: ACCOUNT, scheduler_post_id: `remote-c${i}`, posted_at: "2027-03-08T10:00:00.000Z" }));
+    const empty = fakeScheduler({ metrics: null });
+    expect((await runOutbox(env, WS, empty.s, at)).metrics).toBe(0);
+    expect(empty.read.length).toBe(10);
+    const full = fakeScheduler({ metrics: { impressions: 5, reach: null, views: null, likes: 1, replies: 0, reposts: 0, shares: null, clicks: null, saves: null } });
+    expect((await runOutbox(env, WS, full.s, at)).metrics).toBe(10);
   });
 
   it("keeps at most the queue limit scheduled per channel, oldest approved first", async () => {

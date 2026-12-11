@@ -36,6 +36,15 @@ describe("/agent", () => {
     expect(ev).toEqual({ from_stage: null, to_stage: "draft", actor: "routine" });
   });
 
+  it("records which pipeline drafted the post, from its run", async () => {
+    await env.DB.prepare("INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES ('RUNPIPE1', 'default', ?, 'create', 'running', 'me', '{\"pipelineId\":\"reels\"}', '2026-12-11T00:00:00.000Z')").bind(NWT).run();
+    const res = await asRoutine("/agent/posts", { method: "POST", body: json({ projectId: "nwt", runId: "RUNPIPE1", stage: "draft", format: "text", hook: "h", body: "b" }) });
+    const { post } = await res.json<{ post: { id: string; pipeline_id: string | null } }>();
+    expect(post.pipeline_id).toBe("reels");
+    const plain = await (await asRoutine("/agent/posts", { method: "POST", body: json({ projectId: "nwt", stage: "draft", format: "text" }) })).json<{ post: { pipeline_id: string | null } }>();
+    expect(plain.post.pipeline_id).toBeNull();
+  });
+
   it("cannot create a post straight into review", async () => {
     const res = await asRoutine("/agent/posts", { method: "POST", body: json({ projectId: "nwt", stage: "review", format: "text" }) });
     expect(res.status).toBe(400);

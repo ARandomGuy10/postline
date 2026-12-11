@@ -6,6 +6,8 @@ import { fmtDayTime } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useAccounts, useEditPost, usePost, useStartRun, useTransition } from "../lib/queries";
 import { parseResearch, parseScore, ruleCheckOf } from "../lib/score";
+import { metricsLine } from "../lib/metrics";
+import { MetricsList } from "../components/MetricsList";
 import "./PostDrawer.css";
 
 const LIMITS: Record<string, number> = { x: 280, threads: 500, instagram: 2200, tiktok: 2200, linkedin: 3000 };
@@ -99,6 +101,11 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
       {post.format !== "text" && post.format !== "thread" && <TextField label="Alt text" multiline rows={2} value={alt} onChange={setAlt} max={1000} />}
       {post.review_note && <p className="pl-pd__locked">Your note: {post.review_note}</p>}
       <div className="pl-pd__folds">
+        {post.stage === "posted" && (
+          <FoldRow label="Results" value={metricsLine(data.metrics?.at(-1))} defaultOpen>
+            <MetricsList captures={data.metrics ?? []} />
+          </FoldRow>
+        )}
         {ownCheck && (
           <FoldRow label="Guardrails" value={ownCheck.passed ? "Pass" : `${ownCheck.failures.length} to fix`} defaultOpen={!ownCheck.passed}>
             <RuleCheck check={ownCheck} />
