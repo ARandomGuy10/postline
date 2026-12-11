@@ -3,6 +3,7 @@ import { z } from "zod";
 import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
+import { aiEngineOf } from "../lib/config";
 import { schedulerFor } from "../scheduler";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
@@ -99,7 +100,7 @@ async function pipelineOut(db: D1Database, ws: string, project: Awaited<ReturnTy
   const pipeline = readPipeline(project.pipeline_json, pipelineId);
   const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
   const problems = rules.success ? pipelineProblems(pipeline, rules.data, (await skillLookup(db, ws)).has) : [];
-  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems, warnings: pipelineWarnings(pipeline) };
+  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems, warnings: pipelineWarnings(pipeline, await aiEngineOf(db, ws)) };
 }
 
 // Checks a pipeline without saving it: schema errors, then what would stop a run
@@ -116,7 +117,7 @@ api.post("/pipeline/validate", async (c) => {
     themes = rules.success ? rules.data.themes : [];
   }
   const problems = pipelineProblems(parsed.data, { themes }, (await skillLookup(c.env.DB, c.get("workspaceId"))).has);
-  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data), pipeline: parsed.data });
+  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data, await aiEngineOf(c.env.DB, c.get("workspaceId"))), pipeline: parsed.data });
 });
 
 const listQuery = z.object({

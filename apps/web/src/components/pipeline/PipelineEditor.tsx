@@ -94,8 +94,9 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
   const problemOf = (id: string) => problems.find((x) => x.stepId === id)?.message;
   const general = problems.find((x) => x.stepId === null)?.message;
   // Warnings don't stop a run; a step that also has a problem shows the problem.
-  const warnings = useMemo(() => pipelineWarnings(p), [p]);
-  const warningOf = (id: string) => warnings.find((x) => x.stepId === id)?.message;
+  const warnings = useMemo(() => pipelineWarnings(p, engine), [p, engine]);
+  const warningOf = (id: string) => warnings.filter((x) => x.stepId === id).map((x) => x.message).join(". ") || undefined;
+  const warnCount = new Set(warnings.map((x) => x.stepId)).size;
   const reviewAt = p.steps.findIndex((s) => s.type === "review");
 
   const setStep = (id: string, patch: Partial<Step>) => setP((cur) => ({ ...cur, steps: cur.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
@@ -152,7 +153,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
   };
 
   const selected = p.steps.find((s) => s.id === sel) ?? null;
-  const status = general ?? (problems.length ? `${problems.length} ${problems.length === 1 ? "step" : "steps"} to finish before it can run` : warnings.length ? `Ready to run, ${warnings.length} ${warnings.length === 1 ? "step" : "steps"} to check` : "Ready to run");
+  const status = general ?? (problems.length ? `${problems.length} ${problems.length === 1 ? "step" : "steps"} to finish before it can run` : warnCount ? `Ready to run, ${warnCount} ${warnCount === 1 ? "step" : "steps"} to check` : "Ready to run");
 
   return (
     <div className="pl-pe">
