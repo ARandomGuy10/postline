@@ -114,3 +114,6 @@ INSERT INTO metrics (workspace_id,post_id,captured_at,impressions,likes,replies,
  ('default','01KBDEV0000000000000000032',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days'),890,12,2,0,3,NULL,NULL),
  ('default','01KBDEV0000000000000000033',strftime('%Y-%m-%dT%H:%M:%fZ','now','-2 days'),4100,205,22,11,0,61,5300),
  ('default','01KBDEV0000000000000000034',strftime('%Y-%m-%dT%H:%M:%fZ','now','-3 days'),760,9,1,0,2,NULL,NULL);
+INSERT INTO learnings (id,workspace_id,project_id,week_of,insight,evidence_json,created_at) VALUES
+ ('01KBLRN0000000000000000002','default','01KBNWT0000000000000000000',strftime('%Y-%m-%d','now','weekday 1','-7 days'),'Reels got 2.2 times the engagement of text posts (8.2% vs 3.7%). Put the monthly check-in on video first.','["01KBDEV0000000000000000031","01KBDEV0000000000000000033"]',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days')),
+ ('01KBLRN0000000000000000003','default','01KBNWT0000000000000000000',strftime('%Y-%m-%d','now','weekday 1','-7 days'),'Hooks with one exact number (0.4%, 1.4%) beat general claims by 1.9 points of engagement. Lead with the number.','["01KBDEV0000000000000000021","01KBDEV0000000000000000031"]',strftime('%Y-%m-%dT%H:%M:%fZ','now','-1 days'));

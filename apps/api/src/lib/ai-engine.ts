@@ -11,6 +11,8 @@ import { getSetting } from "../db/settings";
 import { ApiError, notFound } from "./errors";
 import { plain } from "./text";
 import { applyScore } from "./scoring";
+import { readPipelines } from "@postline/shared";
+import { LEARNING_MIN_POSTS, addLearnings, resultsTable, weekOf } from "../db/learnings";
 
 // Drafting and scoring with the workspace's own Anthropic API key, for buyers
 // who don't use Claude Code routines. Does what routines/create.md and
@@ -212,4 +214,39 @@ Score the post in context.post. Return only the score.`;
   if (!score) throw new ApiError(502, "ai_bad_output", "Claude's score couldn't be read. Try again");
   const r = await applyScore(env.DB, ws, postId, score);
   return { total: r.score.total, promoted: r.promoted };
+}
+
+const weeklyOut = z.object({
+  learnings: z
+    .array(z.object({ insight: z.string().describe("One sentence: what worked or didn't, with the numbers"), evidence: z.array(z.string()).describe("postIds from the table that show it") }))
+    .describe("1 to 3 learnings"),
+  summary: z.string(),
+});
+
+export const WEEKLY_SYSTEM = `You review how a brand's recent social posts did, inside Postline, and write what the writer should learn from it. You never publish or change posts.
+
+- Write 1 to 3 learnings. Each is one plain sentence with the numbers that back it ("Video posts got 2.1 times the engagement of text posts (7.9% vs 3.8%)"), and lists the postIds that show it.
+- Compare like with like: format, pipeline, hook style, angle, length. Say what to do more or less of.
+- Only claim what the table shows. With few posts, say the pattern is early. No learning beats a made-up one.
+- No advice about money or returns, no claims about the audience you can't see in the numbers.`;
+
+/** Weekly review: turns a project's posted posts and their numbers into 1-3 learnings. */
+export async function weeklyWithEngine(env: Env, ws: string, input: { projectId: string }, complete: Complete): Promise<{ written: number; summary: string }> {
+  const project = await projectBy(env.DB, ws, input.projectId);
+  const names = new Map(readPipelines(project.pipeline_json).map((p) => [p.id, p.name]));
+  const rows = (await resultsTable(env.DB, ws, project.id)).map((r) => ({ ...r, pipeline: r.pipeline ? (names.get(r.pipeline) ?? r.pipeline) : null }));
+  if (rows.length < LEARNING_MIN_POSTS) return { written: 0, summary: `Not enough results yet: ${rows.length} of ${LEARNING_MIN_POSTS} posted posts have numbers` };
+  const ctx = await agentContext(env.DB, ws, project.id);
+  const user = `<context>
+${JSON.stringify({ project: { name: project.name }, earlierLearnings: ctx.learnings, results: rows }, null, 1)}
+</context>
+
+results lists ${project.name}'s posted posts with their latest numbers (engagementRate is in percent). Write 1 to 3 new learnings that don't repeat earlierLearnings, then a one-line summary.`;
+  const out = await complete({ system: WEEKLY_SYSTEM, user, schema: weeklyOut, maxTokens: 4000 });
+  const items = out.learnings
+    .slice(0, 3)
+    .map((l) => ({ insight: cap(l.insight, 300), evidence: l.evidence.slice(0, 10).map((e) => cap(e, 40)) }))
+    .filter((l) => l.insight);
+  const saved = await addLearnings(env.DB, ws, project.id, weekOf(), items);
+  return { written: saved.length, summary: cap(out.summary, 500) };
 }

@@ -10,6 +10,7 @@ export const keys = {
   posts: (o: object) => ["posts", o] as const,
   post: (id: string) => ["post", id] as const,
   metrics: (o: object) => ["metrics", o] as const,
+  learnings: (p?: string) => ["learnings", p ?? "all"] as const,
   runs: (p?: string) => ["runs", p ?? "all"] as const,
   accounts: (p?: string) => ["accounts", p ?? "all"] as const,
 };
@@ -38,6 +39,10 @@ export function usePosts(o: { project?: string; stage?: string; q?: string; page
 /** How posted posts did, with totals. The outbox refreshes the numbers hourly at most, so this can be cached a while. */
 export const useMetrics = (o: { project?: string; from?: string; to?: string }) =>
   useQuery({ queryKey: keys.metrics(o), queryFn: () => api.metrics(o), staleTime: 5 * 60_000, placeholderData: (prev) => prev });
+
+/** What the weekly review learned. Written once a week, so cached a while. */
+export const useLearnings = (project?: string) =>
+  useQuery({ queryKey: keys.learnings(project), queryFn: () => api.learnings(project), staleTime: 10 * 60_000 });
 
 export const usePost = (id: string | null) =>
   useQuery({ queryKey: keys.post(id ?? ""), queryFn: () => api.post(id!), enabled: !!id });

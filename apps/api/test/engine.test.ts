@@ -77,8 +77,8 @@ describe("drafting with the Anthropic API engine", () => {
     expect(((await res.json()) as { error: { code: string } }).error.code).toBe("ai_not_configured");
   });
 
-  it("refuses weekly learnings without routines", async () => {
-    await expect(startRun(env, { workspaceId: WS, projectId: NWT, kind: "weekly", requestedBy: "me", payload: {} })).rejects.toMatchObject({ status: 400 });
+  it("needs a project for a weekly review", async () => {
+    await expect(startRun(env, { workspaceId: WS, projectId: null, kind: "weekly", requestedBy: "me", payload: {} })).rejects.toMatchObject({ status: 400 });
     expect((await env.DB.prepare("SELECT COUNT(*) AS n FROM runs").first<{ n: number }>())!.n).toBe(0);
   });
 });
