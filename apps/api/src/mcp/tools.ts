@@ -225,7 +225,7 @@ export const TOOLS: Tool[] = [
   {
     name: "validate_pipeline",
     title: "Check a pipeline",
-    description: "Checks a pipeline without saving: schema errors, then what would stop a run (the editor's ready check). Give a project to check its settings too.",
+    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score. Give a project to check its settings too.",
     input: z.object({ pipeline: z.record(z.string(), z.unknown()), project: project.optional() }),
     readOnly: true,
     run: (a, api) => api("POST", "/api/pipeline/validate", a),

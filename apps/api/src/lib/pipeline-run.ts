@@ -9,13 +9,29 @@ export function withDraftCount(p: Pipeline, n: number): Pipeline {
     ...p,
     steps: p.steps.map((s) => {
       if (s.type !== "draft" || !s.on) return s;
-      const mix = s.cfg.mix ?? { text: n, image: 0, video: 0 };
-      const total = mix.text + mix.image + mix.video || 1;
-      const image = Math.round((mix.image / total) * n);
-      const video = Math.min(n - image, Math.round((mix.video / total) * n));
-      return { ...s, cfg: { ...s.cfg, perRun: n, mix: { text: n - image - video, image, video } } };
+      return { ...s, cfg: { ...s.cfg, perRun: n, mix: scaleMix(s.cfg.mix ?? { text: n, image: 0, video: 0 }, n) } };
     }),
   };
+}
+
+type Mix = { text: number; image: number; video: number };
+
+/**
+ * Scales a format mix to n drafts by largest remainder: each format gets its whole share, then the
+ * drafts left over go to the biggest fractions, ties to text first (then image, video). So a
+ * 3 text / 3 image mix tested with 1 draft writes 1 text post, never a format the project can't send.
+ */
+export function scaleMix(mix: Mix, n: number): Mix {
+  const keys = ["text", "image", "video"] as const;
+  const total = mix.text + mix.image + mix.video;
+  if (!total) return { text: n, image: 0, video: 0 };
+  const exact = keys.map((k) => (mix[k] / total) * n);
+  const out = exact.map(Math.floor);
+  let left = n - out.reduce((a, b) => a + b, 0);
+  const frac = exact.map((x, i) => x - out[i]!);
+  const order = [0, 1, 2].sort((a, b) => (Math.abs(frac[b]! - frac[a]!) < 1e-9 ? a - b : frac[b]! - frac[a]!));
+  for (const i of order) if (left-- > 0) out[i]!++;
+  return { text: out[0]!, image: out[1]!, video: out[2]! };
 }
 
 /**

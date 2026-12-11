@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { compilePlan, defaultStepBrief, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -126,5 +126,22 @@ describe("pipeline", () => {
     expect(compilePlan({ ...DEFAULT_PIPELINE, steps: [own] }, 70)).toContain("Only read Hacker News.");
     const custom = step("custom", "custom", { instructions: "Do X", cfg: { brief: "ignored" } });
     expect(stepBrief(custom, 70)).toBe("Do X");
+  });
+
+  it("puts every rewriting check before Score in the templates", () => {
+    for (const t of TEMPLATES) {
+      const order = t.steps.map((s) => s.type);
+      const score = order.indexOf("score");
+      for (const check of ["rules", "facts", "slop", "critic"] as const) if (order.includes(check)) expect(order.indexOf(check), `${t.id}: ${check}`).toBeLessThan(score);
+      expect(pipelineWarnings({ ...DEFAULT_PIPELINE, steps: t.steps })).toEqual([]);
+    }
+  });
+
+  it("warns, without blocking, when a rewriting check runs after Score", () => {
+    const steps = [step("draft", "draft"), step("score", "score"), step("rules", "rules"), step("critic", "critic", { on: false }), step("review", "review"), step("schedule", "schedule")];
+    const p = { ...DEFAULT_PIPELINE, steps };
+    expect(pipelineWarnings(p).map((w) => w.stepId)).toEqual(["rules"]);
+    expect(pipelineProblems(p, { themes: ["x"] })).toEqual([]);
+    expect(pipelineWarnings({ ...p, steps: steps.filter((s) => s.type !== "score") })).toEqual([]);
   });
 });
