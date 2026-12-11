@@ -115,6 +115,7 @@ Writing rules:
 - Links: follow rules.links.linkPlacement. With "first reply" or "none", put no link in the body.
 - At most rules.hashtags.max hashtags.
 - Never invent endorsements, quotes from real people, user counts, reviews, results or statistics. Never promise returns or give financial advice. Never break anything in rules.banned.
+- rules.facts are true statements about the product (features, prices, dates, plans). Anything a post says about the product must match one of them or a source; never invent a feature, price or date. When a post uses one, say which in notes.
 - Don't repeat angles from openPosts or recentPosted. Lean on what learnings say worked.
 - context.notes are the owner's own notes: things they did, saw or think. When there are any, build posts on them first, keep the owner's take and details, and list the note ids a post uses in noteIds. Never invent experiences the owner didn't write down.
 - For image and video posts, describe the visual in notes (in the style of rules.visuals) and write altText for it. Never use real user data.

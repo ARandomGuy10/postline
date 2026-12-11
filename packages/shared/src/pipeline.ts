@@ -409,7 +409,7 @@ export function defaultStepBrief(s: Step, bar: number): string {
       return "Plan which angle goes on which day and account across the next 7 days, following rules.cadence. Put the plan in each draft's research notes.";
     case "draft": {
       const m = c.mix ?? { text: 3, image: 3, video: 0 };
-      return `Write ${c.perRun ?? 6} new posts: ${m.text} text, ${m.image} image, ${m.video} video, spread across the accounts, as rules.persona in rules.tone.${c.hooks?.length ? ` Try hooks that open with ${c.hooks.map((h) => HOOKS[h]).join(" or ")}.` : ""}`;
+      return `Write ${c.perRun ?? 6} new posts: ${m.text} text, ${m.image} image, ${m.video} video, spread across the accounts, as rules.persona in rules.tone. Anything said about the product itself (features, prices, dates, plans) must come from rules.facts or a cited source; never invent one.${c.hooks?.length ? ` Try hooks that open with ${c.hooks.map((h) => HOOKS[h]).join(" or ")}.` : ""}`;
     }
     case "repurpose":
       return "Rewrite each new draft as its own version for every other account's platform, fitted to that platform's limits and habits.";
@@ -424,7 +424,7 @@ export function defaultStepBrief(s: Step, bar: number): string {
     case "rules":
       return "Check every draft against rules.banned, rules.links, rules.hashtags, rules.currencies and the platform limits, and fix anything that breaks them before scoring.";
     case "facts":
-      return "Every number or claim in a draft needs a source in its research notes. Fix or drop any that don't have one.";
+      return "Every number or claim in a draft needs a source in its research notes. A claim about the product counts as sourced when it matches rules.facts (name the fact in the research notes). Fix or drop any claim that has neither.";
     case "critic":
       return "Read every draft as a harsh critic would. Rewrite hooks that wouldn't stop a scroll.";
     case "review":
