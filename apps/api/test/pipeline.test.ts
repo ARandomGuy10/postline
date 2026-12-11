@@ -161,3 +161,26 @@ describe("today, for a new project", () => {
     expect((await needs()).some((n) => n.kind === "pipeline_not_ready")).toBe(false);
   });
 });
+
+describe("test runs keep the format mix sendable", () => {
+  it("scales a mix by largest remainder, ties to text", async () => {
+    const { scaleMix } = await import("../src/lib/pipeline-run");
+    expect(scaleMix({ text: 3, image: 3, video: 0 }, 1)).toEqual({ text: 1, image: 0, video: 0 });
+    expect(scaleMix({ text: 3, image: 3, video: 0 }, 3)).toEqual({ text: 2, image: 1, video: 0 });
+    expect(scaleMix({ text: 1, image: 1, video: 1 }, 2)).toEqual({ text: 1, image: 1, video: 0 });
+    expect(scaleMix({ text: 0, image: 6, video: 0 }, 1)).toEqual({ text: 0, image: 1, video: 0 });
+    expect(scaleMix({ text: 1, image: 4, video: 1 }, 3)).toEqual({ text: 1, image: 2, video: 0 });
+    expect(scaleMix({ text: 0, image: 0, video: 0 }, 2)).toEqual({ text: 2, image: 0, video: 0 });
+    for (let n = 1; n <= 12; n++) {
+      const m = scaleMix({ text: 2, image: 3, video: 1 }, n);
+      expect(m.text + m.image + m.video).toBe(n);
+    }
+  });
+
+  it("a test run with 1 draft from a 3 text / 3 image mix writes text", async () => {
+    const { withDraftCount } = await import("../src/lib/pipeline-run");
+    const p = withSteps(DEFAULT_PIPELINE, (s) => (s.type === "draft" ? { ...s, cfg: { ...s.cfg, perRun: 6, mix: { text: 3, image: 3, video: 0 } } } : s));
+    const draft = withDraftCount(p, 1).steps.find((s) => s.type === "draft")!;
+    expect(draft.cfg).toMatchObject({ perRun: 1, mix: { text: 1, image: 0, video: 0 } });
+  });
+});

@@ -38,6 +38,15 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
   with no themes in project settings, Watch accounts with no handles, From a
   link with no link, Your own step (`custom`) with no instructions, or a format mix that
   doesn't add up to the drafts per run.
+- Warnings don't stop a run. Today there is one: a check step that rewrites
+  drafts (Guardrail check `rules`, Fact check `facts`, Slop check `slop`,
+  Second opinion `critic`) placed after Score, since its fixes wouldn't be
+  scored. Every template puts these checks before Score. `POST /api/pipeline/validate`
+  and `GET /api/projects/{id}/pipeline` return them as `warnings`, next to `problems`.
+- A test run (`count` smaller than the pipeline's drafts per run) scales the
+  format mix by largest remainder, ties going to text: a 3 text / 3 image mix
+  tested with 1 draft writes 1 text post, never an image post the project may
+  not be able to send.
 - Runs can only write research, drafts and scores. Approving, scheduling and
   posting stay with the owner, whatever a step's prompt says.
 
