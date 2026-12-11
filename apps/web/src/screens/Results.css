@@ -20,3 +20,7 @@
   .pl-res--empty { min-height: calc(100dvh - 140px); }
   .pl-res__tiles { grid-template-columns: 1fr; }
 }
+.pl-res__learned, .pl-res__groups { list-style: none; margin: 0; padding: 0; }
+.pl-res__learned { display: grid; gap: var(--space-3); }
+.pl-res__learned p { color: var(--text); }
+.pl-res__learned span { color: var(--text-faint); font-size: var(--text-xs); }

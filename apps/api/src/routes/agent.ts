@@ -15,6 +15,8 @@ import { applyScore } from "../lib/scoring";
 import { runPayload } from "../lib/pipeline-run";
 import { addMediaFromRequest, removeMediaById } from "../lib/media";
 import { getMedia } from "../db/media";
+import { addLearnings, resultsTable, weekOf } from "../db/learnings";
+import { readPipelines } from "@postline/shared";
 
 // Routes for Claude routines (Access service token). A routine can create and
 // edit posts in research/draft, score them, and report run status. It can never
@@ -142,6 +144,33 @@ agent.patch("/posts/:id", async (c) => {
 agent.post("/posts/:id/score", async (c) => {
   const input = parse(scoreInputSchema, await c.req.json().catch(() => ({})));
   return c.json(await applyScore(c.env.DB, c.get("workspaceId"), c.req.param("id"), input));
+});
+
+// The weekly review (routines/weekly.md): posted posts with their latest numbers.
+agent.get("/results", async (c) => {
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, parse(z.string().min(1), c.req.query("project")));
+  const names = new Map(readPipelines(project.pipeline_json).map((p) => [p.id, p.name]));
+  const results = (await resultsTable(c.env.DB, ws, project.id)).map((r) => ({ ...r, pipeline: r.pipeline ? (names.get(r.pipeline) ?? r.pipeline) : null }));
+  const { learnings } = await agentContext(c.env.DB, ws, project.id);
+  return c.json({ project: { id: project.id, name: project.name }, results, earlierLearnings: learnings });
+});
+
+const learningsBody = z.object({
+  projectId: z.string().min(1),
+  learnings: z
+    .array(z.object({ insight: plainText(300).pipe(z.string().min(1)), evidence: z.array(z.string().max(40)).max(10).default([]) }))
+    .min(1)
+    .max(3),
+});
+
+// Writes a week's learnings. Evidence must be posted posts of the project; others are dropped.
+agent.post("/learnings", async (c) => {
+  const body = parse(learningsBody, await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const project = await projectBy(c.env.DB, ws, body.projectId);
+  const rows = await addLearnings(c.env.DB, ws, project.id, weekOf(), body.learnings);
+  return c.json({ learnings: rows.map((r) => ({ ...r, evidence: JSON.parse(r.evidence_json ?? "[]") })) }, 201);
 });
 
 const runPatch = z.object({

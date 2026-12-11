@@ -1,9 +1,10 @@
-import { isDue, readPipelines } from "@postline/shared";
+import { isDue, localSlot, readPipelines } from "@postline/shared";
 import { runPayload } from "./lib/pipeline-run";
 import { runOutboxes } from "./lib/outbox";
 import type { Env } from "./env";
 import { daysCovered, projectBy, scheduledProjects } from "./db/projects";
-import { createRunSince, logSkippedRun, startRun, timeOutStaleRuns } from "./db/runs";
+import { createRunSince, logSkippedRun, logSkippedWeekly, startRun, timeOutStaleRuns } from "./db/runs";
+import { projectsReadyToLearn, weeklyRunSince } from "./db/learnings";
 import { fallbackReady, publicConfig, workspaceTimeZone, type PublicConfig } from "./lib/config";
 import { RUNNER_GONE_MS, runnerAway } from "./lib/runner-health";
 import { pruneOAuth } from "./db/oauth";
@@ -17,6 +18,7 @@ export async function cron(env: Env, now = new Date()): Promise<void> {
   const count = await timeOutStaleRuns(env.DB, now.getTime());
   if (count) console.log(JSON.stringify({ event: "runs_timed_out", count }));
   await startScheduledRuns(env, now);
+  await startWeeklyReviews(env, now).catch((err) => console.log(JSON.stringify({ event: "weekly_failed", reason: err instanceof Error ? err.message : String(err) })));
   await runOutboxes(env).catch((err) => console.log(JSON.stringify({ event: "outbox_failed", reason: err instanceof Error ? err.message : String(err) })));
   await pruneOAuth(env.DB, now).catch(() => undefined);
   const pruned = await pruneMedia(env, now).catch(() => 0);
@@ -76,6 +78,62 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
       } catch (err) {
         console.log(JSON.stringify({ event: "scheduled_run_skipped", project: p.id, pipeline: pipeline.id, reason: err instanceof Error ? err.message : String(err) }));
       }
+    }
+  }
+  return started;
+}
+
+/** The weekly review runs Saturdays at 09:00 in the workspace's time zone. */
+export const WEEKLY_SLOT = { day: "sat", hour: 9 } as const;
+
+/**
+ * Where a weekly review of this workspace goes: the engine it uses, or why it
+ * can't run (said on Today as a failed weekly run). Null: no engine chosen yet.
+ */
+type WeeklyRoute = { engine?: "routines" } | { skip: string } | null;
+export function weeklyRouteFor(config: PublicConfig, now: Date, tz: string): WeeklyRoute {
+  const weeklyRoutine = !!config.ai.routines.weekly.id && config.ai.routines.weekly.hasToken;
+  switch (config.ai.engine) {
+    case "anthropic":
+      return config.ai.hasKey ? {} : { skip: "Weekly learnings skipped: add your Anthropic API key in Settings" };
+    case "routines":
+      return weeklyRoutine ? {} : { skip: "Weekly learnings skipped: set up the weekly routine (its id and token) in Settings, or switch engine" };
+    case "local": {
+      if (!runnerAway(config.ai.localSeen, now.getTime(), RUNNER_GONE_MS)) return {};
+      if (config.ai.offlineFallback && weeklyRoutine) return { engine: "routines" };
+      const seen = config.ai.localSeen ? `since ${seenDay(config.ai.localSeen, tz)}` : "yet";
+      return { skip: `Weekly learnings skipped: the runner on your computer hasn't checked in ${seen}. Start it, or switch engine in Settings` };
+    }
+    default:
+      return null;
+  }
+}
+
+/** Saturday 09:00: a weekly review for each project with at least 5 posted posts with numbers. */
+export async function startWeeklyReviews(env: Env, now = new Date()): Promise<number> {
+  let started = 0;
+  const routes = new Map<string, WeeklyRoute>();
+  const zones = new Map<string, string>();
+  for (const p of await projectsReadyToLearn(env.DB)) {
+    if (!zones.has(p.workspace_id)) zones.set(p.workspace_id, await workspaceTimeZone(env, p.workspace_id));
+    const tz = zones.get(p.workspace_id)!;
+    const slot = localSlot(now, tz);
+    if (slot.day !== WEEKLY_SLOT.day || slot.hour !== WEEKLY_SLOT.hour) continue;
+    // Once a week, even if the cron runs twice in the hour.
+    if (await weeklyRunSince(env.DB, p.workspace_id, p.id, new Date(now.getTime() - 6 * 86_400_000))) continue;
+    if (!routes.has(p.workspace_id)) routes.set(p.workspace_id, weeklyRouteFor(await publicConfig(env, p.workspace_id), now, tz));
+    const route = routes.get(p.workspace_id);
+    if (!route) continue;
+    if ("skip" in route) {
+      await logSkippedWeekly(env.DB, p.workspace_id, p.id, route.skip, now);
+      console.log(JSON.stringify({ event: "weekly_skipped", project: p.id, reason: route.skip }));
+      continue;
+    }
+    try {
+      await startRun(env, { workspaceId: p.workspace_id, projectId: p.id, kind: "weekly", requestedBy: "schedule", ...route, payload: {} });
+      started++;
+    } catch (err) {
+      console.log(JSON.stringify({ event: "weekly_skipped", project: p.id, reason: err instanceof Error ? err.message : String(err) }));
     }
   }
   return started;
