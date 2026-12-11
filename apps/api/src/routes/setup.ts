@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { MEDIA_STOP_AT, PLATFORMS, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, readPipelines, ulid, type ProjectRules } from "@postline/shared";
+import { MEDIA_STOP_AT, PLATFORMS, isTimeZone, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, readPipelines, ulid, type ProjectRules } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { AGENT_TOKEN_PREFIX, ownerOnly, requireActor } from "../auth/access";
 import { createAgentToken, listAgentTokens, revokeAgentToken } from "../db/agent-tokens";
@@ -18,7 +18,7 @@ import {
   updateProject,
   type ProjectRow,
 } from "../db/projects";
-import { AI_ENGINES, K, QUEUE_LIMIT_MAX, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady } from "../lib/config";
+import { AI_ENGINES, K, QUEUE_LIMIT_MAX, ROUTINE_KINDS, SCHEDULERS, aiReady, deleteSetting, publicConfig, putSecret, putSetting, schedulerReady, workspaceTimeZone } from "../lib/config";
 import { ApiError } from "../lib/errors";
 import { mediaUsage } from "../lib/media";
 import { matchByHandle, schedulerFor } from "../scheduler";
@@ -35,7 +35,7 @@ const json = async (c: { req: { json: () => Promise<unknown> } }) => c.req.json(
 
 setup.get("/setup", async (c) => {
   const ws = c.get("workspaceId");
-  const [workspace, counts, config] = await Promise.all([getWorkspace(c.env.DB, ws), setupCounts(c.env.DB, ws), publicConfig(c.env, ws)]);
+  const [workspace, counts, config, timeZone] = await Promise.all([getWorkspace(c.env.DB, ws), setupCounts(c.env.DB, ws), publicConfig(c.env, ws), workspaceTimeZone(c.env, ws)]);
   const steps = {
     project: counts.projects > 0,
     accounts: counts.accounts > 0,
@@ -43,17 +43,27 @@ setup.get("/setup", async (c) => {
     ai: aiReady(config),
   };
   return c.json({
-    workspace: { name: workspace.name },
+    workspace: { name: workspace.name, timeZone },
     completed: workspace.setup_completed_at !== null,
     steps,
     counts,
   });
 });
 
+// Name and time zone. The time zone drives pipeline schedules, Today and the calendar.
 setup.patch("/workspace", async (c) => {
-  const body = parse(z.object({ name: plainText(80).pipe(z.string().min(1)) }), await json(c));
-  await renameWorkspace(c.env.DB, c.get("workspaceId"), body.name);
-  return c.json({ workspace: { name: body.name } });
+  const body = parse(
+    z.object({
+      name: plainText(80).pipe(z.string().min(1)).optional(),
+      timeZone: z.string().trim().refine(isTimeZone, "Use a time zone name like Europe/London").optional(),
+    }).refine((b) => b.name !== undefined || b.timeZone !== undefined, "Send a name or a timeZone"),
+    await json(c),
+  );
+  const ws = c.get("workspaceId");
+  if (body.name !== undefined) await renameWorkspace(c.env.DB, ws, body.name);
+  if (body.timeZone !== undefined) await putSetting(c.env.DB, ws, K.timeZone, body.timeZone);
+  const [workspace, timeZone] = await Promise.all([getWorkspace(c.env.DB, ws), workspaceTimeZone(c.env, ws)]);
+  return c.json({ workspace: { name: workspace.name, timeZone } });
 });
 
 // Setup can finish without a scheduler or AI (they show as to-dos on Today),

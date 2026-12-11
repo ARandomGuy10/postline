@@ -48,7 +48,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_setup_status",
     title: "Setup status",
-    description: "Which setup steps are done (project, accounts, scheduler, AI engine) and the workspace name.",
+    description: "Which setup steps are done (project, accounts, scheduler, AI engine), the workspace name and its time zone.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/setup"),
@@ -75,6 +75,13 @@ export const TOOLS: Tool[] = [
     description: "Renames the workspace.",
     input: z.object({ name: z.string().min(1).max(80) }),
     run: (a, api) => api("PATCH", "/api/workspace", { name: a.name }),
+  },
+  {
+    name: "set_time_zone",
+    title: "Set time zone",
+    description: "Sets the workspace's time zone (an IANA name like Europe/London or America/New_York). Pipeline schedules, Today and the calendar use it. get_setup_status shows the current one.",
+    input: z.object({ timeZone: z.string().min(1).max(64) }),
+    run: (a, api) => api("PATCH", "/api/workspace", { timeZone: a.timeZone }),
   },
   {
     name: "complete_setup",

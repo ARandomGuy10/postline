@@ -5,7 +5,7 @@ import { skillLookup } from "../db/skills";
 import { approvedNeedingMedia } from "../db/posts";
 import { computeCoverage, pipelineProblems, projectRulesSchema, readPipelines } from "@postline/shared";
 import { notFound } from "../lib/errors";
-import { aiReady, fallbackReady, publicConfig, schedulerReady } from "../lib/config";
+import { aiReady, fallbackReady, publicConfig, schedulerReady, workspaceTimeZone } from "../lib/config";
 import { runnerQueue } from "../db/runs";
 import { runnerProblem } from "../lib/runner-health";
 
@@ -53,7 +53,8 @@ views.get("/today", async (c) => {
   const ids = projects.map((p) => p.id);
   const marks = ids.map(() => "?").join(",");
   const now = Date.now();
-  const today = dateKey(now, c.env.DISPLAY_TZ);
+  const tz = await workspaceTimeZone(c.env, c.get("workspaceId"));
+  const today = dateKey(now, tz);
   const [accounts, queued, counts, review, failed, learning, next, totals, everRun, refused] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT id, project_id, platform, handle, scheduler_channel_id FROM social_accounts WHERE active = 1 AND project_id IN (${marks}) ORDER BY created_at`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
@@ -76,7 +77,7 @@ views.get("/today", async (c) => {
   const datesFor = (acc: string) =>
     (queued!.results as { account_id: string | null; scheduled_at: string | null }[])
       .filter((r) => r.account_id === acc)
-      .map((r) => (r.scheduled_at ? dateKey(Date.parse(r.scheduled_at), c.env.DISPLAY_TZ) : null));
+      .map((r) => (r.scheduled_at ? dateKey(Date.parse(r.scheduled_at), tz) : null));
 
   type Acc = { id: string; project_id: string; platform: string; handle: string; scheduler_channel_id: string | null };
   const channels = (accounts!.results as Acc[]).map((a) => {
@@ -202,7 +203,7 @@ async function runsCantStart(env: AppEnv["Bindings"], ws: string, config: Awaite
   // A skip shows until the runner is back.
   if (!problem && config.ai.localSeen && Date.parse(config.ai.localSeen) > Date.parse(queue.skipped!.started_at)) return null;
   const seen = config.ai.localSeen
-    ? `The runner on your computer last checked in ${new Intl.DateTimeFormat("en-GB", { timeZone: env.DISPLAY_TZ || "UTC", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(Date.parse(config.ai.localSeen))}`
+    ? `The runner on your computer last checked in ${new Intl.DateTimeFormat("en-GB", { timeZone: await workspaceTimeZone(env, ws), day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(Date.parse(config.ai.localSeen))}`
     : "The runner on your computer hasn't checked in yet";
   const skipped = queue.skipped && pipelines.find(({ p, pl }) => p.id === queue.skipped!.project_id && pl.id === (queue.skipped!.pipeline_id ?? "main"));
   const what = problem === "waiting"
