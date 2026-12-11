@@ -108,7 +108,7 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `slop` Slop check | Claude | none | |
 | `score` Score | Claude | Postline data | `below` drop/rewrite/show |
 | `rules` Guardrail check | Claude | none | |
-| `facts` Fact check | Claude | web search, read pages | |
+| `facts` Fact check | Claude | web search, read pages | reads `rules.facts` (Project settings > Product facts) as sources |
 | `critic` Second opinion | Claude | none | |
 | `review` Your review | You | | |
 | `schedule` Schedule | Postline | | `spread` next/daily/gaps |

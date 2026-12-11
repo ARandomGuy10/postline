@@ -32,6 +32,12 @@ export const projectRulesSchema = z.object({
   visuals: shortText,
   themes: z.array(z.string().trim().min(1).max(120)).max(30),
   banned: z.array(z.string().trim().min(1).max(200)).max(30),
+  /**
+   * True statements about the product: features, prices, dates, launch plans.
+   * Draft and Fact check steps may cite these as a source, so a product post
+   * never invents a feature, price or date.
+   */
+  facts: z.array(z.string().trim().min(1).max(300)).max(40).default([]),
   links: z.object({
     site: z.union([z.url(), z.literal("")]),
     linkPlacement: z.enum(["body", "first reply", "none"]),

@@ -17,3 +17,4 @@
   .pl-ps__nav .pl-btn--block { width: auto; }
   .pl-ps__pair { grid-template-columns: minmax(0, 1fr); }
 }
+.pl-ps__err { color: var(--negative); font-size: var(--text-sm); }
