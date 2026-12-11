@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools,
+  BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineWarnings, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools,
   TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
@@ -93,6 +93,9 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
   const problems = useMemo(() => pipelineProblems(p, rules), [p, rules]);
   const problemOf = (id: string) => problems.find((x) => x.stepId === id)?.message;
   const general = problems.find((x) => x.stepId === null)?.message;
+  // Warnings don't stop a run; a step that also has a problem shows the problem.
+  const warnings = useMemo(() => pipelineWarnings(p), [p]);
+  const warningOf = (id: string) => warnings.find((x) => x.stepId === id)?.message;
   const reviewAt = p.steps.findIndex((s) => s.type === "review");
 
   const setStep = (id: string, patch: Partial<Step>) => setP((cur) => ({ ...cur, steps: cur.steps.map((s) => (s.id === id ? { ...s, ...patch } : s)) }));
@@ -149,13 +152,13 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
   };
 
   const selected = p.steps.find((s) => s.id === sel) ?? null;
-  const status = general ?? (problems.length ? `${problems.length} ${problems.length === 1 ? "step" : "steps"} to finish before it can run` : "Ready to run");
+  const status = general ?? (problems.length ? `${problems.length} ${problems.length === 1 ? "step" : "steps"} to finish before it can run` : warnings.length ? `Ready to run, ${warnings.length} ${warnings.length === 1 ? "step" : "steps"} to check` : "Ready to run");
 
   return (
     <div className="pl-pe">
       <div className="pl-pe__bar">
-        <span className="pl-pe__status" data-ok={!problems.length}>
-          <Icon name={problems.length ? "alert" : "done"} size={16} />
+        <span className="pl-pe__status" data-ok={!problems.length} data-warn={!problems.length && warnings.length ? true : undefined}>
+          <Icon name={problems.length || warnings.length ? "alert" : "done"} size={16} />
           {status}
         </span>
         <span className="pl-pe__grow" />
@@ -204,6 +207,8 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
             {p.steps.map((s, i) => {
               const info = STEP_INFO[s.type];
               const err = problemOf(s.id);
+              const warn = err ? undefined : warningOf(s.id);
+              const note = err ?? warn;
               return [
                 i <= reviewAt && (
                   <li key={`ins-${i}`} className="pl-ins">
@@ -218,6 +223,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
                   data-sel={sel === s.id || undefined}
                   data-off={!s.on || undefined}
                   data-err={err ? true : undefined}
+                  data-warn={warn ? true : undefined}
                   data-over={overId === s.id || undefined}
                   data-drag={dragId === s.id || undefined}
                   draggable={!fixed(s)}
@@ -237,14 +243,14 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
                       if (e.key === "ArrowUp") { e.preventDefault(); move(s.id, i - 1); }
                       if (e.key === "ArrowDown") { e.preventDefault(); move(s.id, i + 1); }
                     }}
-                    aria-describedby={err ? `err-${s.id}` : undefined}
+                    aria-describedby={note ? `err-${s.id}` : undefined}
                   >
                     <b>
                       {stepName(s)}
                       {fixed(s) && s.type === "review" && <Icon name="lock" size={14} />}
                       <span className="pl-node__who" data-who={info.who}>{WHO[info.who]}</span>
                     </b>
-                    <span className="pl-node__sum" id={err ? `err-${s.id}` : undefined}>{err ?? (s.on ? withSkills(summary(s, rules, bar), s) : "Off")}</span>
+                    <span className="pl-node__sum" id={note ? `err-${s.id}` : undefined}>{note ?? (s.on ? withSkills(summary(s, rules, bar), s) : "Off")}</span>
                   </button>
                   <span className="pl-node__side">
                     {!fixed(s) && <Switch checked={s.on} onChange={(on) => setStep(s.id, { on })} label={`${stepName(s)} on`} />}
@@ -277,6 +283,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
               bar={bar}
               setBar={setBar}
               problem={problemOf(selected.id)}
+              warning={warningOf(selected.id)}
               onChange={(patch) => setStep(selected.id, patch)}
               onCfg={(patch) => setCfg(selected.id, patch)}
               onMove={(to) => move(selected.id, to)}
@@ -480,8 +487,8 @@ function BriefEditor({ s, bar, onCfg, onChange }: { s: Step; bar: number; onCfg:
   );
 }
 
-function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
-  s: Step; prev?: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string;
+function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, warning, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
+  s: Step; prev?: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string; warning?: string;
   onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void;
   onOpenSettings: () => void; onOpenNotes: () => void; projectSlug: string;
 }) {
@@ -630,6 +637,7 @@ function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, onChang
       </PanelHead>
       <div className="pl-insp__body">
         {problem && <p className="pl-insp__err"><Icon name="alert" size={16} />{problem}</p>}
+        {!problem && warning && <p className="pl-insp__err" data-warn><Icon name="alert" size={16} />{warning}</p>}
         {body}
         {info.who === "claude" && s.type !== "custom" && (
           <FoldRow label="What Claude does" value={c.brief !== undefined ? "Your version" : s.instructions ? "With your lines" : "Default"} defaultOpen={c.brief !== undefined || !!s.instructions}>

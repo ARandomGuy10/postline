@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { schedulerFor } from "../scheduler";
@@ -98,15 +98,16 @@ async function pipelineOut(db: D1Database, ws: string, project: Awaited<ReturnTy
   const pipeline = readPipeline(project.pipeline_json, pipelineId);
   const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
   const problems = rules.success ? pipelineProblems(pipeline, rules.data, (await skillLookup(db, ws)).has) : [];
-  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems };
+  return { pipeline, pipelines: readPipelines(project.pipeline_json), scoreThreshold: project.score_threshold, problems, warnings: pipelineWarnings(pipeline) };
 }
 
 // Checks a pipeline without saving it: schema errors, then what would stop a run
-// (the same ready check the editor shows). Give a project to check its settings too.
+// (the same ready check the editor shows), then warnings that don't block a run.
+// Give a project to check its settings too.
 api.post("/pipeline/validate", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { pipeline?: unknown; project?: unknown };
   const parsed = pipelineSchema.safeParse(body.pipeline);
-  if (!parsed.success) return c.json({ ok: false, errors: z.prettifyError(parsed.error), problems: [] });
+  if (!parsed.success) return c.json({ ok: false, errors: z.prettifyError(parsed.error), problems: [], warnings: [] });
   let themes: string[] = ["(any)"];
   if (typeof body.project === "string" && body.project) {
     const project = await projectBy(c.env.DB, c.get("workspaceId"), body.project);
@@ -114,7 +115,7 @@ api.post("/pipeline/validate", async (c) => {
     themes = rules.success ? rules.data.themes : [];
   }
   const problems = pipelineProblems(parsed.data, { themes }, (await skillLookup(c.env.DB, c.get("workspaceId"))).has);
-  return c.json({ ok: problems.length === 0, errors: null, problems, pipeline: parsed.data });
+  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data), pipeline: parsed.data });
 });
 
 const listQuery = z.object({
