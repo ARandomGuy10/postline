@@ -10,3 +10,4 @@ export * from "./skills";
 export * from "./media";
 export * from "./metrics";
 export * from "./checks";
+export * from "./post-text";

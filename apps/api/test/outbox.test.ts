@@ -38,7 +38,7 @@ describe("outbox", () => {
   });
 
   it("sends approved text posts and leaves the rest alone", async () => {
-    const text = await seedPost("approved", { format: "text", account_id: ACCOUNT, body: "Ship it" });
+    const text = await seedPost("approved", { format: "text", account_id: ACCOUNT, hook: "Ship it", body: "Ship it" });
     const noMedia = await seedPost("approved", { format: "image", account_id: ACCOUNT });
     const draft = await seedPost("draft", { format: "text", account_id: ACCOUNT });
     const { s, sent } = fakeScheduler();
@@ -50,6 +50,14 @@ describe("outbox", () => {
     expect((await stageOf(draft)).stage).toBe("draft");
     const ev = await env.DB.prepare("SELECT actor, to_stage FROM post_events WHERE post_id = ? ORDER BY at DESC LIMIT 1").bind(text).first();
     expect(ev).toMatchObject({ actor: "system", to_stage: "scheduled" });
+  });
+
+  it("sends the hook too when the body doesn't start with it", async () => {
+    await env.DB.prepare("UPDATE posts SET stage = 'archived' WHERE stage = 'approved'").run();
+    await seedPost("approved", { format: "text", account_id: ACCOUNT, hook: "Net worth is a habit", body: "Log it once a month." });
+    const { s, sent } = fakeScheduler();
+    await runOutbox(env, WS, s);
+    expect(sent.map((x) => x.text)).toEqual(["Net worth is a habit\n\nLog it once a month."]);
   });
 
   it("keeps a post approved when the scheduler refuses it", async () => {
@@ -134,7 +142,7 @@ describe("outbox", () => {
     await env.DB.prepare("UPDATE posts SET stage = 'archived' WHERE stage IN ('approved', 'scheduled')").run();
     await seedPost("scheduled", { format: "text", account_id: ACCOUNT, scheduler_post_id: "remote-q1" });
     const ids: string[] = [];
-    for (let i = 0; i < 3; i++) ids.push(await seedPost("approved", { format: "text", account_id: ACCOUNT, body: `Post ${i}`, updated_at: `2026-12-0${i + 1}T10:00:00.000Z` }));
+    for (let i = 0; i < 3; i++) ids.push(await seedPost("approved", { format: "text", account_id: ACCOUNT, hook: `Post ${i}`, body: `Post ${i}`, updated_at: `2026-12-0${i + 1}T10:00:00.000Z` }));
     await call("/api/settings/queue-limit", { method: "PUT", body: JSON.stringify({ limit: 2 }) });
     const { s, sent } = fakeScheduler();
     const r = await runOutbox(env, WS, s);
@@ -151,10 +159,10 @@ describe("outbox", () => {
   });
 
   it("defaults to 10 for Buffer and no limit for others, and only the owner sets it", async () => {
-    const posts = Array.from({ length: 12 }, (_, i): Sendable => ({ id: `p${i}`, version: 1, format: "text", body: "", channel_id: i < 11 ? "a" : "b", media: null }));
+    const posts = Array.from({ length: 12 }, (_, i): Sendable => ({ id: `p${i}`, version: 1, format: "text", hook: null, body: "", channel_id: i < 11 ? "a" : "b", media: null }));
     expect(pickForQueue(posts, new Map([["a", 3]]), 10)).toMatchObject({ waiting: 4 });
     expect(pickForQueue(posts, new Map(), null).send).toHaveLength(12);
-    const many = Array.from({ length: 30 }, (_, i): Sendable => ({ id: `m${i}`, version: 1, format: "text", body: "", channel_id: "c", media: null }));
+    const many = Array.from({ length: 30 }, (_, i): Sendable => ({ id: `m${i}`, version: 1, format: "text", hook: null, body: "", channel_id: "c", media: null }));
     expect(pickForQueue(many, new Map(), null)).toMatchObject({ waiting: 30 - SENDS_PER_RUN });
 
     const put = (limit: unknown, actor?: "routine") => call("/api/settings/queue-limit", { method: "PUT", body: JSON.stringify({ limit }), actor });

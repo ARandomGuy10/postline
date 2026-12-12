@@ -1,3 +1,4 @@
+import { postText } from "@postline/shared";
 import type { Env } from "../env";
 import { getPost, postsInScheduler, scheduledPerChannel, sendablePosts, setSendError, transition, type Sendable } from "../db/posts";
 import { getSetting, workspacesWith } from "../db/settings";
@@ -58,7 +59,7 @@ export async function runOutbox(env: Env, ws: string, scheduler: Scheduler, now 
   out.waiting = waiting;
   for (const p of send) {
     try {
-      const r = await scheduler.schedule({ channelId: p.channel_id, text: p.body, mediaUrls: p.media ? p.media.split(" ") : [] });
+      const r = await scheduler.schedule({ channelId: p.channel_id, text: postText(p), mediaUrls: p.media ? p.media.split(" ") : [] });
       await transition(env.DB, {
         workspaceId: ws, postId: p.id, to: "scheduled", actor: "system", version: p.version,
         note: `Sent to ${scheduler.name}`, set: { scheduler_post_id: r.id, scheduled_at: r.dueAt, send_error: null },
