@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import type { Stage } from "@postline/shared";
 import { Button, EmptyState, FoldRow, Icon, NeedsMedia, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SlopFlags, SkLines, toast } from "../components/ui";
-import { SendBackSheet } from "../components/SendBackSheet";
+import { RequestChangesSheet } from "../components/RequestChangesSheet";
 import type { Post } from "../lib/api";
 import { fmtDay, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -11,7 +11,7 @@ import { parseResearch, parseScore, ruleCheckOf, verdict, weakestPart } from "..
 import { useShortcuts } from "../lib/shortcuts";
 import "./Review.css";
 
-type Tally = { approved: number; sentBack: number; rejected: number };
+type Tally = { approved: number; changes: number; rejected: number };
 
 /** Review as a focused session: no navigation, one post at a time, ends with "you're covered until". */
 export function Review() {
@@ -24,12 +24,12 @@ export function Review() {
   const [, openPost] = useOverlayParam("post");
   const [, openRun] = useOverlayParam("run");
   const [index, setIndex] = useState(0);
-  const [tally, setTally] = useState<Tally>({ approved: 0, sentBack: 0, rejected: 0 });
-  const [sendBack, setSendBack] = useState<Post | null>(null);
+  const [tally, setTally] = useState<Tally>({ approved: 0, changes: 0, rejected: 0 });
+  const [changesFor, setChangesFor] = useState<Post | null>(null);
 
   // Posts leave the list as soon as they're acted on, so the current index points at the next one.
   const posts = useMemo(() => (queue.data?.posts ?? []).filter((p) => p.stage === "review"), [queue.data]);
-  const total = posts.length + tally.approved + tally.sentBack + tally.rejected;
+  const total = posts.length + tally.approved + tally.changes + tally.rejected;
   const post = posts[Math.min(index, posts.length - 1)] ?? null;
   const detail = usePost(post?.id ?? null);
   const project = projects.find((p) => p.id === post?.project_id);
@@ -55,9 +55,9 @@ export function Review() {
   };
   const approve = () => post && act(post, "approved", "Approved", "approved", "review");
   const reject = () => post && act(post, "archived", "Rejected", "rejected", "review");
-  const confirmSendBack = (note: string) => {
-    if (sendBack) void act(sendBack, "draft", "Sent back to the writer", "sentBack", null, note);
-    setSendBack(null);
+  const confirmChanges = (note: string) => {
+    if (changesFor) void act(changesFor, "draft", "Changes requested. Claude rewrites it on the next run", "changes", null, note);
+    setChangesFor(null);
   };
 
   useShortcuts(
@@ -65,15 +65,15 @@ export function Review() {
       a: approve,
       x: reject,
       e: () => post && openPost(post.id),
-      s: () => post && setSendBack(post),
+      r: () => post && setChangesFor(post),
       j: () => setIndex((i) => Math.min(i + 1, posts.length - 1)),
       k: () => setIndex((i) => Math.max(i - 1, 0)),
       Escape: leave,
     },
-    !!post && !sendBack,
+    !!post && !changesFor,
   );
 
-  const done = tally.approved + tally.sentBack + tally.rejected;
+  const done = tally.approved + tally.changes + tally.rejected;
   const bar = (
     <div className="pl-sess__bar">
       <span className="pl-sess__title">Review{post && <span className="pl-sess__count">{done + 1} of {total}</span>}</span>
@@ -100,7 +100,7 @@ export function Review() {
             <h1>{today.data?.coveredUntil ? `You're covered until ${fmtDay(today.data.coveredUntil)}` : "All done"}</h1>
             <div className="pl-tally">
               <div><b>{tally.approved}</b><span>Approved</span></div>
-              <div><b>{tally.sentBack}</b><span>Sent back</span></div>
+              <div><b>{tally.changes}</b><span>Changes requested</span></div>
               <div><b>{tally.rejected}</b><span>Rejected</span></div>
             </div>
             <Button variant="primary" onClick={leave}>Back to today</Button>
@@ -130,7 +130,7 @@ export function Review() {
           key={post.id}
           post={post}
           name={project?.name ?? ""}
-          handle={account ? `${account.handle} · ${account.platform === "x" ? "X" : account.platform}` : "No account yet"}
+          handle={account?.handle ?? ""}
           platform={account?.platform}
           media={detail.data?.media}
         />
@@ -167,13 +167,13 @@ export function Review() {
       <div className="pl-abar">
         <Button variant="primary" icon="check" kbd="A" onClick={approve}>Approve</Button>
         <Button icon="edit" kbd="E" aria-label="Edit" onClick={() => openPost(post.id)}>Edit</Button>
-        <Button icon="back" kbd="S" aria-label="Send back" onClick={() => setSendBack(post)}>Send back</Button>
+        <Button icon="changes" kbd="R" aria-label="Request changes" onClick={() => setChangesFor(post)}>Request changes</Button>
         <Button variant="ghost" icon="x" kbd="X" aria-label="Reject" onClick={reject}>Reject</Button>
         {today.data?.ifApproved && (
           <span className="pl-abar__effect">{plural(left, "post")} left. Approving all covers you until <b>{fmtDay(today.data.ifApproved)}</b></span>
         )}
       </div>
-      <SendBackSheet open={!!sendBack} onClose={() => setSendBack(null)} onConfirm={confirmSendBack} />
+      <RequestChangesSheet open={!!changesFor} onClose={() => setChangesFor(null)} onConfirm={confirmChanges} />
     </div>
   );
 }

@@ -6,6 +6,7 @@ import {
   AtSign, Camera, Music2, Briefcase, MessageCircle, Lock, Clock, Minus,
   Activity, Radar, BookOpen, Gauge, Send, PenLine, Eye,
   GripVertical, Trash2, Copy, Zap, User, Lightbulb, Repeat, Split, Film, Quote, Users, ClipboardPaste, LayoutGrid, Braces, ArrowUp, ArrowDown, Globe, FileText, Database, Folder, SquareTerminal, WandSparkles, Bot, KeyRound, NotebookPen, ScanText, Archive, ArchiveRestore, Smartphone, History,
+  Heart, Bookmark, Share2, ThumbsUp, ChartNoAxesColumn, MessageSquare, Repeat2, MessageSquareReply,
   type LucideIcon,
 } from "lucide-react";
 
@@ -22,6 +23,8 @@ const ICONS = {
   quote: Quote, users: Users, paste: ClipboardPaste, grid: LayoutGrid, braces: Braces, up: ArrowUp, down: ArrowDown, globe: Globe,
   page: FileText, data: Database, folder: Folder, terminal: SquareTerminal, wand: WandSparkles, bot: Bot, key: KeyRound,
   note: NotebookPen, scan: ScanText, archive: Archive, unarchive: ArchiveRestore, phone: Smartphone, history: History,
+  heart: Heart, bookmark: Bookmark, share: Share2, like: ThumbsUp, views: ChartNoAxesColumn, comment: MessageSquare, repost: Repeat2,
+  changes: MessageSquareReply,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

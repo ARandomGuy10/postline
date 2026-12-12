@@ -405,6 +405,14 @@ export const TOOLS: Tool[] = [
     input: z.object({ postId: z.string().min(1), version, to: z.enum(["review", "draft", "archived", "research", "scored"]), note: z.string().max(1000).optional() }),
     run: ({ postId, ...rest }, api) => api("POST", `/api/posts/${enc(String(postId))}/transition`, rest),
   },
+  {
+    name: "request_changes",
+    title: "Request changes",
+    description:
+      "Sends a post in review back to draft with a note saying what to change (the app's Request changes button). The next run rewrites it first, addressing the note, and it returns to review. Use when the owner says a post needs work.",
+    input: z.object({ postId: z.string().min(1), version, note: z.string().min(1).max(1000).describe("What should change, in the owner's words") }),
+    run: ({ postId, version: v, note }, api) => api("POST", `/api/posts/${enc(String(postId))}/transition`, { version: v, to: "draft", note }),
+  },
 
   // Notes: the owner's raw material
   {

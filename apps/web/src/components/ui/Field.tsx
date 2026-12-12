@@ -33,12 +33,12 @@ export function TextArea({ value, onChange, className, ...rest }: TextAreaProps)
 }
 
 /** Text field + label in one, for forms. */
-export function TextField(p: { label: string; value: string; onChange: (v: string) => void; max?: number; multiline?: boolean; placeholder?: string; rows?: number }) {
+export function TextField(p: { label: string; value: string; onChange: (v: string) => void; max?: number; multiline?: boolean; placeholder?: string; rows?: number; autoFocus?: boolean }) {
   const id = useId();
   return (
     <Field label={p.label} htmlFor={id} count={p.max !== undefined ? p.value.length : undefined} max={p.max}>
       {p.multiline ? (
-        <TextArea id={id} value={p.value} onChange={p.onChange} placeholder={p.placeholder} rows={p.rows} />
+        <TextArea id={id} value={p.value} onChange={p.onChange} placeholder={p.placeholder} rows={p.rows} autoFocus={p.autoFocus} />
       ) : (
         <TextInput id={id} value={p.value} onChange={p.onChange} placeholder={p.placeholder} />
       )}
