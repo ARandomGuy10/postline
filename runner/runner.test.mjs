@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 process.env.CF_ACCESS_CLIENT_ID = "abc123def456.access";
 process.env.CF_ACCESS_CLIENT_SECRET = "s3cr3t-value-0123456789";
-const { toEvents, redact } = await import("./postline-runner.mjs");
+const { toEvents, redact, usageOf } = await import("./postline-runner.mjs");
 
 test("maps searches, API calls and notes", () => {
   const ev = toEvents({
@@ -78,4 +78,19 @@ test("runner reads what the computer has", () => {
     { name: "exa", ok: false },
   ]);
   assert.deepEqual(skillMeta("---\nname: seo\ndescription: \"Does SEO\"\n---\nbody"), { name: "seo", desc: "Does SEO" });
+});
+
+test("reads what the run used from Claude Code's result line", () => {
+  const u = usageOf({
+    type: "result",
+    subtype: "success",
+    total_cost_usd: 1.23456,
+    duration_ms: 812345,
+    num_turns: 42,
+    usage: { input_tokens: 1200, output_tokens: 9000, cache_read_input_tokens: 150000, cache_creation_input_tokens: 20000 },
+    modelUsage: { "claude-haiku-5-5": { outputTokens: 100 }, "claude-opus-5-5": { outputTokens: 8900 } },
+  });
+  assert.deepEqual(u, { source: "claude-code", inputTokens: 1200, outputTokens: 9000, cacheReadTokens: 150000, cacheWriteTokens: 20000, costUsd: 1.2346, durationMs: 812345, turns: 42, model: "claude-opus-5-5" });
+  assert.equal(usageOf({ type: "assistant", message: { content: [] } }), null);
+  assert.equal(usageOf({ type: "result" }), null);
 });

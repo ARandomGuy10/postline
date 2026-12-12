@@ -1,13 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { FORMATS, ROUTINE_STAGES, runnerInventorySchema, scoreInputSchema } from "@postline/shared";
+import { FORMATS, ROUTINE_STAGES, runnerInventorySchema, readRunUsage, runUsageSchema, scoreInputSchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
 import { markNotesUsed } from "../db/notes";
-import { addRunEvents, claimLocalRun, createScheduledRun, getRun, updateRun } from "../db/runs";
-import { forClaude, legsOf, reportLeg } from "../lib/run-legs";
+import { addRunEvents, claimLocalRun, createScheduledRun, getRun, setRunUsage, updateRun } from "../db/runs";
+import { addUsage, forClaude, legsOf, reportLeg } from "../lib/run-legs";
 import { putSetting } from "../db/settings";
 import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
@@ -231,6 +231,18 @@ agent.patch("/runs/:id", async (c) => {
   if (run && legsOf(run)) return c.json({ run: await reportLeg(c.env, ws, run, body) });
   const { leg: _leg, ...patch } = body;
   return c.json({ run: await updateRun(c.env.DB, ws, c.req.param("id"), patch) });
+});
+
+// The runner reports what Claude Code used (tokens, its cost estimate, time) once
+// the session ends, for the run log. Allowed on closed runs: Claude closes the run first.
+agent.put("/runs/:id/usage", async (c) => {
+  const body = parse(runUsageSchema, await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  const run = await getRun(c.env.DB, ws, c.req.param("id"));
+  // A run in several sessions reports once per leg: add them up.
+  const before = run && legsOf(run) ? readRunUsage(run.usage_json) : null;
+  await setRunUsage(c.env.DB, ws, c.req.param("id"), before ? addUsage(before, body) : body);
+  return c.json({ ok: true });
 });
 
 const runEvents = z.object({

@@ -1,7 +1,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { betaZodOutputFormat } from "@anthropic-ai/sdk/helpers/beta/zod";
 import { z } from "zod";
-import { SCORE_KEYS, SCORE_WEIGHTS, scoreInputSchema, type ScoreInput } from "@postline/shared";
+import { type RunUsage, SCORE_KEYS, SCORE_WEIGHTS, scoreInputSchema, type ScoreInput } from "@postline/shared";
 import type { Env } from "../env";
 import { createPost, editPost, getPost } from "../db/posts";
 import { markNotesUsed } from "../db/notes";
@@ -26,7 +26,34 @@ const FALLBACK_MODELS = new Set(["claude-opus-5-5", "claude-opus-5", "claude-son
 /** One structured call to Claude. Injected in tests. */
 export type Complete = <S extends z.ZodType>(req: { system: string; user: string; schema: S; maxTokens: number }) => Promise<z.infer<S>>;
 
-function anthropicComplete(apiKey: string, model: string): Complete {
+/** Adds up the tokens of a run's calls to Claude, for the run's usage (run cost). */
+export class UsageMeter {
+  calls = 0;
+  inputTokens = 0;
+  outputTokens = 0;
+  cacheReadTokens = 0;
+  cacheWriteTokens = 0;
+  model: string | undefined;
+  private readonly started = Date.now();
+
+  add(u: { input_tokens: number; output_tokens: number; cache_read_input_tokens?: number | null; cache_creation_input_tokens?: number | null }, model?: string): void {
+    this.calls++;
+    this.inputTokens += u.input_tokens;
+    this.outputTokens += u.output_tokens;
+    this.cacheReadTokens += u.cache_read_input_tokens ?? 0;
+    this.cacheWriteTokens += u.cache_creation_input_tokens ?? 0;
+    this.model = model ?? this.model;
+  }
+
+  /** The run's usage, or null when no call reported any. No cost: the API-key engine bills the owner's key, shown in their Anthropic console. */
+  toUsage(now = Date.now()): RunUsage | null {
+    if (!this.calls) return null;
+    const { inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, calls } = this;
+    return { source: "api", inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens, turns: calls, durationMs: now - this.started, ...(this.model ? { model: this.model } : {}) };
+  }
+}
+
+function anthropicComplete(apiKey: string, model: string, meter?: UsageMeter): Complete {
   const client = new Anthropic({ apiKey, maxRetries: 1 });
   return async ({ system, user, schema, maxTokens }) => {
     try {
@@ -39,6 +66,7 @@ function anthropicComplete(apiKey: string, model: string): Complete {
         messages: [{ role: "user", content: user }],
       });
       const msg = await stream.finalMessage();
+      meter?.add(msg.usage, msg.model);
       if (msg.stop_reason === "refusal") throw new ApiError(502, "ai_refused", "Claude declined this request. Try a different focus");
       if (msg.stop_reason === "max_tokens") throw new ApiError(502, "ai_truncated", "Claude's answer was cut off. Ask for fewer posts");
       if (!msg.parsed_output) throw new ApiError(502, "ai_bad_output", "Claude's answer couldn't be read. Try again");
@@ -57,10 +85,10 @@ function anthropicComplete(apiKey: string, model: string): Complete {
 }
 
 /** The workspace's engine, or a 503 that says what to set up. */
-export async function completeFor(env: Env, ws: string): Promise<Complete> {
+export async function completeFor(env: Env, ws: string, meter?: UsageMeter): Promise<Complete> {
   const key = await getSecret(env, ws, K.aiKey);
   if (!key) throw new ApiError(503, "ai_not_configured", "Add your Anthropic API key in Settings > AI");
-  return anthropicComplete(key, (await getSetting(env.DB, ws, K.aiModel)) ?? DEFAULT_MODEL);
+  return anthropicComplete(key, (await getSetting(env.DB, ws, K.aiModel)) ?? DEFAULT_MODEL, meter);
 }
 
 // Output shapes. Kept free of length limits so structured outputs accept them;

@@ -1,12 +1,12 @@
-import { codeCheckFailures, type PlanLeg } from "@postline/shared";
+import { codeCheckFailures, type PlanLeg, type RunUsage } from "@postline/shared";
 import type { Env } from "../env";
-import { addRunEvents, getRun, runPostsToCheck, setRunLeg, type RunRow } from "../db/runs";
+import { addRunEvents, getRun, runPostsToCheck, setRunLeg, setRunUsage, type RunRow } from "../db/runs";
 import { editPost, transition } from "../db/posts";
 import { projectBy } from "../db/projects";
 import { ApiError } from "./errors";
 import { checksFor } from "./post-checks";
 import { RoutineClient } from "./routine-client";
-import { completeFor, draftWithEngine, judgeWithEngine, type Complete } from "./ai-engine";
+import { completeFor, draftWithEngine, judgeWithEngine, UsageMeter, type Complete } from "./ai-engine";
 
 // Runs in legs ("Make and judge"). A pipeline with a "new session" mark or checks set to run in
 // Postline is run as one run row that goes through its legs in order:
@@ -34,6 +34,24 @@ export type LegInput = Record<string, unknown> & { legs: LegState[]; engine?: st
 export interface LegDeps {
   client?: RoutineClient;
   complete?: Complete;
+  /** The API-key engine's token count, shared by every leg it runs in one request. */
+  meter?: UsageMeter;
+}
+
+/** Two usage reports of one run added up (a run in several sessions reports once per leg). */
+export function addUsage(a: RunUsage, b: RunUsage): RunUsage {
+  const sum = (x?: number, y?: number) => (x === undefined && y === undefined ? undefined : (x ?? 0) + (y ?? 0));
+  return {
+    source: b.source,
+    inputTokens: a.inputTokens + b.inputTokens,
+    outputTokens: a.outputTokens + b.outputTokens,
+    cacheReadTokens: a.cacheReadTokens + b.cacheReadTokens,
+    cacheWriteTokens: a.cacheWriteTokens + b.cacheWriteTokens,
+    ...(sum(a.costUsd, b.costUsd) !== undefined ? { costUsd: sum(a.costUsd, b.costUsd) } : {}),
+    ...(sum(a.durationMs, b.durationMs) !== undefined ? { durationMs: sum(a.durationMs, b.durationMs) } : {}),
+    ...(sum(a.turns, b.turns) !== undefined ? { turns: sum(a.turns, b.turns) } : {}),
+    ...(b.model ?? a.model ? { model: b.model ?? a.model } : {}),
+  };
 }
 
 export const inputOf = (run: RunRow): Record<string, unknown> => (run.input_json ? (JSON.parse(run.input_json) as Record<string, unknown>) : {});
@@ -159,9 +177,15 @@ async function failLeg(db: D1Database, ws: string, run: RunRow, input: LegInput,
 async function legWithEngine(env: Env, ws: string, run: RunRow, input: LegInput, deps: LegDeps): Promise<RunRow> {
   const row = await setRunLeg(env.DB, ws, run.id, run.leg, { leg: run.leg, status: "running", input, summary: run.summary, error: null });
   const leg = input.legs[run.leg - 1]!;
+  // One meter for the whole request: every leg's calls add up on the run.
+  const meter = (deps.meter ??= new UsageMeter());
+  const saveUsage = async () => {
+    const u = meter.toUsage();
+    if (u) await setRunUsage(env.DB, ws, run.id, u).catch(() => {});
+  };
   let summary: string;
   try {
-    const llm = deps.complete ?? (await completeFor(env, ws));
+    const llm = deps.complete ?? (await completeFor(env, ws, meter));
     if (run.leg === 1) {
       const r = await draftWithEngine(
         env,
@@ -181,9 +205,12 @@ async function legWithEngine(env: Env, ws: string, run: RunRow, input: LegInput,
     }
   } catch (err) {
     await failLeg(env.DB, ws, row, input, err instanceof Error ? err.message : "Unknown error");
+    await saveUsage();
     throw err;
   }
-  return reportLeg(env, ws, row, { status: "done", summary: summary.slice(0, 1000) }, deps);
+  const done = await reportLeg(env, ws, row, { status: "done", summary: summary.slice(0, 1000) }, deps);
+  await saveUsage();
+  return (await getRun(env.DB, ws, done.id)) ?? done;
 }
 
 /**

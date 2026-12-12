@@ -171,7 +171,7 @@ A run of it has three legs: "Make" (notes to draft, no scoring), "Checks in
 Postline" (slop and rules as code) and "Judge" (fact check and score, rewrite
 once below the bar).
 
-How a run moves: it is one run row (`runs.leg`, migration 0017) with every
+How a run moves: it is one run row (`runs.leg`, migration 0018) with every
 leg's plan in `input_json.legs`. When a leg reports done
 (`PATCH /agent/runs/{id}` with `leg`), the Worker runs the code legs that
 follow, then starts the next Claude leg on the same engine: the runner claims

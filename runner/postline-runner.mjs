@@ -84,6 +84,32 @@ export function toEvents(msg) {
   return out;
 }
 
+/**
+ * What the run used, from Claude Code's final `result` line: tokens, its cost
+ * estimate at API prices, time and turns. Null for any other line or when it
+ * carries no usage. Shape: runUsageSchema in packages/shared/src/usage.ts.
+ */
+export function usageOf(msg) {
+  if (msg?.type !== "result" || !msg.usage) return null;
+  const n = (v) => (Number.isFinite(v) && v >= 0 ? Math.round(v) : 0);
+  const u = msg.usage;
+  const models = Object.keys(msg.modelUsage ?? {});
+  const out = {
+    source: "claude-code",
+    inputTokens: n(u.input_tokens),
+    outputTokens: n(u.output_tokens),
+    cacheReadTokens: n(u.cache_read_input_tokens),
+    cacheWriteTokens: n(u.cache_creation_input_tokens),
+  };
+  if (Number.isFinite(msg.total_cost_usd) && msg.total_cost_usd >= 0) out.costUsd = Math.round(msg.total_cost_usd * 10000) / 10000;
+  if (Number.isFinite(msg.duration_ms)) out.durationMs = n(msg.duration_ms);
+  if (Number.isFinite(msg.num_turns)) out.turns = n(msg.num_turns);
+  // The main model: the one with the most output tokens.
+  const main = models.sort((a, b) => (msg.modelUsage[b]?.outputTokens ?? 0) - (msg.modelUsage[a]?.outputTokens ?? 0))[0];
+  if (main && /^[\w.:@/[\]-]{1,80}$/.test(main)) out.model = main;
+  return out;
+}
+
 // Step tools (packages/shared/src/pipeline.ts STEP_TOOLS) to Claude Code's built-in tools.
 // Bash is always there: Claude reaches Postline with curl.
 const BUILTIN = {
@@ -148,6 +174,7 @@ function runClaude(runId, prompt, cwd, toolset) {
     let queue = [];
     let last = "";
     let stderr = "";
+    let usage = null;
     const flush = async () => {
       if (!queue.length) return;
       const batch = queue.splice(0, 100);
@@ -161,6 +188,7 @@ function runClaude(runId, prompt, cwd, toolset) {
       } catch {
         return;
       }
+      usage = usageOf(msg) ?? usage;
       for (const e of toEvents(msg)) {
         queue.push(e);
         last = e.text;
@@ -173,6 +201,7 @@ function runClaude(runId, prompt, cwd, toolset) {
       clearInterval(ticker);
       await flush();
       await flush();
+      if (usage) await api("PUT", `/agent/runs/${runId}/usage`, usage).catch((err) => log(`Run ${runId}: usage upload failed (${err.message})`));
       resolve(result);
     };
     child.on("error", (err) => done({ code: -1, out: `Could not start Claude Code (${err.message}). Is it installed and signed in?` }));

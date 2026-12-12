@@ -80,6 +80,15 @@ describe("runs in legs", () => {
     expect(done.run.summary).toBe("Make: 2 drafted. Checks in Postline: 1 of 2 drafts passed Postline's checks. Judge: Fixed 1, scored 2.");
   });
 
+  it("adds up what each leg's session used", async () => {
+    const { run } = await json<{ run: { id: string } }>(await call("/api/runs", { method: "POST", body: JSON.stringify({ kind: "create", projectId: NWT, pipelineId: "judge" }) }));
+    const u = { source: "claude-code", inputTokens: 100, outputTokens: 10, costUsd: 0.5, durationMs: 1000, turns: 3 };
+    await agent(`/agent/runs/${run.id}/usage`, "PUT", u);
+    await agent(`/agent/runs/${run.id}/usage`, "PUT", u);
+    const row = await env.DB.prepare("SELECT usage_json FROM runs WHERE id = ?").bind(run.id).first<{ usage_json: string }>();
+    expect(JSON.parse(row!.usage_json)).toMatchObject({ inputTokens: 200, outputTokens: 20, costUsd: 1, durationMs: 2000, turns: 6 });
+  });
+
   it("fails on the leg that failed, and retries just that leg in the same run", async () => {
     const { run } = await json<{ run: { id: string } }>(await call("/api/runs", { method: "POST", body: JSON.stringify({ kind: "create", projectId: NWT, pipelineId: "judge" }) }));
     await agent("/agent/runs/claim", "POST");
