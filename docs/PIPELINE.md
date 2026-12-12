@@ -81,7 +81,12 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - `schedule`: days (`mon`..`sun`) and hour (0-23) in the workspace's time zone.
 - `keepDays`: also start a run when fewer than this many days of posts are
   lined up (waiting for review, approved or scheduled). 0 turns it off. Such
-  top-ups run at most twice a day.
+  top-ups run at most twice a day. Each pipeline counts only the posts it
+  made, so a video pipeline still tops up while text posts fill the calendar.
+  Posts made before Postline recorded the pipeline count for every pipeline
+  whose Write drafts step drafts their format (text also covers threads,
+  image also covers carousels). Days are posts divided by the project's
+  cadence (posts a day times active accounts).
 - `name`: the step's own name; empty uses the type's name.
 - `instructions`: extra lines for Claude on top of the step's default prompt.
   For `custom`, it is the whole prompt.
