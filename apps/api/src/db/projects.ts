@@ -167,19 +167,32 @@ export async function scheduledProjects(db: D1Database): Promise<{ id: string; w
 }
 
 /**
- * About how many days of posts the project has lined up: posts waiting for
- * review, approved, or scheduled from now on, divided by what its accounts
- * post a day (the cadence). Rough on purpose: it only decides when to top up.
+ * About how many days of posts a pipeline has lined up: its posts waiting for
+ * review, approved, or scheduled from now on, divided by what the project's
+ * accounts post a day (the cadence). Rough on purpose: it only decides when to
+ * top up. Each pipeline counts only the posts it made (posts.pipeline_id), so a
+ * Reels pipeline still tops up while text posts fill the calendar. Posts made
+ * before that column was set count for every pipeline whose writing step
+ * drafts their format.
  */
-export async function daysCovered(db: D1Database, ws: string, projectId: string, now: Date): Promise<number> {
+export async function daysCovered(
+  db: D1Database,
+  ws: string,
+  projectId: string,
+  pipeline: { id: string; formats: string[] },
+  now: Date,
+): Promise<number> {
+  const formats = pipeline.formats.length ? pipeline.formats : [""];
   const row = await db
     .prepare(
       `SELECT p.rules_json,
         (SELECT COUNT(*) FROM social_accounts a WHERE a.project_id = p.id AND a.active = 1) AS accounts,
-        (SELECT COUNT(*) FROM posts x WHERE x.project_id = p.id AND (x.stage IN ('review','approved') OR (x.stage = 'scheduled' AND (x.scheduled_at IS NULL OR x.scheduled_at >= ?)))) AS lined_up
+        (SELECT COUNT(*) FROM posts x WHERE x.project_id = p.id
+          AND (x.pipeline_id = ? OR (x.pipeline_id IS NULL AND x.format IN (${formats.map(() => "?").join(",")})))
+          AND (x.stage IN ('review','approved') OR (x.stage = 'scheduled' AND (x.scheduled_at IS NULL OR x.scheduled_at >= ?)))) AS lined_up
        FROM projects p WHERE p.workspace_id = ? AND p.id = ?`,
     )
-    .bind(now.toISOString(), ws, projectId)
+    .bind(pipeline.id, ...formats, now.toISOString(), ws, projectId)
     .first<{ rules_json: string; accounts: number; lined_up: number }>();
   if (!row) return 0;
   const perDay = Math.max(1, Number((JSON.parse(row.rules_json) as { cadence?: { perDay?: number } }).cadence?.perDay ?? 1)) * Math.max(1, row.accounts);
