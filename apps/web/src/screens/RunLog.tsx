@@ -1,9 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
-import { draftsPerRun, type Pipeline } from "@postline/shared";
+import { draftsPerRun, fmtTokens, readRunUsage, runCostLine, type Pipeline } from "@postline/shared";
 import { RunPanel } from "../components/run/RunPanel";
 import { RunStage } from "../components/run/RunStage";
 import { RetryRun } from "../components/run/RetryRun";
-import { Drawer, EmptyState, FullView, Icon, Segmented, SkLines, type IconName } from "../components/ui";
+import { Drawer, EmptyState, FoldRow, FullView, Icon, Segmented, SkLines, type IconName } from "../components/ui";
 import type { Run, RunEvent, RunPost } from "../lib/api";
 import { fmtDayTime, fmtTime } from "../lib/format";
 import { useOverlayParam } from "../lib/project";
@@ -72,6 +72,7 @@ function Body({ run, events, postCount, onRetry }: { run: Run; events: RunEvent[
         Started {fmtDayTime(run.started_at)}
         {run.finished_at && `, ended ${fmtTime(run.finished_at)}`}
       </p>
+      <RunCost run={run} />
       {(run.error || run.summary) && <p className={run.error ? "pl-runlog__error" : "pl-runlog__summary"}>{run.error ?? run.summary}</p>}
       {run.session_url && (
         <a className="pl-runlog__link" href={run.session_url} target="_blank" rel="noreferrer noopener">
@@ -97,6 +98,35 @@ function Body({ run, events, postCount, onRetry }: { run: Run; events: RunEvent[
           ))}
         </ol>
       )}
+    </div>
+  );
+}
+
+/**
+ * What a finished run used: minutes, tokens and, from Claude Code, its cost
+ * estimate at API prices. On a Claude plan nothing is billed per run, so the
+ * line says how heavy a run was; the tap shows the split.
+ */
+function RunCost({ run }: { run: Run }) {
+  const line = runCostLine(run);
+  const u = readRunUsage(run.usage_json);
+  if (!line) return null;
+  const detail = u
+    ? [
+        `${fmtTokens(u.inputTokens)} in, ${fmtTokens(u.outputTokens)} out`,
+        u.cacheReadTokens || u.cacheWriteTokens ? `${fmtTokens(u.cacheReadTokens)} read from cache, ${fmtTokens(u.cacheWriteTokens)} written to cache` : null,
+        u.turns ? `${u.turns} ${u.source === "api" ? (u.turns === 1 ? "call" : "calls") : "turns"}` : null,
+        u.model ?? null,
+        u.source === "claude-code"
+          ? `${u.costUsd !== undefined ? "The cost is Claude Code's estimate at API prices. " : ""}On a Claude plan nothing is billed per run: it shows how heavy the run was`
+          : "Billed to your Anthropic API key",
+      ].filter((x): x is string => !!x)
+    : ["This engine doesn't report tokens. Claude Code on your computer and the API key do"];
+  return (
+    <div className="pl-runlog__cost">
+      <FoldRow label="Used" value={line.replace(" at API prices", "")}>
+        <ul className="pl-runlog__costlist">{detail.map((d) => <li key={d}>{d}</li>)}</ul>
+      </FoldRow>
     </div>
   );
 }
@@ -133,6 +163,7 @@ function RunLive({ run, events, posts, onClose, onRetry }: { run: Run; events: R
         </div>
         <aside className="pl-runlive__side">
           <RunPanel view={view} meta={project?.name ?? ""} />
+          {!going && <RunCost run={run} />}
           {(run.error || run.summary) && <p className={run.error ? "pl-runlog__error" : "pl-runlog__summary"}>{run.error ?? run.summary}</p>}
           {run.session_url && (
             <a className="pl-runlog__link" href={run.session_url} target="_blank" rel="noreferrer noopener">

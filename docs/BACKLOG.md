@@ -32,6 +32,7 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-12 | 63 | Run cost: `runs.usage_json` (migration 0017) with tokens, Claude Code's cost estimate at API prices, time, turns and model. The runner reads Claude Code's `result` line and sends it to `PUT /agent/runs/:id/usage` (works after the run closed); the API-key engine adds up its calls, failed runs included; routines show minutes only. Folded "Used" row on the run log; `usage_json` on `get_run` / `list_runs` |
 | 2026-12-12 | 60 | Top-ups count each pipeline's own posts: `daysCovered` counts posts with that `pipeline_id`, plus older posts (no pipeline recorded) whose format the pipeline's Write drafts mix produces (`draftFormats` in shared) |
 | 2026-12-11 | 56 | Pipeline history: last 10 saves per pipeline with who saved them (`me` or `agent:<name>`) and what changed in plain words (`pipeline_versions`, migration 0016), Restore with Undo under Studio > Pipeline > ... > Version history, MCP `list_pipeline_versions` and `restore_pipeline_version` |
 | 2026-12-11 | 58 | The hook goes out: one `postText` in shared builds the scheduler's text (hook in front when the body doesn't start with it) for the outbox, the Review preview and the drawer counter; `POST /api/posts` counts the hook against the platform limit |
@@ -76,7 +77,6 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 - **Notify on failed runs** (email or push) instead of only showing them in the dashboard.
 - **Step reports from the API-key engine.** Routines and the computer runner report steps; the API-key engine doesn't yet.
 - **Send threads and media to the scheduler.** The outbox skips threads and image/video posts without media; they stay approved.
-- **Usage per run**: tokens or plan usage, so buyers see what a run costs on their plan.
 
 ## AI engines
 

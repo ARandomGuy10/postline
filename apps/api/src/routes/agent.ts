@@ -1,12 +1,12 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { FORMATS, ROUTINE_STAGES, runnerInventorySchema, scoreInputSchema } from "@postline/shared";
+import { FORMATS, ROUTINE_STAGES, runnerInventorySchema, runUsageSchema, scoreInputSchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
 import { markNotesUsed } from "../db/notes";
-import { addRunEvents, claimLocalRun, createScheduledRun, updateRun } from "../db/runs";
+import { addRunEvents, claimLocalRun, createScheduledRun, setRunUsage, updateRun } from "../db/runs";
 import { putSetting } from "../db/settings";
 import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
@@ -210,6 +210,14 @@ agent.put("/runner/inventory", async (c) => {
 agent.patch("/runs/:id", async (c) => {
   const body = parse(runPatch, await c.req.json().catch(() => ({})));
   return c.json({ run: await updateRun(c.env.DB, c.get("workspaceId"), c.req.param("id"), body) });
+});
+
+// The runner reports what Claude Code used (tokens, its cost estimate, time) once
+// the session ends, for the run log. Allowed on closed runs: Claude closes the run first.
+agent.put("/runs/:id/usage", async (c) => {
+  const body = parse(runUsageSchema, await c.req.json().catch(() => ({})));
+  await setRunUsage(c.env.DB, c.get("workspaceId"), c.req.param("id"), body);
+  return c.json({ ok: true });
 });
 
 const runEvents = z.object({

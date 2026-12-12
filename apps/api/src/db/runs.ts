@@ -1,10 +1,10 @@
-import { ulid } from "@postline/shared";
+import { ulid, type RunUsage } from "@postline/shared";
 import type { Env } from "../env";
 import { ApiError } from "../lib/errors";
 import { RoutineClient, type RoutineKind } from "../lib/routine-client";
 import { K } from "../lib/config";
 import { getSetting } from "./settings";
-import { completeFor, draftWithEngine, rescoreWithEngine, weeklyWithEngine, type Complete } from "../lib/ai-engine";
+import { completeFor, draftWithEngine, rescoreWithEngine, UsageMeter, weeklyWithEngine, type Complete } from "../lib/ai-engine";
 
 export interface RunRow {
   id: string;
@@ -18,6 +18,8 @@ export interface RunRow {
   finished_at: string | null;
   summary: string | null;
   error: string | null;
+  /** What the run used (runUsageSchema), when its engine reported it. Migration 0017. */
+  usage_json?: string | null;
 }
 
 const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
@@ -32,6 +34,7 @@ export async function startRun(
   input: { workspaceId: string; projectId: string | null; kind: RoutineKind; requestedBy: string; payload: Record<string, unknown>; engine?: "routines" },
   client = new RoutineClient(env),
   complete?: Complete,
+  meter?: UsageMeter,
 ): Promise<RunRow> {
   const since = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
   const active = await env.DB.prepare(
@@ -57,7 +60,7 @@ export async function startRun(
     .bind(id, input.workspaceId, input.projectId, input.kind, input.requestedBy, JSON.stringify(payload), now)
     .run();
 
-  if (engine) return runWithEngine(env, id, input, payload, complete);
+  if (engine) return runWithEngine(env, id, input, payload, complete, meter);
   // Claude Code on the owner's computer: the run waits as "requested" until the runner claims it.
   if (local) return (await getRun(env.DB, input.workspaceId, id))!;
 
@@ -248,11 +251,12 @@ async function runWithEngine(
   input: { workspaceId: string; projectId: string | null; kind: RoutineKind },
   payload: Record<string, unknown>,
   complete?: Complete,
+  meter = new UsageMeter(),
 ): Promise<RunRow> {
   const ws = input.workspaceId;
   try {
     await env.DB.prepare("UPDATE runs SET status = 'running' WHERE id = ?").bind(id).run();
-    const llm = complete ?? (await completeFor(env, ws));
+    const llm = complete ?? (await completeFor(env, ws, meter));
     let summary: string;
     if (input.kind === "create") {
       const r = await draftWithEngine(
@@ -269,13 +273,29 @@ async function runWithEngine(
       const r = await rescoreWithEngine(env, ws, String(payload.postId), llm);
       summary = `Scored ${r.total}${r.promoted ? ", sent to review" : ""}`;
     }
-    await env.DB.prepare("UPDATE runs SET status = 'done', summary = ?, finished_at = ? WHERE id = ?").bind(summary, new Date().toISOString(), id).run();
+    await env.DB.prepare("UPDATE runs SET status = 'done', summary = ?, finished_at = ?, usage_json = ? WHERE id = ?").bind(summary, new Date().toISOString(), usageJson(meter), id).run();
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    await env.DB.prepare("UPDATE runs SET status = 'failed', error = ?, finished_at = ? WHERE id = ?").bind(message, new Date().toISOString(), id).run();
+    // A failed run still used what it used.
+    await env.DB.prepare("UPDATE runs SET status = 'failed', error = ?, finished_at = ?, usage_json = ? WHERE id = ?").bind(message, new Date().toISOString(), usageJson(meter), id).run();
     throw err;
   }
   return (await getRun(env.DB, ws, id))!;
+}
+
+const usageJson = (meter: UsageMeter): string | null => {
+  const u = meter.toUsage();
+  return u ? JSON.stringify(u) : null;
+};
+
+/**
+ * What a run used, reported by the runner after Claude Code ends (Claude
+ * usually closes the run itself first, so this works on closed runs too).
+ * A later report replaces an earlier one.
+ */
+export async function setRunUsage(db: D1Database, ws: string, id: string, usage: RunUsage): Promise<void> {
+  const res = await db.prepare("UPDATE runs SET usage_json = ? WHERE workspace_id = ? AND id = ?").bind(JSON.stringify(usage), ws, id).run();
+  if (!res.meta.changes) throw new ApiError(404, "not_found", "Run not found");
 }
 
 /** True when the project had a research run started since `since`. */
