@@ -56,6 +56,23 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - Runs can only write research, drafts and scores. Approving, scheduling and
   posting stay with the owner, whatever a step's prompt says.
 
+## History
+
+Postline keeps the last 10 saves of each pipeline (`pipeline_versions`,
+migration 0016): when, who saved it (`me`, or `agent:<token name>`) and what it
+changed from the save before. A save that changes nothing but the score bar adds
+no version. The first save of a pipeline saved before history existed also
+keeps how it was before, so that save can be undone too.
+
+- `GET /api/projects/{id}/pipelines/{pipelineId}/versions`: newest first, each
+  with `action` (`save`, `restore` or `before`), `savedBy`, `createdAt`,
+  `changes` (plain words), `current` and the full `pipeline`.
+- `POST /api/projects/{id}/pipelines/{pipelineId}/versions/{versionId}/restore`:
+  puts that version back as a new save (action `restore`). A deleted pipeline
+  comes back this way if the project has room.
+- MCP: `list_pipeline_versions`, `restore_pipeline_version`. In the app:
+  Studio > Pipeline > ... > Version history.
+
 ## Shape
 
 ```json
@@ -81,7 +98,12 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 - `schedule`: days (`mon`..`sun`) and hour (0-23) in the workspace's time zone.
 - `keepDays`: also start a run when fewer than this many days of posts are
   lined up (waiting for review, approved or scheduled). 0 turns it off. Such
-  top-ups run at most twice a day.
+  top-ups run at most twice a day. Each pipeline counts only the posts it
+  made, so a video pipeline still tops up while text posts fill the calendar.
+  Posts made before Postline recorded the pipeline count for every pipeline
+  whose Write drafts step drafts their format (text also covers threads,
+  image also covers carousels). Days are posts divided by the project's
+  cadence (posts a day times active accounts).
 - `name`: the step's own name; empty uses the type's name.
 - `instructions`: extra lines for Claude on top of the step's default prompt.
   For `custom`, it is the whole prompt.

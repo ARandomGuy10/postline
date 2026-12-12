@@ -359,6 +359,16 @@ const firstOn = (p: Pipeline, types: StepType[]) => p.steps.find((s) => s.on && 
 
 /** How many new drafts a run writes: the first writing step's count. */
 export const draftsPerRun = (p: Pipeline): number => firstOn(p, ["draft"])?.cfg.perRun ?? 6;
+/**
+ * The post formats a pipeline's first writing step drafts (mix above 0).
+ * Text covers threads and image covers carousels. A pipeline with no writing
+ * step (or no mix) counts as making every format.
+ */
+export function draftFormats(p: Pipeline): string[] {
+  const mix = firstOn(p, ["draft"])?.cfg.mix;
+  if (!mix) return ["text", "thread", "image", "carousel", "video"];
+  return [...(mix.text > 0 ? ["text", "thread"] : []), ...(mix.image > 0 ? ["image", "carousel"] : []), ...(mix.video > 0 ? ["video"] : [])];
+}
 /** The standing focus on the first research step, or "". */
 export const standingFocus = (p: Pipeline): string => firstOn(p, ["web"])?.cfg.focus ?? "";
 

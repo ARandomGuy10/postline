@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compileLegs, compilePlan, hasLegs, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { pipelineChanges } from "../src/pipeline-history";
+import { STEP_INFO } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -161,6 +163,22 @@ describe("pipeline", () => {
   });
 });
 
+describe("pipelineChanges", () => {
+  const base = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["thu", "mon"] as ("mon" | "thu")[], hour: 8 } };
+  it("says what changed in plain words", () => {
+    const after = { ...base, name: "Reels", schedule: { ...base.schedule, hour: 9 }, steps: [step("custom", "mine", { name: "Hooks" }), ...base.steps.filter((s) => s.type !== "angles")] };
+    expect(pipelineChanges(base, after, 10)).toEqual(["Renamed to Reels", "Runs Mon Thu 09:00", "Added Hooks", "Removed Pick angles"]);
+  });
+  it("notices edits and order, and caps the list", () => {
+    const [a, b, ...rest] = base.steps;
+    const after = { ...base, keepDays: 3, schedule: { ...base.schedule, enabled: false }, steps: [b!, { ...a!, instructions: "More numbers" }, ...rest] };
+    expect(pipelineChanges(base, after, 10)).toEqual(["Schedule off", "Keeps 3 days lined up", `Edited ${a!.name || STEP_INFO[a!.type].name}`, "Changed the step order"]);
+    expect(pipelineChanges(base, after, 3)).toEqual(["Schedule off", "Keeps 3 days lined up", "and 2 more changes"]);
+    expect(pipelineChanges(null, after)).toEqual([]);
+    expect(pipelineChanges(base, base)).toEqual([]);
+  });
+});
+
 describe("product facts in briefs", () => {
   it("draft and fact check steps point at rules.facts", () => {
     expect(defaultStepBrief(step("draft", "d"), 70)).toContain("rules.facts");
@@ -236,5 +254,13 @@ describe("sessions and code checks", () => {
     expect(readPipeline(writePipelines([DEFAULT_PIPELINE]))).toEqual(DEFAULT_PIPELINE);
     expect(JSON.stringify(DEFAULT_PIPELINE)).not.toContain("session");
     expect(readPipeline(writePipelines([pj]))).toEqual(pj);
+  });
+});
+
+describe("history lines for sessions", () => {
+  it("says when a step starts a new session or runs in Postline", async () => {
+    const { pipelineChanges } = await import("../src/pipeline-history");
+    const after = { ...DEFAULT_PIPELINE, steps: DEFAULT_PIPELINE.steps.map((s) => (s.id === "score" ? { ...s, session: "new" as const } : s.id === "rules" ? { ...s, cfg: { mode: "code" as const } } : s)) };
+    expect(pipelineChanges(DEFAULT_PIPELINE, after)).toEqual(["Guardrail check runs in Postline", "Score starts a new session"]);
   });
 });
