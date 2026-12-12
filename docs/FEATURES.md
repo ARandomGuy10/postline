@@ -153,6 +153,10 @@ The bottom bar says how far approving everything would cover you. On a phone the
 
 If a run fails or ends with no drafts, the error shows with **Note for Claude** and **Try again**. Try again uses your current pipeline, so a fix you just made applies.
 
+**Run cost:** once a run ends, a folded **Used** row says what it took, for example "17 min, 683k tokens, about $2.84". Tap it for the split: tokens in and out, cache reads and writes, turns and the model. Claude Code on your computer reports tokens and its own cost estimate at API prices (on a Claude plan nothing is billed per run; it shows how heavy a run was). The API-key engine reports tokens, billed to your key. Cloud routines don't report usage, so their runs show minutes only.
+
+![Run cost](screens/run-cost.jpg)
+
 | Live run | Failed run with retry |
 | --- | --- |
 | ![Live steps](screens/live-steps.jpg) | ![Retry a run](screens/retry-run.jpg) |

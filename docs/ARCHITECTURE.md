@@ -56,7 +56,7 @@ Every request gets an **actor**, decided by the Worker from how the request was 
 | --- | --- | --- | --- | --- |
 | `/api/*` | You in the browser | Cloudflare Access JWT (verified against Access's keys) | `me` | Everything |
 | `/mcp`, `/api/*` | Your own agent | `Authorization: Bearer plk_...` agent token (stored hashed) | `agent` | Everything except approve, schedule, keys, scheduler, sending, tokens. Stored as `me` with `via = agent:<name>` |
-| `/agent/*` | A run (routine or runner) | Access service token | `routine` | Write ideas, drafts, scores, step reports, run status. Nothing else (403) |
+| `/agent/*` | A run (routine or runner) | Access service token | `routine` | Write ideas, drafts, scores, step reports, run status and usage. Nothing else (403) |
 | cron | The Worker itself | n/a | `system` | Send approved posts, mark posted, start scheduled runs |
 
 Identity lives behind one middleware (`apps/api/src/auth/access.ts`), so a hosted version can swap Access for another login without touching routes.

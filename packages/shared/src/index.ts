@@ -12,3 +12,4 @@ export * from "./metrics";
 export * from "./checks";
 export * from "./pipeline-history";
 export * from "./post-text";
+export * from "./usage";

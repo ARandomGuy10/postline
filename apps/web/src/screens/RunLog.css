@@ -20,7 +20,10 @@
 /* the live view: the stage with its orbit, and the panel beside it */
 .pl-runlive { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: var(--space-4); height: 100%; min-height: 0; }
 .pl-runlive__stage { min-height: 0; }
-.pl-runlive__side { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; }
+.pl-runlive__side { display: flex; flex-direction: column; gap: var(--space-3); min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* The panel takes the room the rows under it (summary, run cost, retry) leave, so they never sit on top of it. */
+.pl-runlive__side > .pl-rp { height: auto; flex: 1 0 auto; }
+.pl-runlive__side > :not(.pl-rp) { flex: none; }
 .pl-full .pl-ov__body:has(.pl-runlive) { overflow: hidden; }
 @media (max-width: 900px) {
   .pl-runlive { grid-template-columns: minmax(0, 1fr); height: auto; }
@@ -30,3 +33,6 @@
 }
 /* phones: the visual is picked in Settings > Appearance; the header has no room for it */
 @media (max-width: 640px) { .pl-runlive__pick { display: none; } }
+/* What a finished run used: one folded row, the split one tap away. */
+.pl-runlog__cost { font-variant-numeric: tabular-nums; }
+.pl-runlog__costlist { list-style: none; margin: 0; padding: 0 0 var(--space-2); display: grid; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-sub); }

@@ -106,6 +106,8 @@ export interface Run {
   error: string | null;
   /** What the run was started with: count, focus, plan and the pipeline steps. */
   input_json?: string | null;
+  /** What the run used (runUsageSchema), when its engine reported it. */
+  usage_json?: string | null;
 }
 
 export interface RunEvent {
