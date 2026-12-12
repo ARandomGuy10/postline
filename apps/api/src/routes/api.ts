@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { aiEngineOf } from "../lib/config";
@@ -255,7 +255,9 @@ api.post("/posts", async (c) => {
   if (!platform) throw new ApiError(400, "invalid_input", "That account isn't one of this project's accounts");
   const rules = projectRulesSchema.safeParse(JSON.parse(project.rules_json));
   const max = rules.success && (PLATFORMS as readonly string[]).includes(platform) ? rules.data.platforms[platform as (typeof PLATFORMS)[number]].maxChars : undefined;
-  if (max && body.body.length > max) throw new ApiError(400, "too_long", `The post is ${body.body.length} characters; this account's limit is ${max}`);
+  // The limit counts what goes out: a hook that isn't the body's first line is sent in front of it.
+  const sent = postText({ hook: body.hook, body: body.body }).length;
+  if (max && sent > max) throw new ApiError(400, "too_long", `The post is ${sent} characters; this account's limit is ${max}`);
   const checks = checksFor(project.rules_json, platform, body.body, body.thread);
   const research = body.notes || body.sources?.length ? { notes: body.notes ?? null, sources: body.sources ?? [] } : null;
   const via = viaOf(c);
