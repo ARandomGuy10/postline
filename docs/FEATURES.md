@@ -27,7 +27,7 @@ flowchart LR
   B --> C[Claude scores and checks]
   C --> D{You review}
   D -- Approve --> E[Scheduler queue]
-  D -- Send back with a note --> B
+  D -- Request changes with a note --> B
   D -- Reject --> F[Archived]
   E --> G[Posted]
 ```
@@ -74,7 +74,7 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 **Where:** the inbox icon, or Start review on Today.
 
-**What it does:** shows one post at a time as it will look on the platform, with its score on the right: the number, whether it clears your bar, whether it passed your guardrails, and "one thing to improve". Fold open **Why 78** for the score parts, **Sources** for what Claude read, and **Research notes**.
+**What it does:** shows one post at a time laid out like the feed it goes to, with its score on the right. The preview follows the account's platform: X and Threads (avatar column, a thread as joined posts), LinkedIn (name block, text folded after about three lines with "…more"), Instagram (tall image first, caption under it folded after about two lines) and TikTok (tall video frame, caption over the bottom, actions down the side). Tap "more" to read the rest, the way a reader would. It uses Postline's own look, not the platforms' logos or colours. The score panel shows the number, whether it clears your bar, whether it passed your guardrails, and "one thing to improve". Fold open **Why 78** for the score parts, **Sources** for what Claude read, and **Research notes**.
 
 **How to use it:**
 
@@ -82,7 +82,7 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 | --- | --- | --- |
 | Approve | `A` | Moves to Approved. A toast offers Undo. |
 | Edit | `E` | Fix the text in place, then approve. |
-| Send back | `S` | Asks for a note and returns the post to Drafts with it, for Claude to rework. |
+| Request changes | `R` | Asks what should change and returns the post to Drafts with your note. The next run rewrites it first, addressing the note, and it comes back to Review. Agents can do the same with the MCP tool `request_changes`. |
 | Reject | `X` | Archives it (restorable). A toast offers Undo. |
 | Next / previous | `J` / `K` | Move through the queue. |
 | Leave | `Esc` | Back to where you were. |
@@ -90,6 +90,8 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 The bottom bar says how far approving everything would cover you. On a phone the actions sit in a bottom bar under your thumb.
 
 ![Review](screens/review.jpg)
+
+The post drawer has the same preview under **Preview** (folded), updating as you type, and **Request changes** in its "..." menu while the post waits for review.
 
 **The score:** six parts add up to 100: hook strength (25), fit with project themes (20), format fit for the platform (15), novelty against your last 30 posts (15), similarity to past top performers (15), clarity (10). The server recomputes it, so a run can't inflate it. Drafts under the bar never reach you unless you ask for them in the Score step.
 

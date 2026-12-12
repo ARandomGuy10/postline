@@ -632,7 +632,7 @@ function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, warning
           <div className="pl-insp__out">
             <span>Approve<b>Goes to Schedule</b></span>
             <span>Edit, then approve<b>Claude learns from edits</b></span>
-            <span>Send back with a note<b>Rewritten next run</b></span>
+            <span>Request changes with a note<b>Rewritten next run</b></span>
             <span>Reject<b>Never posted</b></span>
           </div>
         </>

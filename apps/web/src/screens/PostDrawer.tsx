@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { PRE_SCHEDULER } from "@postline/shared";
-import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, NeedsMedia, postText, RuleCheck, ScoreBreakdown, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
+import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, NeedsMedia, PLATFORM_LIMITS, PlatformPreview, postText, RuleCheck, ScoreBreakdown, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { fmtDayTime } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -8,9 +8,9 @@ import { useAccounts, useEditPost, usePost, useStartRun, useTransition } from ".
 import { parseResearch, parseScore, ruleCheckOf } from "../lib/score";
 import { metricsLine } from "../lib/metrics";
 import { MetricsList } from "../components/MetricsList";
+import { RequestChangesSheet } from "../components/RequestChangesSheet";
 import "./PostDrawer.css";
 
-const LIMITS: Record<string, number> = { x: 280, threads: 500, instagram: 2200, tiktok: 2200, linkedin: 3000 };
 const ACTOR = { me: "You", routine: "Claude", system: "Postline" } as const;
 
 export function PostDrawer() {
@@ -41,7 +41,8 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
 
   const locked = post.stage === "scheduled" || post.stage === "posted";
   const account = accounts.data?.find((a) => a.id === accountId);
-  const limit = LIMITS[account?.platform ?? "x"] ?? 280;
+  const limit = PLATFORM_LIMITS[account?.platform ?? "x"] ?? 280;
+  const [askChanges, setAskChanges] = useState(false);
   const length = postText({ hook, body }).length;
   const dirty = hook !== post.hook || body !== post.body || alt !== (post.alt_text ?? "") || accountId !== (post.account_id ?? "");
   const score = parseScore(post);
@@ -66,7 +67,16 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
   const items: MenuItem[] = [
     { label: "Score again", icon: "rescore", disabled: locked, onSelect: () => rescore.mutate({ kind: "rescore", postId: post.id }, { onSuccess: () => toast("Scoring again. The new score lands here when Claude is done"), onError: (e) => toast(e.message, { error: true }) }) },
   ];
-  if (post.stage === "review") items.unshift({ label: "Approve", icon: "check", onSelect: () => move.mutate({ post, to: "approved" }, { onSuccess: (r) => toast("Approved", { undo: () => move.mutate({ post: r.post, to: "review" }) }) }) });
+  if (post.stage === "review") {
+    items.unshift(
+      { label: "Approve", icon: "check", onSelect: () => move.mutate({ post, to: "approved" }, { onSuccess: (r) => toast("Approved", { undo: () => move.mutate({ post: r.post, to: "review" }) }) }) },
+      { label: "Request changes", icon: "changes", onSelect: () => setAskChanges(true) },
+    );
+  }
+  const requestChanges = (note: string) => {
+    setAskChanges(false);
+    move.mutate({ post, to: "draft", note }, { onSuccess: () => { toast("Changes requested. Claude rewrites it on the next run"); onClose(); }, onError: (e) => toast(e.message, { error: true }) });
+  };
   if (post.stage === "scheduled") {
     items.push({
       label: "Unschedule", icon: "back",
@@ -101,6 +111,16 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
       {post.format !== "text" && post.format !== "thread" && <TextField label="Alt text" multiline rows={2} value={alt} onChange={setAlt} max={1000} />}
       {post.review_note && <p className="pl-pd__locked">Your note: {post.review_note}</p>}
       <div className="pl-pd__folds">
+        <FoldRow label="Preview" value={account ? `${account.handle} · ${account.platform === "x" ? "X" : account.platform}` : "No account"}>
+          <PlatformPreview
+            compact
+            post={{ ...post, hook, body, alt_text: alt || null }}
+            name={project?.name ?? ""}
+            handle={account?.handle ?? ""}
+            platform={account?.platform}
+            media={data.media}
+          />
+        </FoldRow>
         {post.stage === "posted" && (
           <FoldRow label="Results" value={metricsLine(data.metrics?.at(-1))} defaultOpen>
             <MetricsList captures={data.metrics ?? []} />
@@ -150,6 +170,7 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
         <Button variant="primary" disabled={!dirty || locked || edit.isPending} onClick={save}>{edit.isPending ? "Saving" : "Save"}</Button>
         <Menu items={items} trigger={<IconButton icon="more" label="More actions" />} />
       </div>
+      <RequestChangesSheet open={askChanges} onClose={() => setAskChanges(false)} onConfirm={requestChanges} />
     </div>
   );
 }

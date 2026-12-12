@@ -2,7 +2,7 @@ import { Kbd, Sheet } from "../components/ui";
 import { useOverlayParam } from "../lib/project";
 
 const KEYS: [string, string][] = [
-  ["A", "Approve"], ["E", "Edit"], ["S", "Send back"], ["X", "Reject"], ["J", "Next post"], ["K", "Previous post"],
+  ["A", "Approve"], ["E", "Edit"], ["R", "Request changes"], ["X", "Reject"], ["J", "Next post"], ["K", "Previous post"],
   ["Esc", "Leave review or close"], ["G", "Go to Today"], ["?", "Show this list"],
 ];
 
