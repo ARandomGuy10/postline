@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { compilePlan, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { pipelineChanges } from "../src/pipeline-history";
+import { STEP_INFO } from "../src/pipeline";
 
 const on = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["mon" as const, "thu" as const], hour: 8 } };
 
@@ -158,6 +160,22 @@ describe("pipeline", () => {
     expect(pipelineWarnings(p, "anthropic")[0]?.message).toBe(NEEDS_WEB);
     for (const engine of ["local", "routines", null, undefined]) expect(pipelineWarnings(p, engine)).toEqual([]);
     expect(pipelineProblems(p, { themes: ["x"] })).toEqual([]);
+  });
+});
+
+describe("pipelineChanges", () => {
+  const base = { ...DEFAULT_PIPELINE, schedule: { enabled: true, days: ["thu", "mon"] as ("mon" | "thu")[], hour: 8 } };
+  it("says what changed in plain words", () => {
+    const after = { ...base, name: "Reels", schedule: { ...base.schedule, hour: 9 }, steps: [step("custom", "mine", { name: "Hooks" }), ...base.steps.filter((s) => s.type !== "angles")] };
+    expect(pipelineChanges(base, after, 10)).toEqual(["Renamed to Reels", "Runs Mon Thu 09:00", "Added Hooks", "Removed Pick angles"]);
+  });
+  it("notices edits and order, and caps the list", () => {
+    const [a, b, ...rest] = base.steps;
+    const after = { ...base, keepDays: 3, schedule: { ...base.schedule, enabled: false }, steps: [b!, { ...a!, instructions: "More numbers" }, ...rest] };
+    expect(pipelineChanges(base, after, 10)).toEqual(["Schedule off", "Keeps 3 days lined up", `Edited ${a!.name || STEP_INFO[a!.type].name}`, "Changed the step order"]);
+    expect(pipelineChanges(base, after, 3)).toEqual(["Schedule off", "Keeps 3 days lined up", "and 2 more changes"]);
+    expect(pipelineChanges(null, after)).toEqual([]);
+    expect(pipelineChanges(base, base)).toEqual([]);
   });
 });
 

@@ -32,6 +32,8 @@ Ranked 2026-12-09 by how much each helps the user plus how much it makes someone
 
 | Merged | PR | What shipped |
 | --- | --- | --- |
+| 2026-12-12 | 60 | Top-ups count each pipeline's own posts: `daysCovered` counts posts with that `pipeline_id`, plus older posts (no pipeline recorded) whose format the pipeline's Write drafts mix produces (`draftFormats` in shared) |
+| 2026-12-11 | 56 | Pipeline history: last 10 saves per pipeline with who saved them (`me` or `agent:<name>`) and what changed in plain words (`pipeline_versions`, migration 0016), Restore with Undo under Studio > Pipeline > ... > Version history, MCP `list_pipeline_versions` and `restore_pipeline_version` |
 | 2026-12-11 | 58 | The hook goes out: one `postText` in shared builds the scheduler's text (hook in front when the body doesn't start with it) for the outbox, the Review preview and the drawer counter; `POST /api/posts` counts the hook against the platform limit |
 | 2026-12-11 | 59 | Weekly learnings: Saturday 09:00 cron reviews each project with 5+ measured posts on its engine (API key in the Worker, `routines/weekly.md` for the runner and routines; weekly no longer refused on the API or local engine), `/agent/results` and `/agent/learnings` for routines, skips said on Today, `GET /api/learnings`, MCP `get_learnings`, and "What the writer learned" on Results |
 | 2026-12-11 | 55 | Metrics get written: `Scheduler.metrics()` (Buffer `Post.metrics`, Postiz null), the hourly outbox reads sent posts at +24h, +72h and +7d (10 an hour), `posts.pipeline_id` from the run (migration 0015), metrics on `GET /api/posts(/:id)`, `GET /api/metrics` and MCP `get_metrics`, and a real Results screen plus Results in the post drawer |
@@ -65,7 +67,6 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 - **Describe a step.** Type "find what Reddit says about {themes} this week" and Claude writes the step's prompt and picks its tools.
 - **Social data source (Monid or similar).** Read-only Reddit, TikTok and YouTube search, posts, comments and transcripts behind an interface, BYO key per workspace. After the editor (Surya, 2026-12-08). Check its terms for resale first.
 - **Template picker for a new project** in setup, and "describe the pipeline in a sentence".
-- **Pipeline history.** Keep earlier saves so an agent's change can be undone.
 - **Several pipelines per project.** For example a "daily tips" pipeline and a "weekly deep dive" pipeline in the same project, each with its own schedule and settings.
 - **Notify me step**, once notifications exist.
 

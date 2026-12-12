@@ -5,10 +5,11 @@ import {
   TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
 import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
-import { api, ApiError, type Project } from "../../lib/api";
-import { displayTz, fmtDayTime, tzCity } from "../../lib/format";
-import { useConfig, useDeletePipeline, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
+import { api, ApiError, type PipelineVersion, type Project } from "../../lib/api";
+import { displayTz, fmtAgo, fmtDayTime, tzCity } from "../../lib/format";
+import { useConfig, useDeletePipeline, useRestorePipelineVersion, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
 import { NewPipelineSheet } from "./PipelineSwitcher";
+import { HistorySheet } from "./HistorySheet";
 import { StepTools } from "./StepTools";
 import { skillNames, StepSkills } from "./StepSkills";
 import { fixed, insertStep, moveStep, newId, orderOk, stepName } from "./model";
@@ -80,11 +81,12 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
   const [p, setP] = useState<Pipeline>(pipeline);
   const [bar, setBar] = useState(project.score_threshold);
   const [sel, setSel] = useState<string>(pipeline.steps[0]?.id ?? "trigger");
-  const [sheet, setSheet] = useState<null | { kind: "library"; at: number } | { kind: "templates" } | { kind: "paste" } | { kind: "duplicate" } | { kind: "delete" }>(null);
+  const [sheet, setSheet] = useState<null | { kind: "library"; at: number } | { kind: "templates" } | { kind: "paste" } | { kind: "duplicate" } | { kind: "delete" } | { kind: "history" }>(null);
   const [dragId, setDragId] = useState<string | null>(null);
   const [overId, setOverId] = useState<string | null>(null);
   const save = useSavePipeline();
   const remove = useDeletePipeline();
+  const restore = useRestorePipelineVersion();
   const start = useStartRun();
   const engine = useConfig().data?.ai.engine;
   const rules = project.rules;
@@ -115,6 +117,19 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
         onSuccess: () => {
           const next = p.schedule.enabled ? nextRun(p, new Date(), displayTz()) : null;
           toast(next ? `Saved. Next run ${fmtDayTime(next.toISOString())}` : "Saved");
+        },
+        onError: (e) => toast(e.message, { error: true }),
+      },
+    );
+  // Lives here, not in the history sheet, so the toast's Undo still works after the sheet closes.
+  const restoreVersion = (v: PipelineVersion, undoTo?: string) =>
+    restore.mutate(
+      { id: project.id, pipelineId: p.id, versionId: v.id },
+      {
+        onSuccess: ({ pipeline: next }) => {
+          setP(next);
+          if (!undoTo) return void toast("Undone");
+          toast(`Restored the version from ${fmtAgo(v.createdAt).toLowerCase()}`, { undo: () => restoreVersion({ ...v, id: undoTo }) });
         },
         onError: (e) => toast(e.message, { error: true }),
       },
@@ -178,6 +193,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
         <Menu
           trigger={<IconButton icon="more" label="More" />}
           items={[
+            { label: "Version history", icon: "history", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "history" })) },
             { label: "Start from a template", icon: "grid", onSelect: () => setSheet({ kind: "templates" }) },
             { label: "Copy as JSON", icon: "copy", hint: "For Claude", onSelect: () => void copy() },
             { label: "Paste a pipeline", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
@@ -344,6 +360,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
           }}
         />
       )}
+      {sheet?.kind === "history" && <HistorySheet projectId={project.id} pipelineId={p.id} busy={restore.isPending} onClose={() => setSheet(null)} onRestore={restoreVersion} />}
       {sheet?.kind === "duplicate" && <NewPipelineSheet project={project} from={p.id} copy onClose={() => setSheet(null)} onCreated={(id) => { setSheet(null); onSwitch(id); }} />}
       {sheet?.kind === "delete" && (
         <Sheet

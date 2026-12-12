@@ -117,6 +117,7 @@ export function useSavePipeline() {
       return api.savePipeline(id, body);
     },
     onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["pipeline-versions"] });
       void qc.invalidateQueries({ queryKey: keys.projects });
       void qc.invalidateQueries({ queryKey: ["studio"] });
     },
@@ -131,6 +132,21 @@ export function useCreatePipeline() {
       return api.createPipeline(id, body);
     },
     onSuccess: () => void qc.invalidateQueries({ queryKey: keys.projects }),
+  });
+}
+
+export const usePipelineVersions = (id: string, pipelineId: string) =>
+  useQuery({ queryKey: ["pipeline-versions", id, pipelineId], queryFn: () => api.pipelineVersions(id, pipelineId) });
+
+export function useRestorePipelineVersion() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; pipelineId: string; versionId: string }) => api.restorePipelineVersion(v.id, v.pipelineId, v.versionId),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: keys.projects });
+      void qc.invalidateQueries({ queryKey: ["studio"] });
+      void qc.invalidateQueries({ queryKey: ["pipeline-versions"] });
+    },
   });
 }
 

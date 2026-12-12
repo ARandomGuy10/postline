@@ -1,4 +1,4 @@
-import { isDue, localSlot, readPipelines } from "@postline/shared";
+import { draftFormats, isDue, localSlot, readPipelines } from "@postline/shared";
 import { runPayload } from "./lib/pipeline-run";
 import { runOutboxes } from "./lib/outbox";
 import type { Env } from "./env";
@@ -51,7 +51,7 @@ export async function startScheduledRuns(env: Env, now = new Date()): Promise<nu
     const tz = await zoneOf(p.workspace_id);
     for (const pipeline of readPipelines(p.pipeline_json)) {
       const due = pipeline.schedule.enabled && isDue(pipeline, now, tz);
-      const low = pipeline.keepDays > 0 && (await daysCovered(env.DB, p.workspace_id, p.id, now)) < pipeline.keepDays;
+      const low = pipeline.keepDays > 0 && (await daysCovered(env.DB, p.workspace_id, p.id, { id: pipeline.id, formats: draftFormats(pipeline) }, now)) < pipeline.keepDays;
       if (!due && !low) continue;
       // A top-up runs at most twice a day, so an empty calendar doesn't start a run every hour.
       if (!due && (await createRunSince(env.DB, p.id, pipeline.id, new Date(now.getTime() - 12 * 60 * 60 * 1000)))) continue;

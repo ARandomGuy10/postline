@@ -131,6 +131,17 @@ describe("/mcp", () => {
     expect((read.data!.pipeline as { keepDays: number }).keepDays).toBe(5);
   });
 
+  it("lists pipeline history with who saved it, and restores a version", async () => {
+    await tool("save_pipeline", { project: "nwt", pipeline: { ...DEFAULT_PIPELINE, keepDays: 3 } });
+    const list = await tool("list_pipeline_versions", { project: "nwt", pipeline: "main" });
+    const versions = list.data!.versions as { id: string; savedBy: string | null; current: boolean; changes: string[]; pipeline?: unknown }[];
+    expect(versions[0]).toMatchObject({ savedBy: "agent:Claude Code", current: true, changes: ["Keeps 3 days lined up"] });
+    expect(versions[1]!.pipeline).toBeUndefined();
+    const back = await tool("restore_pipeline_version", { project: "nwt", pipeline: "main", version: versions[1]!.id });
+    expect(back.isError).toBe(false);
+    expect((back.data!.pipeline as { keepDays: number }).keepDays).toBe(5);
+  });
+
   it("merges project settings instead of replacing them", async () => {
     const res = await tool("update_project", { project: NWT, rules: { themes: ["savings", "net worth"] } });
     expect(res.isError).toBe(false);
