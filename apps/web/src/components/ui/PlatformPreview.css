@@ -1,16 +1,85 @@
+/* A post laid out like the feed it goes to, on Postline's own paper. Shape and reading order only:
+   no platform logos or brand colours, so it reads as a preview, not a copy. */
+.pl-pv { margin: 0; display: grid; gap: var(--space-2); width: min(100%, 520px); }
+.pl-pv[data-platform="instagram"] { width: min(100%, 440px); }
+.pl-pv[data-platform="tiktok"] { width: min(100%, 340px); }
+.pl-pv__as { display: inline-flex; gap: 6px; align-items: center; color: var(--text-faint); font-size: var(--text-xs); }
+.pl-pv__meta { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--text-faint); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+.pl-pv__meta [data-over="true"] { color: var(--negative); }
+
 .pl-paper {
-  width: min(100%, 520px); background: var(--paper); color: var(--paper-ink);
-  border-radius: var(--radius-card); padding: 18px 18px 14px; box-shadow: var(--shadow-paper);
+  width: 100%; background: var(--paper); color: var(--paper-ink); overflow: hidden;
+  border-radius: var(--radius-card); padding: 16px 16px 10px; box-shadow: var(--shadow-paper);
+  font-size: 15px; line-height: 1.45;
 }
-.pl-paper__head { display: flex; gap: 10px; align-items: center; }
-.pl-paper__av {
-  width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: 700;
+.pl-paper[data-platform="instagram"], .pl-paper[data-platform="tiktok"] { padding: 0; }
+.pl-paper[data-platform="instagram"] { padding-bottom: 12px; }
+.pl-paper[data-platform="linkedin"] { padding-bottom: 4px; font-size: 14px; }
+.pl-pv[data-compact] .pl-paper { font-size: 14px; }
+
+.pl-pv__av {
+  flex: none; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-weight: var(--weight-bold);
   background: var(--paper-media); color: var(--paper-sub);
 }
-.pl-paper__name { font-weight: var(--weight-bold); }
-.pl-paper__handle { color: var(--paper-sub); font-size: var(--text-sm); }
-.pl-paper__text { margin: 12px 0; font-size: 15px; line-height: 1.5; white-space: pre-line; overflow-wrap: anywhere; }
-.pl-paper__media { border-radius: 12px; overflow: hidden; aspect-ratio: 16 / 10; background: var(--paper-media); display: grid; place-items: center; color: var(--paper-sub); }
-.pl-paper__media img, .pl-paper__media video { width: 100%; height: 100%; object-fit: cover; display: block; }
-.pl-paper__meta { display: flex; justify-content: space-between; gap: var(--space-3); color: var(--paper-sub); font-size: var(--text-xs); margin-top: 10px; }
-.pl-paper__meta [data-over="true"] { color: var(--negative); }
+.pl-paper[data-platform="linkedin"] .pl-pv__av { width: 48px; height: 48px; }
+.pl-pv__av[data-small] { width: 32px; height: 32px; font-size: var(--text-sm); }
+.pl-pv__av[data-ring] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 4px var(--accent); }
+
+.pl-pv__head { display: flex; gap: 10px; align-items: center; margin-bottom: 10px; }
+.pl-pv__head--slim { padding: 12px 14px; margin: 0; font-size: var(--text-sm); }
+.pl-pv__spacer { flex: 1; }
+.pl-pv__by { display: flex; flex-wrap: wrap; gap: 0 6px; align-items: baseline; color: var(--paper-sub); font-size: 14px; min-width: 0; }
+.pl-pv__by b { color: var(--paper-ink); font-weight: var(--weight-bold); }
+.pl-pv__by--stack { display: grid; gap: 0; font-size: var(--text-xs); line-height: 1.35; }
+.pl-pv__by--stack b { font-size: 14px; }
+.pl-pv__by--stack span { display: inline-flex; align-items: center; gap: 4px; }
+
+.pl-pv__text { margin: 4px 0 10px; white-space: pre-line; overflow-wrap: anywhere; }
+.pl-paper[data-platform="instagram"] .pl-pv__text { margin: 6px 14px 0; font-size: 14px; }
+.pl-pv__text b { font-weight: var(--weight-bold); }
+.pl-pv__more {
+  all: unset; cursor: pointer; color: var(--paper-sub); font-weight: var(--weight-medium); border-radius: 4px;
+}
+.pl-pv__more:hover { color: var(--paper-ink); }
+.pl-pv__more:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* X and Threads: avatar column, later thread parts joined by a line. */
+.pl-pv__thread { display: grid; }
+.pl-pv__xrow { display: grid; grid-template-columns: 40px minmax(0, 1fr); gap: 10px; position: relative; }
+.pl-pv__xrow[data-last="false"]::before {
+  content: ""; position: absolute; left: 19px; top: 46px; bottom: 2px; width: 2px; border-radius: 1px; background: var(--paper-media);
+}
+.pl-pv__xrow + .pl-pv__xrow { padding-top: 6px; }
+.pl-pv__xmain { min-width: 0; }
+
+.pl-pv__media {
+  position: relative; border-radius: 14px; overflow: hidden; background: var(--paper-media); color: var(--paper-sub);
+  display: grid; place-items: center; margin: 2px 0 8px; max-height: 560px;
+}
+.pl-pv__media[data-bleed] { border-radius: 0; margin: 0 -16px 6px; max-height: none; }
+.pl-paper[data-platform="instagram"] .pl-pv__media, .pl-paper[data-platform="tiktok"] .pl-pv__media { margin: 0; }
+.pl-pv__media img, .pl-pv__media video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pl-pv__nomedia { display: flex; gap: 8px; align-items: center; padding: var(--space-4); font-size: var(--text-sm); text-align: center; }
+.pl-pv__count {
+  position: absolute; top: 10px; right: 10px; padding: 2px 8px; border-radius: 999px; font-size: var(--text-xs);
+  background: color-mix(in srgb, var(--paper-ink) 70%, transparent); color: var(--paper);
+}
+
+.pl-pv__actions { display: flex; gap: 22px; align-items: center; color: var(--paper-sub); padding: 4px 0; font-size: var(--text-sm); }
+.pl-pv__actions > span { display: inline-flex; gap: 6px; align-items: center; }
+.pl-pv__actions[data-spread] { justify-content: space-around; border-top: 1px solid var(--paper-media); margin-top: 4px; padding: 8px 0 6px; font-weight: var(--weight-medium); }
+.pl-paper[data-platform="instagram"] .pl-pv__actions { padding: 10px 14px 0; color: var(--paper-ink); gap: 16px; }
+.pl-paper[data-platform="instagram"] .pl-pv__actions svg { width: 22px; height: 22px; }
+
+/* TikTok: tall frame, caption over the bottom, actions down the right. */
+.pl-pv__tt { position: relative; }
+.pl-pv__tt .pl-pv__media { max-height: 600px; }
+.pl-pv__tt-rail {
+  position: absolute; right: 10px; bottom: 90px; display: grid; gap: 18px; justify-items: center; color: var(--paper-ink);
+}
+.pl-pv__tt-rail .pl-pv__av { background: var(--paper); }
+.pl-pv__tt-cap {
+  position: absolute; left: 0; right: 0; bottom: 0; padding: 48px 64px 14px 14px; font-size: 14px;
+  background: linear-gradient(to top, var(--paper) 30%, transparent);
+}
+.pl-pv__tt-cap .pl-pv__text { margin: 2px 0 0; }

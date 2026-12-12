@@ -1,7 +1,7 @@
 import { useState, type DragEvent } from "react";
 import { BOARD_COLUMNS } from "@postline/shared";
 import { Button, EmptyHero, Ghost, Pager, SearchBox, SkLines, toast, type PageSize } from "../components/ui";
-import { SendBackSheet } from "../components/SendBackSheet";
+import { RequestChangesSheet } from "../components/RequestChangesSheet";
 import { PostCard } from "../components/PostCard";
 import type { Post } from "../lib/api";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -81,7 +81,7 @@ export function Board() {
     }
   };
   const confirm = (note: string) => {
-    if (sendBack) move.mutate({ post: sendBack, to: "draft", note }, { onSuccess: () => toast("Sent back to the writer"), onError: (e) => toast(e.message, { error: true }) });
+    if (sendBack) move.mutate({ post: sendBack, to: "draft", note }, { onSuccess: () => toast("Changes requested. Claude rewrites it on the next run"), onError: (e) => toast(e.message, { error: true }) });
     setSendBack(null);
   };
 
@@ -114,7 +114,7 @@ export function Board() {
           {BOARD_COLUMNS.map((c) => <Column key={c.key} col={c} onDropPost={onDropPost} />)}
         </div>
       )}
-      <SendBackSheet open={!!sendBack} onClose={() => setSendBack(null)} onConfirm={confirm} />
+      <RequestChangesSheet open={!!sendBack} onClose={() => setSendBack(null)} onConfirm={confirm} />
     </div>
   );
 }

@@ -147,6 +147,15 @@ describe("/mcp", () => {
     expect(ev).toEqual({ actor: "me", via: "agent:Claude Code" });
   });
 
+  it("requests changes: back to draft with the note, which the next run sees", async () => {
+    const id = await seedPost("review");
+    const res = await tool("request_changes", { postId: id, version: 1, note: "Lead with the number" });
+    expect(res.isError).toBe(false);
+    const row = await env.DB.prepare("SELECT stage, review_note FROM posts WHERE id = ?").bind(id).first<{ stage: string; review_note: string }>();
+    expect(row).toEqual({ stage: "draft", review_note: "Lead with the number" });
+    expect((await tool("request_changes", { postId: id, version: 2, note: "" })).isError).toBe(true);
+  });
+
   it("turns refusals and bad input into tool errors the model can read", async () => {
     const id = await seedPost("review");
     const approve = await tool("move_post", { postId: id, version: 1, to: "approved" });
