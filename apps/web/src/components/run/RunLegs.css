@@ -1,0 +1,19 @@
+/* One section per leg of a run, joined by a thin line: Make, Checks in Postline, Judge. */
+.pl-legs { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; }
+.pl-legs__leg { position: relative; display: grid; gap: 4px; justify-items: start; padding: var(--space-3) 0 var(--space-3) var(--space-4); border-left: 2px solid var(--border); }
+.pl-legs__leg[data-state="done"] { border-left-color: color-mix(in srgb, var(--positive) 60%, transparent); }
+.pl-legs__leg[data-state="now"], .pl-legs__leg[data-state="wait"] { border-left-color: var(--accent); }
+.pl-legs__leg[data-state="failed"] { border-left-color: var(--negative); }
+.pl-legs__head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px var(--space-2); width: 100%; }
+.pl-legs__head b { font-weight: var(--weight-bold); }
+.pl-legs__who { font-size: var(--text-xs); color: var(--text-faint); }
+.pl-legs__state { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: var(--text-sm); font-variant-numeric: tabular-nums; color: var(--text-sub); }
+.pl-legs__leg[data-state="done"] .pl-legs__state { color: var(--positive); }
+.pl-legs__leg[data-state="now"] .pl-legs__state, .pl-legs__leg[data-state="wait"] .pl-legs__state { color: var(--accent); }
+.pl-legs__leg[data-state="failed"] .pl-legs__state { color: var(--negative); }
+.pl-legs__leg[data-state="now"] .pl-legs__state svg { animation: pl-legs-spin 1s linear infinite; }
+.pl-legs__steps { margin: 0; font-size: var(--text-xs); color: var(--text-faint); }
+.pl-legs__sum, .pl-legs__error { margin: 0; font-size: var(--text-sm); color: var(--text-sub); }
+.pl-legs__error { color: var(--negative); }
+@keyframes pl-legs-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .pl-legs__leg svg { animation: none !important; } }

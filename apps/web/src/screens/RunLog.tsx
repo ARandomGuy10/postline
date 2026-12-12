@@ -3,6 +3,7 @@ import { draftsPerRun, fmtTokens, readRunUsage, runCostLine, type Pipeline } fro
 import { RunPanel } from "../components/run/RunPanel";
 import { RunStage } from "../components/run/RunStage";
 import { RetryRun } from "../components/run/RetryRun";
+import { RunLegs, runLegs } from "../components/run/RunLegs";
 import { Drawer, EmptyState, FoldRow, FullView, Icon, Segmented, SkLines, type IconName } from "../components/ui";
 import type { Run, RunEvent, RunPost } from "../lib/api";
 import { fmtDayTime, fmtTime } from "../lib/format";
@@ -80,6 +81,7 @@ function Body({ run, events, postCount, onRetry }: { run: Run; events: RunEvent[
           <Icon name="external" size={14} />
         </a>
       )}
+      <RunLegs run={run} onStarted={onRetry} />
       {(run.status === "failed" || empty) && <RetryRun run={run} onStarted={onRetry} />}
       {events.length === 0 ? (
         <EmptyState title={going ? "No steps yet" : "No steps recorded"}>
@@ -164,7 +166,8 @@ function RunLive({ run, events, posts, onClose, onRetry }: { run: Run; events: R
         <aside className="pl-runlive__side">
           <RunPanel view={view} meta={project?.name ?? ""} />
           {!going && <RunCost run={run} />}
-          {(run.error || run.summary) && <p className={run.error ? "pl-runlog__error" : "pl-runlog__summary"}>{run.error ?? run.summary}</p>}
+          <RunLegs run={run} onStarted={onRetry} />
+          {!runLegs(run) && (run.error || run.summary) && <p className={run.error ? "pl-runlog__error" : "pl-runlog__summary"}>{run.error ?? run.summary}</p>}
           {run.session_url && (
             <a className="pl-runlog__link" href={run.session_url} target="_blank" rel="noreferrer noopener">
               Open the full session in Claude

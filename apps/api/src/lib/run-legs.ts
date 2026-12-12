@@ -131,7 +131,7 @@ export async function continueRun(env: Env, ws: string, run: RunRow, input: LegI
     const r = await runCodeLeg(env, ws, run.id, input.projectId, leg);
     for (const [id, f] of Object.entries(r.failures)) failures[id] = [...(failures[id] ?? []), ...f];
     legs[n - 1] = { ...leg, status: "done", summary: r.summary, startedAt, finishedAt: new Date().toISOString() };
-    await addRunEvents(env.DB, ws, run.id, [{ at: startedAt, type: "result", text: r.summary, step: leg.steps[0]?.id, leg: n }]);
+    await addRunEvents(env.DB, ws, run.id, [{ at: startedAt, type: "note", text: r.summary, step: leg.steps[0]?.id, leg: n }]);
     n++;
   }
   if (n > legs.length) {

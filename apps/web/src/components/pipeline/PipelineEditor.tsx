@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import {
-  BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineWarnings, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools,
+  BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineWarnings, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools, stepWho, isClaudeStep, isCodeCheck, CODE_MODE_TYPES,
   TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
-import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
+import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, SwitchRow, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
 import { api, ApiError, type PipelineVersion, type Project } from "../../lib/api";
 import { displayTz, fmtAgo, fmtDayTime, tzCity } from "../../lib/format";
 import { useConfig, useDeletePipeline, useRestorePipelineVersion, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
@@ -41,6 +41,7 @@ function triggerText(p: Pipeline): string {
 
 function summary(s: Step, r: Project["rules"], bar: number): string {
   const c = s.cfg;
+  if (s.type === "slop" && isCodeCheck(s)) return "Flags phrasing that reads as AI-written, on every draft";
   switch (s.type) {
     case "web": return r.themes.length ? `${list(r.themes.map(themeTitle))}${c.prefer?.length ? `, prefers ${list(c.prefer)}` : ""}` : "No themes yet";
     case "trends": return "X, Reddit and YouTube, this week";
@@ -227,11 +228,22 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
               const err = problemOf(s.id);
               const warn = err ? undefined : warningOf(s.id);
               const note = err ?? warn;
+              const who = stepWho(s);
               return [
                 i <= reviewAt && (
                   <li key={`ins-${i}`} className="pl-ins">
                     <button type="button" aria-label={`Add a step before ${stepName(s)}`} onClick={() => setSheet({ kind: "library", at: i })}><Icon name="plus" size={14} /></button>
                     <span>Add a step</span>
+                  </li>
+                ),
+                // A fresh Claude session starts at this step: it sees only the run's drafts, not what came before.
+                s.on && s.session === "new" && isClaudeStep(s) && (
+                  <li key={`ses-${s.id}`} className="pl-session">
+                    <span className="pl-session__dot"><Icon name="split" size={14} /></span>
+                    <button type="button" className="pl-session__label" onClick={() => setSel(s.id)}>
+                      <b>New session</b>
+                      <span>Starts fresh, sees only this run's drafts</span>
+                    </button>
                   </li>
                 ),
                 <li
@@ -266,7 +278,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
                     <b>
                       {stepName(s)}
                       {fixed(s) && s.type === "review" && <Icon name="lock" size={14} />}
-                      <span className="pl-node__who" data-who={info.who}>{WHO[info.who]}</span>
+                      <span className="pl-node__who" data-who={who}>{isCodeCheck(s) ? <><Icon name="safe" size={12} />Runs in Postline</> : WHO[who]}</span>
                     </b>
                     <span className="pl-node__sum" id={note ? `err-${s.id}` : undefined}>{note ?? (s.on ? withSkills(summary(s, rules, bar), s) : "Off")}</span>
                   </button>
@@ -294,7 +306,8 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
             <StepPanel
               key={selected.id}
               s={selected}
-              prev={p.steps.slice(0, p.steps.indexOf(selected)).filter((x) => x.on && STEP_INFO[x.type].who === "claude").at(-1)}
+              prev={p.steps.slice(0, p.steps.indexOf(selected)).filter((x) => x.on && isClaudeStep(x)).at(-1)}
+              firstClaude={p.steps.find((x) => x.on && isClaudeStep(x))?.id === selected.id}
               index={p.steps.indexOf(selected)}
               count={p.steps.length}
               rules={rules}
@@ -506,12 +519,13 @@ function BriefEditor({ s, bar, onCfg, onChange }: { s: Step; bar: number; onCfg:
   );
 }
 
-function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, warning, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
-  s: Step; prev?: Step; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string; warning?: string;
+function StepPanel({ s, prev, firstClaude, index, count, rules, bar, setBar, problem, warning, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
+  s: Step; prev?: Step; firstClaude: boolean; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string; warning?: string;
   onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void;
   onOpenSettings: () => void; onOpenNotes: () => void; projectSlug: string;
 }) {
   const info = STEP_INFO[s.type];
+  const who = stepWho(s);
   const c = s.cfg;
   const tools = stepTools(s);
   const cfg = useConfig();
@@ -660,29 +674,51 @@ function StepPanel({ s, prev, index, count, rules, bar, setBar, problem, warning
 
   return (
     <>
-      <PanelHead icon={ICON[s.type]} kind={info.kind} sub={`${s.name && s.name !== info.name ? `${info.name}, done` : "Done"} by ${WHO[info.who]}`}>
+      <PanelHead icon={ICON[s.type]} kind={info.kind} sub={`${s.name && s.name !== info.name ? `${info.name}, done` : "Done"} by ${WHO[who]}`}>
         <input className="pl-insp__name" aria-label="Step name" value={s.name || info.name} maxLength={60} onChange={(e) => onChange({ name: e.target.value === info.name ? "" : e.target.value })} />
       </PanelHead>
       <div className="pl-insp__body">
         {problem && <p className="pl-insp__err"><Icon name="alert" size={16} />{problem}</p>}
         {!problem && warning && <p className="pl-insp__err" data-warn><Icon name="alert" size={16} />{warning}</p>}
+        {CODE_MODE_TYPES.has(s.type) && (
+          <Field label="Runs in">
+            <Segmented label="Runs in" value={c.mode ?? "claude"} onChange={(mode) => onCfg({ mode })} options={[{ value: "code", label: "Postline" }, { value: "claude", label: "Claude" }]} />
+          </Field>
+        )}
+        {CODE_MODE_TYPES.has(s.type) && (
+          <p className="pl-insp__note">
+            {c.mode === "code"
+              ? "Free and exact: Postline checks every draft of the run itself. What it finds goes to the next Claude session to fix, or sends the draft back if no session follows."
+              : s.type === "rules"
+                ? "Claude reads every draft against your guardrails and fixes what breaks them, including ones a rule can't check, like the persona."
+                : "Claude rewrites phrasing that reads as AI-written before you see it."}
+          </p>
+        )}
+        {who === "claude" && !firstClaude && (
+          <SwitchRow
+            title="Start a new Claude session here"
+            desc="This step and the ones after it run in a fresh session that sees only this run's drafts and their sources, so it judges with fresh eyes"
+            checked={s.session === "new"}
+            onChange={(on) => onChange({ session: on ? "new" : undefined })}
+          />
+        )}
         {body}
-        {info.who === "claude" && s.type !== "custom" && (
+        {who === "claude" && s.type !== "custom" && (
           <FoldRow label="What Claude does" value={c.brief !== undefined ? "Your version" : s.instructions ? "With your lines" : "Default"} defaultOpen={c.brief !== undefined || !!s.instructions}>
             <BriefEditor s={s} bar={bar} onCfg={onCfg} onChange={onChange} />
           </FoldRow>
         )}
-        {info.who === "claude" && s.type !== "custom" && (
+        {who === "claude" && s.type !== "custom" && (
           <FoldRow label="Hands on" value={c.handoff ? "Your words" : "Its result"} defaultOpen={!!c.handoff}>
             <HandoffField s={s} onCfg={onCfg} />
           </FoldRow>
         )}
-        {info.who === "claude" && (
+        {who === "claude" && (
           <FoldRow label="Tools" value={tools.length ? tools.map((t) => TOOL_NAME[t]).join(", ") : "None, works from earlier steps"} defaultOpen={s.type === "custom"}>
             <StepTools tools={tools} cfg={c} onCfg={onCfg} inventory={cfg.data?.ai.inventory ?? null} engine={cfg.data?.ai.engine} />
           </FoldRow>
         )}
-        {info.who === "claude" && (
+        {who === "claude" && (
           <FoldRow label="Skills" value={skillNames(c.skillIds ?? [], skills.data) ?? "None"} defaultOpen={(c.skillIds ?? []).length > 0}>
             <StepSkills type={s.type} ids={c.skillIds ?? []} onChange={(skillIds) => onCfg({ skillIds })} />
           </FoldRow>
