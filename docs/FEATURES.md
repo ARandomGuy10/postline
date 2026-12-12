@@ -178,7 +178,8 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
   - Write: Write drafts, Repurpose, Visual brief, Video script
   - Check: Score, Guardrail check, Fact check, Second opinion
   - You: Your review, then Schedule (always there, always last)
-- **Start from a template:** Research to post, Trend jacking, Repurpose a link, Evergreen series.
+- **Start from a template:** Research to post, From your notes, Trend jacking, Repurpose a link, Evergreen series, Make and judge.
+- **Make and judge** runs the drafts past Postline's own free checks and then a fresh Claude session that judges them (see `docs/PIPELINE.md`, "Sessions and checks in Postline").
 - **Starts:** only when you press Run now, on chosen weekdays and time, and/or **keep N days covered** (Postline tops up when your calendar runs low, at most twice a day).
 - **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet). A check that rewrites drafts placed after Score shows in amber, "Runs after Score, so its fixes aren't scored", without blocking the run. Templates already put every check before Score. With the Anthropic API key engine, steps that search or read the web (Web research, Trend scan, Watch accounts, From a link, Fact check) show "Needs the computer or routines engine" in amber too: the run still works, but those steps get no fresh research.
 - **Test with 1 draft** for a cheap trial, **Run now** for a full run. A test draft takes the format your mix leans to, text on a tie.

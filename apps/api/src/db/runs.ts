@@ -4,6 +4,7 @@ import { ApiError } from "../lib/errors";
 import { RoutineClient, type RoutineKind } from "../lib/routine-client";
 import { K } from "../lib/config";
 import { getSetting } from "./settings";
+import { startLegs } from "../lib/run-legs";
 import { completeFor, draftWithEngine, rescoreWithEngine, weeklyWithEngine, type Complete } from "../lib/ai-engine";
 
 export interface RunRow {
@@ -18,6 +19,10 @@ export interface RunRow {
   finished_at: string | null;
   summary: string | null;
   error: string | null;
+  /** The leg the run is on (1 unless its pipeline has several sessions or code checks). */
+  leg: number;
+  /** When that leg started; null for runs before legs and for leg 1. */
+  leg_started_at: string | null;
 }
 
 const ACTIVE_WINDOW_MS = 60 * 60 * 1000;
@@ -33,13 +38,7 @@ export async function startRun(
   client = new RoutineClient(env),
   complete?: Complete,
 ): Promise<RunRow> {
-  const since = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
-  const active = await env.DB.prepare(
-    // One run at a time per pipeline: a project's reels and posts pipelines may run side by side.
-    `SELECT id FROM runs WHERE workspace_id = ? AND kind = ? AND project_id IS ? AND json_extract(input_json, '$.pipelineId') IS ? AND status IN ('requested','running') AND started_at > ? LIMIT 1`,
-  )
-    .bind(input.workspaceId, input.kind, input.projectId, typeof input.payload.pipelineId === "string" ? input.payload.pipelineId : null, since)
-    .first();
+  const active = await activeRunOf(env.DB, input.workspaceId, input.kind, input.projectId, typeof input.payload.pipelineId === "string" ? input.payload.pipelineId : null);
   if (active) throw new ApiError(409, "run_active", "A run like this is already going. Wait for it to finish");
   // The cron passes engine "routines" when the owner's computer is offline and the fallback is on.
   const engineName = input.engine ?? (await getSetting(env.DB, input.workspaceId, K.aiEngine));
@@ -50,13 +49,17 @@ export async function startRun(
 
   const id = ulid();
   const now = new Date().toISOString();
-  const payload = { ...input.payload, kind: input.kind, projectId: input.projectId, runId: id, ...(local ? { engine: "local" } : {}) };
+  const legs = Array.isArray(input.payload.legs);
+  // Runs with legs remember their engine, so each leg starts the same way the first did.
+  const payload = { ...input.payload, kind: input.kind, projectId: input.projectId, runId: id, ...(local ? { engine: "local" } : legs ? { engine: engine ? "anthropic" : "routines" } : {}) };
   await env.DB.prepare(
     `INSERT INTO runs (id, workspace_id, project_id, kind, status, requested_by, input_json, started_at) VALUES (?, ?, ?, ?, 'requested', ?, ?, ?)`,
   )
     .bind(id, input.workspaceId, input.projectId, input.kind, input.requestedBy, JSON.stringify(payload), now)
     .run();
 
+  // A pipeline with several sessions or code checks runs leg by leg (lib/run-legs.ts).
+  if (legs) return startLegs(env, input.workspaceId, id, { client, complete });
   if (engine) return runWithEngine(env, id, input, payload, complete);
   // Claude Code on the owner's computer: the run waits as "requested" until the runner claims it.
   if (local) return (await getRun(env.DB, input.workspaceId, id))!;
@@ -70,6 +73,22 @@ export async function startRun(
     throw err;
   }
   return (await getRun(env.DB, input.workspaceId, id))!;
+}
+
+/**
+ * The active run of a pipeline, if any: one at a time per pipeline, so a project's reels and posts
+ * pipelines may run side by side. A run with legs to go stays active: its window counts from the
+ * leg it is on.
+ */
+export async function activeRunOf(db: D1Database, ws: string, kind: RoutineKind, projectId: string | null, pipelineId: string | null, exceptId = ""): Promise<string | null> {
+  const since = new Date(Date.now() - ACTIVE_WINDOW_MS).toISOString();
+  const row = await db
+    .prepare(
+      `SELECT id FROM runs WHERE workspace_id = ? AND kind = ? AND project_id IS ? AND json_extract(input_json, '$.pipelineId') IS ? AND status IN ('requested','running') AND COALESCE(leg_started_at, started_at) > ? AND id != ? LIMIT 1`,
+    )
+    .bind(ws, kind, projectId, pipelineId, since, exceptId)
+    .first<{ id: string }>();
+  return row?.id ?? null;
 }
 
 export async function getRun(db: D1Database, ws: string, id: string): Promise<RunRow | null> {
@@ -162,6 +181,46 @@ export async function updateRun(
 }
 
 /**
+ * Moves a run with legs: its leg, status, payload (input_json) and outcome in one statement.
+ * `from` is the leg the caller read the run on: when another report moved it since, nothing changes (409).
+ */
+export async function setRunLeg(
+  db: D1Database,
+  ws: string,
+  id: string,
+  from: number,
+  next: { leg: number; status: RunRow["status"]; input: Record<string, unknown>; summary?: string | null; error?: string | null; sessionUrl?: string | null; legStarted?: boolean },
+): Promise<RunRow> {
+  const now = new Date().toISOString();
+  const closed = next.status === "done" || next.status === "failed";
+  const res = await db
+    .prepare(
+      `UPDATE runs SET leg = ?, status = ?, input_json = ?, summary = ?, error = ?, finished_at = ?,
+         leg_started_at = CASE WHEN ? THEN ? ELSE leg_started_at END, session_url = COALESCE(?, session_url)
+       WHERE workspace_id = ? AND id = ? AND leg = ?`,
+    )
+    .bind(next.leg, next.status, JSON.stringify(next.input), next.summary ?? null, next.error ?? null, closed ? now : null, next.legStarted ? 1 : 0, now, next.sessionUrl ?? null, ws, id, from)
+    .run();
+  if (!res.meta.changes) throw new ApiError(409, "run_closed", "This run moved on in the meantime");
+  return (await getRun(db, ws, id))!;
+}
+
+export interface RunPostText { id: string; version: number; stage: string; body: string; thread_json: string | null; platform: string | null }
+
+/** A run's posts with what the code checks read: text, thread and the account's platform. Archived posts are left out. */
+export async function runPostsToCheck(db: D1Database, ws: string, runId: string): Promise<RunPostText[]> {
+  return (
+    await db
+      .prepare(
+        `SELECT p.id, p.version, p.stage, p.body, p.thread_json, a.platform FROM posts p LEFT JOIN social_accounts a ON a.id = p.account_id
+         WHERE p.workspace_id = ? AND p.run_id = ? AND p.stage != 'archived' ORDER BY p.created_at LIMIT 50`,
+      )
+      .bind(ws, runId)
+      .all<RunPostText>()
+  ).results;
+}
+
+/**
  * The runner on the owner's computer asks for the oldest queued run. Claiming
  * is one UPDATE, so two runners can never take the same run.
  */
@@ -178,7 +237,7 @@ export async function claimLocalRun(db: D1Database, ws: string): Promise<RunRow 
 }
 
 export type RunEventType = "note" | "search" | "fetch" | "api" | "tool" | "error" | "result";
-export interface RunEvent { seq: number; at: string; type: RunEventType; text: string; step?: string | null }
+export interface RunEvent { seq: number; at: string; type: RunEventType; text: string; step?: string | null; leg?: number | null }
 
 /** Per run, so one chatty run can't fill the database. */
 export const MAX_RUN_EVENTS = 400;
@@ -191,21 +250,22 @@ export async function addRunEvents(
   db: D1Database,
   ws: string,
   runId: string,
-  events: { at: string; type: RunEventType; text: string; step?: string }[],
+  events: { at: string; type: RunEventType; text: string; step?: string; leg?: number }[],
 ): Promise<number> {
-  if (!(await getRun(db, ws, runId))) throw new ApiError(404, "not_found", "Run not found");
+  const run = await getRun(db, ws, runId);
+  if (!run) throw new ApiError(404, "not_found", "Run not found");
   const last = await db.prepare("SELECT COALESCE(MAX(seq), 0) AS n FROM run_events WHERE run_id = ?").bind(runId).first<{ n: number }>();
   const room = Math.max(0, MAX_RUN_EVENTS - (last?.n ?? 0));
   const kept = events.slice(0, room);
   if (!kept.length) return 0;
-  const insert = db.prepare("INSERT INTO run_events (run_id, seq, workspace_id, at, type, text, step) VALUES (?, ?, ?, ?, ?, ?, ?)");
-  await db.batch(kept.map((e, i) => insert.bind(runId, (last?.n ?? 0) + i + 1, ws, e.at, e.type, e.text, e.step ?? null)));
+  const insert = db.prepare("INSERT INTO run_events (run_id, seq, workspace_id, at, type, text, step, leg) VALUES (?, ?, ?, ?, ?, ?, ?, ?)");
+  await db.batch(kept.map((e, i) => insert.bind(runId, (last?.n ?? 0) + i + 1, ws, e.at, e.type, e.text, e.step ?? null, e.leg ?? run.leg ?? 1)));
   return kept.length;
 }
 
 export async function listRunEvents(db: D1Database, ws: string, runId: string): Promise<RunEvent[]> {
   return (
-    await db.prepare("SELECT seq, at, type, text, step FROM run_events WHERE workspace_id = ? AND run_id = ? ORDER BY seq").bind(ws, runId).all<RunEvent>()
+    await db.prepare("SELECT seq, at, type, text, step, leg FROM run_events WHERE workspace_id = ? AND run_id = ? ORDER BY seq").bind(ws, runId).all<RunEvent>()
   ).results;
 }
 
@@ -231,7 +291,7 @@ export async function countRunPosts(db: D1Database, ws: string, runId: string): 
 export async function timeOutStaleRuns(db: D1Database, now = Date.now()): Promise<number> {
   const cutoff = new Date(now - 2 * 60 * 60 * 1000).toISOString();
   const res = await db
-    .prepare("UPDATE runs SET status = 'failed', error = 'Nothing picked this run up within 2 hours', finished_at = ? WHERE status = 'requested' AND started_at < ?")
+    .prepare("UPDATE runs SET status = 'failed', error = 'Nothing picked this run up within 2 hours', finished_at = ? WHERE status = 'requested' AND COALESCE(leg_started_at, started_at) < ?")
     .bind(new Date(now).toISOString(), cutoff)
     .run();
   return res.meta.changes ?? 0;

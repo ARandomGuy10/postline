@@ -12,7 +12,7 @@ export interface PostChecks { rules: RuleCheckResult; slop: SlopFlag[] }
 const PLATFORM_NAME: Record<Platform, string> = { x: "X", instagram: "Instagram", tiktok: "TikTok", linkedin: "LinkedIn", threads: "Threads" };
 
 /** The project's rules a machine can check. Claude's Guardrail check step still reads the ones it can't (persona, claims). */
-export function guardrailCheck(text: string, rules: Pick<ProjectRules, "banned" | "links" | "hashtags" | "platforms">, platform?: Platform | null): RuleCheckResult {
+export function guardrailCheck(text: string, rules: Pick<ProjectRules, "banned" | "links" | "hashtags" | "platforms"> & Partial<Pick<ProjectRules, "currencies">>, platform?: Platform | null): RuleCheckResult {
   const failures: string[] = [];
   const max = platform ? rules.platforms[platform]?.maxChars : undefined;
   if (platform && max && text.length > max) failures.push(`${text.length} characters, over ${PLATFORM_NAME[platform]}'s limit of ${max}`);
@@ -23,6 +23,8 @@ export function guardrailCheck(text: string, rules: Pick<ProjectRules, "banned" 
   }
   const lower = text.toLowerCase();
   for (const b of rules.banned) if (b.length >= 3 && lower.includes(b.toLowerCase())) failures.push(`Says "${b}", which is on the never-say list`);
+  const allowed = rules.currencies ? [...rules.currencies.default, ...rules.currencies.occasional] : [];
+  if (allowed.length) for (const c of currenciesIn(text)) if (!allowed.includes(c)) failures.push(`Uses ${c}, which isn't one of this project's currencies (${allowed.join(", ")})`);
   return { passed: failures.length === 0, failures };
 }
 
@@ -35,3 +37,22 @@ export const MEDIA_FORMATS = ["image", "video", "carousel"] as const;
 
 /** True when a post can't be sent because its format needs media and it has none. */
 export const needsMedia = (format: string, mediaCount: number): boolean => (MEDIA_FORMATS as readonly string[]).includes(format) && mediaCount === 0;
+
+const SYMBOLS: Record<string, string> = { "€": "EUR", "£": "GBP", "₹": "INR", "¥": "JPY", "₩": "KRW", "₽": "RUB", "₺": "TRY", "₦": "NGN" };
+const CODES = /\b(USD|EUR|GBP|INR|JPY|CNY|CHF|CAD|AUD|NZD|SGD|HKD|SEK|NOK|DKK|PLN|BRL|MXN|ZAR|AED|KRW|RUB|TRY|NGN)\b/g;
+
+/** Currencies a post names, by code ("EUR") or by an unambiguous symbol ("€"). "$" is left out: it is several currencies. */
+export function currenciesIn(text: string): string[] {
+  const found = new Set<string>();
+  for (const [sym, code] of Object.entries(SYMBOLS)) if (text.includes(sym)) found.add(code);
+  for (const m of text.matchAll(CODES)) found.add(m[1]!);
+  return [...found];
+}
+
+/** What a code check step found on a post, as plain lines: guardrails for "rules", the slop list for "slop". */
+export function codeCheckFailures(checks: PostChecks, kinds: readonly ("rules" | "slop")[]): string[] {
+  const out: string[] = [];
+  if (kinds.includes("rules")) out.push(...checks.rules.failures);
+  if (kinds.includes("slop")) out.push(...checks.slop.map((f) => `Reads as AI-written: "${f.match}" (${f.why})`));
+  return out;
+}

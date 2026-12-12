@@ -33,6 +33,8 @@ export const K = {
   localInventory: "local.inventory",
   /** "routines" makes the cron fire the create routine when the runner on the owner's computer is offline. Off when absent. */
   localFallback: "local.offlineFallback",
+  /** When routines were fired in the last hour (JSON array of ISO times), to stay under their hourly limit. */
+  routineFires: "routines.fires",
   /** Percent of R2's free tier media may use before uploads are refused (50, 75 or 90). */
   mediaStopAt: "media.stopAt",
   /** The workspace's time zone (IANA name): pipeline schedules, Today and the calendar use it. */

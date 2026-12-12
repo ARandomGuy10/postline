@@ -46,3 +46,17 @@ describe("needsMedia", () => {
     expect(needsMedia("thread", 0)).toBe(false);
   });
 });
+
+describe("code checks", () => {
+  it("flags currencies the project doesn't use, and lists failures per check kind", async () => {
+    const { codeCheckFailures, currenciesIn, guardrailCheck, postChecks } = await import("../src/checks");
+    expect(currenciesIn("Saved €40 and 20 GBP, $5")).toEqual(["EUR", "GBP"]);
+    const base = defaultProjectRules("Acme");
+    const rules = { ...base, banned: [], links: { ...base.links, linkPlacement: "body" as const }, currencies: { default: ["EUR"], occasional: [] } };
+    expect(guardrailCheck("Saved £40", rules).failures).toEqual(["Uses GBP, which isn't one of this project's currencies (EUR)"]);
+    const checks = postChecks("Let's delve into £40", rules);
+    expect(codeCheckFailures(checks, ["rules"])).toHaveLength(1);
+    expect(codeCheckFailures(checks, ["slop"])[0]).toContain("Reads as AI-written");
+    expect(codeCheckFailures(checks, ["rules", "slop"])).toHaveLength(2);
+  });
+});

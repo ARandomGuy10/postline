@@ -136,9 +136,11 @@ export interface DraftResult {
 export async function draftWithEngine(
   env: Env,
   ws: string,
-  input: { projectId: string; runId: string; count: number; focus: string | null; plan?: string | null },
+  input: { projectId: string; runId: string; count: number; focus: string | null; plan?: string | null; score?: boolean },
   complete: Complete,
 ): Promise<DraftResult> {
+  // false in the first leg of a "Make and judge" run: a later session scores the drafts.
+  const scoring = input.score !== false;
   const db = env.DB;
   const project = await projectBy(db, ws, input.projectId);
   const ctx = await agentContext(db, ws, project.id);
@@ -165,6 +167,7 @@ Rewrite every post in sentBack so it addresses its review_note (return them in r
     if (version === undefined) continue;
     await editPost(db, ws, r.postId, version, { hook: cap(r.hook, 300), body: cap(r.body, 5000), altText: cap(r.altText, 1000) || null });
     rewritten++;
+    // Sent-back drafts are scored here even in a run with a judge: the judge only sees this run's new posts.
     const score = cleanScore(r.score);
     if (score && (await applyScore(db, ws, r.postId, score)).promoted) passed++;
   }
@@ -190,11 +193,75 @@ Rewrite every post in sentBack so it addresses its review_note (return them in r
     );
     drafted++;
     if (p.noteIds?.length) await markNotesUsed(db, ws, project.id, p.noteIds.slice(0, 10), post.id);
+    if (!scoring) continue;
     const score = cleanScore(p.score);
     if (score && (await applyScore(db, ws, post.id, score)).promoted) passed++;
   }
 
   return { drafted, rewritten, passed, summary: cap(out.summary, 900) };
+}
+
+const judgeOut = z.object({
+  posts: z.array(
+    z.object({
+      postId: z.string(),
+      /** True when the text below replaces the post's text. */
+      edited: z.boolean(),
+      hook: z.string(),
+      body: z.string(),
+      altText: z.string(),
+      score: scoreOut,
+    }),
+  ),
+  summary: z.string(),
+});
+
+/**
+ * A later leg of a "Make and judge" run on the API-key engine: a fresh call that sees only this
+ * run's posts (text and saved sources, not the research behind them), fixes what Postline's
+ * checks found, follows the leg's plan and, when the leg scores, scores each post.
+ */
+export async function judgeWithEngine(
+  env: Env,
+  ws: string,
+  input: { projectId: string; postIds: string[]; postChecks: Record<string, string[]>; plan: string; score: boolean },
+  complete: Complete,
+): Promise<{ judged: number; edited: number; passed: number; summary: string }> {
+  const db = env.DB;
+  const project = await projectBy(db, ws, input.projectId);
+  const rows = (await Promise.all(input.postIds.slice(0, 24).map((id) => getPost(db, ws, id)))).filter((p): p is NonNullable<typeof p> => !!p && p.project_id === project.id && ["draft", "scored", "review"].includes(p.stage));
+  if (!rows.length) return { judged: 0, edited: 0, passed: 0, summary: "No drafts to judge" };
+  const posts = rows.map((p) => ({
+    postId: p.id,
+    format: p.format,
+    hook: p.hook,
+    body: p.body,
+    altText: p.alt_text ?? "",
+    sources: ((p.research_json ? JSON.parse(p.research_json) : {}) as { sources?: unknown[] }).sources ?? [],
+    postChecks: input.postChecks[p.id] ?? [],
+  }));
+  const user = `<context>
+${JSON.stringify({ project: { name: project.name, rules: JSON.parse(project.rules_json) }, posts }, null, 1)}
+</context>
+
+You are a fresh reviewer: you didn't write these posts and you don't see the research behind them, only each post's saved sources. For every post in context.posts, fix what postChecks lists, then work through these steps. Return every post: set edited to true and give the full new hook, body and altText when you change it, else repeat them as they are.${input.score ? " Score every post as it ends up." : " Return a score too; it isn't stored."}
+${input.plan}`;
+  const out = await complete({ system: SYSTEM, user, schema: judgeOut, maxTokens: 32000 });
+  const byId = new Map(rows.map((p) => [p.id, p]));
+  let edited = 0, passed = 0;
+  for (const r of out.posts) {
+    let post = byId.get(r.postId);
+    if (!post) continue;
+    byId.delete(r.postId);
+    if (r.edited && post.stage === "draft" && cap(r.body, 5000)) {
+      post = await editPost(db, ws, post.id, post.version, { hook: cap(r.hook, 300), body: cap(r.body, 5000), altText: cap(r.altText, 1000) || null });
+      edited++;
+    }
+    if (!input.score) continue;
+    const score = cleanScore(r.score);
+    if (score && (await applyScore(db, ws, post.id, score)).promoted) passed++;
+  }
+  return { judged: rows.length - byId.size, edited, passed, summary: cap(out.summary, 900) };
 }
 
 /** Scores one post again after an edit. */

@@ -232,7 +232,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_pipeline_schema",
     title: "Pipeline schema",
-    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). A custom step is a freeform step: instructions says what Claude does; on any Claude step, cfg.handoff says what it hands to the next step, which then starts from it. Read this before building a pipeline.",
+    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). A custom step is a freeform step: instructions says what Claude does; on any Claude step, cfg.handoff says what it hands to the next step, which then starts from it. Sessions: step.session 'new' starts a fresh Claude session at that step, so a later session judges the drafts with fresh eyes (only this run's posts cross over); cfg.mode 'code' on a rules or slop step runs that check in Postline for free between sessions. The 'judge' template (Make and judge) shows both; the sessions field explains them. Read this before building a pipeline.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/pipeline/schema"),
@@ -252,7 +252,7 @@ export const TOOLS: Tool[] = [
   {
     name: "validate_pipeline",
     title: "Check a pipeline",
-    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score, or a web step (search or read) while the engine is an API key, which can't search. Give a project to check its settings too.",
+    description: "Checks a pipeline without saving: schema errors, then what would stop a run (problems, the editor's ready check), then warnings that don't block a run, such as a check step placed after Score, or a web step (search or read) while the engine is an API key, which can't search. legs shows how a run would split into Claude sessions and checks in Postline. Give a project to check its settings too.",
     input: z.object({ pipeline: z.record(z.string(), z.unknown()), project: project.optional() }),
     readOnly: true,
     run: (a, api) => api("POST", "/api/pipeline/validate", a),
@@ -298,9 +298,9 @@ export const TOOLS: Tool[] = [
   {
     name: "retry_run",
     title: "Retry a run",
-    description: "Runs a failed or empty run again with the same settings, plus an optional note for Claude.",
-    input: z.object({ runId: z.string().min(1), note: z.string().max(500).optional() }),
-    run: (a, api) => api("POST", `/api/runs/${enc(String(a.runId))}/retry`, { note: a.note }),
+    description: "Runs a failed or empty run again with the same settings, plus an optional note for Claude. For a run in several sessions, leg retries just that leg (and Postline's checks right before it) in the same run, keeping the drafts earlier legs made; get_run shows the legs.",
+    input: z.object({ runId: z.string().min(1), note: z.string().max(500).optional(), leg: z.number().int().min(1).max(20).optional().describe("Retry from this leg of the run only") }),
+    run: (a, api) => api("POST", `/api/runs/${enc(String(a.runId))}/retry`, { note: a.note, leg: a.leg }),
   },
   {
     name: "list_runs",

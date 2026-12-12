@@ -96,6 +96,71 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
   Claude session, so everything earlier is in its context, and the handoff
   says which part the next step builds on.
 
+## Sessions and checks in Postline ("Make and judge")
+
+By default a run is one Claude session: the Claude that wrote a draft also
+checks and scores it. Two optional fields let one pipeline split that up.
+
+- `session: "new"` on a Claude step starts a fresh session there (default
+  `"same"`). The Claude steps from one new session to the next are a **leg**.
+  A later session gets only this run's post ids (`postIds`), what Postline's
+  checks found on them (`postChecks`) and the line the session before handed
+  on (`cfg.handoff` of its last step). It reads posts with
+  `GET /agent/posts/{id}?view=judge`: text and saved sources, not the research
+  notes behind them, so it judges with fresh eyes.
+- `cfg.mode: "code"` on a `rules` or `slop` step runs it in Postline itself
+  (free, every post of the run, every time): the guardrails a rule can check
+  (platform limit, hashtags, links, never-say list, currencies) and the
+  built-in slop list. Absent means `"claude"`. Results are stored on each post
+  (shown in Review). Failures go to the next session as `postChecks`; with no
+  session after the checks, failing posts go back to draft with the failures
+  as the note, so the next run rewrites them.
+- A later session made only of check steps (`facts`, `critic`, `score`,
+  `custom`, `slop`, `rules`) is a **judge**: it edits and scores this run's
+  posts and Postline refuses (403) any new post from it.
+- Rules (`pipelineProblems`): a code check needs a Claude step before it; the
+  next Claude step after a code check must start a new session (Claude can't
+  pause mid-session); only a Claude step can start a session; with several
+  legs, every step comes before Your review. Code checks after Score don't
+  get the "move it above Score" warning: they gate, they don't rewrite.
+- A pipeline without either field is one leg and its plan is exactly what it
+  was before. `POST /api/pipeline/validate` returns `legs`, how a run would
+  split.
+
+Example, "judge the drafts in a separate session" (the `judge` template,
+"Make and judge"):
+
+```json
+[
+  { "id": "notes", "type": "notes", "on": true },
+  { "id": "web", "type": "web", "on": true },
+  { "id": "angles", "type": "angles", "on": true },
+  { "id": "draft", "type": "draft", "on": true },
+  { "id": "slop", "type": "slop", "on": true, "cfg": { "mode": "code" } },
+  { "id": "rules", "type": "rules", "on": true, "cfg": { "mode": "code" } },
+  { "id": "facts", "type": "facts", "on": true, "session": "new" },
+  { "id": "score", "type": "score", "on": true, "cfg": { "below": "rewrite" } },
+  { "id": "review", "type": "review", "on": true },
+  { "id": "schedule", "type": "schedule", "on": true }
+]
+```
+
+A run of it has three legs: "Make" (notes to draft, no scoring), "Checks in
+Postline" (slop and rules as code) and "Judge" (fact check and score, rewrite
+once below the bar).
+
+How a run moves: it is one run row (`runs.leg`, migration 0017) with every
+leg's plan in `input_json.legs`. When a leg reports done
+(`PATCH /agent/runs/{id}` with `leg`), the Worker runs the code legs that
+follow, then starts the next Claude leg on the same engine: the runner claims
+it, the routine fires again (routines allow 30 fires an hour; when they are
+used the run fails on that leg and says so), or the API key is called again
+inside the request. The run counts as active (one per pipeline) until its
+last leg ends, and the 2-hour pick-up limit counts from the leg's start. A
+failed leg can be retried alone, in the same run, from the run log or with
+`POST /api/runs/{id}/retry` and `{ "leg": 3 }`; the code checks right before
+it run again. The run log shows each leg as a section.
+
 ## Step types
 
 | type | who | tools | settings (`cfg`) |
@@ -111,9 +176,9 @@ Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
 | `repurpose` Repurpose | Claude | Postline data | |
 | `visual` Visual brief | Claude | none | |
 | `video` Video script | Claude | none | |
-| `slop` Slop check | Claude | none | |
+| `slop` Slop check | Claude, or Postline with `mode` code | none | `mode` code/claude |
 | `score` Score | Claude | Postline data | `below` drop/rewrite/show |
-| `rules` Guardrail check | Claude | none | |
+| `rules` Guardrail check | Claude, or Postline with `mode` code | none | `mode` code/claude |
 | `facts` Fact check | Claude | web search, read pages | reads `rules.facts` (Project settings > Product facts) as sources |
 | `critic` Second opinion | Claude | none | |
 | `review` Your review | You | | |
@@ -190,8 +255,10 @@ the runner.
 
 ## Templates
 
-`basic` (Research to post), `trends` (Trend jacking), `repurpose` (Repurpose a
-link) and `evergreen` (Evergreen series). Every new project starts from
+`basic` (Research to post), `notes` (From your notes), `trends` (Trend
+jacking), `repurpose` (Repurpose a link), `evergreen` (Evergreen series) and
+`judge` (Make and judge: one session writes, Postline checks, a fresh session
+judges). Every new project starts from
 `basic`. The full list with steps is in `GET /api/pipeline/schema`.
 
 ## API

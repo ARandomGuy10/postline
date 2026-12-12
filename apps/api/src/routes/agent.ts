@@ -6,7 +6,8 @@ import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
 import { markNotesUsed } from "../db/notes";
-import { addRunEvents, claimLocalRun, createScheduledRun, updateRun } from "../db/runs";
+import { addRunEvents, claimLocalRun, createScheduledRun, getRun, updateRun } from "../db/runs";
+import { forClaude, legsOf, reportLeg } from "../lib/run-legs";
 import { putSetting } from "../db/settings";
 import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
@@ -55,7 +56,14 @@ const AGENT_POST_FIELDS = ["id", "project_id", "account_id", "stage", "format", 
 agent.get("/posts/:id", async (c) => {
   const post = await getPost(c.env.DB, c.get("workspaceId"), c.req.param("id"));
   if (!post) throw notFound("Post");
-  return c.json({ post: Object.fromEntries(AGENT_POST_FIELDS.map((k) => [k, post[k]])) });
+  const out: Record<string, unknown> = Object.fromEntries(AGENT_POST_FIELDS.map((k) => [k, post[k]]));
+  // A judge session sees the post's text and the sources saved on it, not the research notes behind it.
+  if (c.req.query("view") === "judge") {
+    const research = (post.research_json ? JSON.parse(post.research_json) : {}) as { sources?: unknown[] };
+    out.research_json = JSON.stringify({ sources: research.sources ?? [] });
+    out.checks = post.checks_json ? JSON.parse(post.checks_json) : null;
+  }
+  return c.json({ post: out });
 });
 
 const research = z
@@ -85,6 +93,12 @@ agent.post("/posts", async (c) => {
   const body = parse(newPost, await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, body.projectId);
+  if (body.runId) {
+    // A judge session (a later leg with only checks) edits and scores this run's posts; it never adds posts.
+    const run = await getRun(c.env.DB, ws, body.runId);
+    const legs = run && legsOf(run);
+    if (run && legs && legs[run.leg - 1]?.judge) throw new ApiError(403, "forbidden", "This session judges the run's posts: it can edit and score them, not create new ones");
+  }
   if (body.accountId && !(await accountInProject(c.env.DB, ws, body.accountId, project.id))) {
     throw new ApiError(400, "invalid_input", "accountId does not belong to this project");
   }
@@ -175,6 +189,8 @@ agent.post("/learnings", async (c) => {
 
 const runPatch = z.object({
   status: z.enum(["running", "done", "failed"]),
+  /** The leg this report is about (payload.leg), for runs in several sessions. */
+  leg: z.number().int().min(1).max(20).optional(),
   summary: plainText(1000).optional(),
   error: plainText(2000).optional(),
 });
@@ -187,7 +203,7 @@ agent.post("/runs", async (c) => {
   // A create run gets the project's draft count, focus and plan, like a run started in the app.
   const payload = project && body.kind === "create" ? await runPayload(c.env.DB, ws, project, { pipelineId: body.pipelineId }) : null;
   const run = await createScheduledRun(c.env.DB, ws, body.kind, project?.id ?? null, payload);
-  return c.json({ run, input: payload ? { ...payload, runId: run.id } : null }, 201);
+  return c.json({ run, input: payload ? forClaude({ ...payload, runId: run.id }) : null }, 201);
 });
 
 // The runner on the owner's computer (runner/postline-runner.mjs) polls this.
@@ -196,7 +212,7 @@ agent.post("/runs/claim", async (c) => {
   const ws = c.get("workspaceId");
   await putSetting(c.env.DB, ws, K.localSeen, new Date().toISOString());
   const run = await claimLocalRun(c.env.DB, ws);
-  return c.json({ run: run ? { id: run.id, kind: run.kind, projectId: run.project_id, payload: JSON.parse(run.input_json ?? "{}") } : null });
+  return c.json({ run: run ? { id: run.id, kind: run.kind, projectId: run.project_id, payload: forClaude(JSON.parse(run.input_json ?? "{}")) } : null });
 });
 
 // The runner reports which connectors and skills Claude Code has on the owner's
@@ -209,7 +225,12 @@ agent.put("/runner/inventory", async (c) => {
 
 agent.patch("/runs/:id", async (c) => {
   const body = parse(runPatch, await c.req.json().catch(() => ({})));
-  return c.json({ run: await updateRun(c.env.DB, c.get("workspaceId"), c.req.param("id"), body) });
+  const ws = c.get("workspaceId");
+  const run = await getRun(c.env.DB, ws, c.req.param("id"));
+  // A run in several sessions moves on to its next leg when this one reports done.
+  if (run && legsOf(run)) return c.json({ run: await reportLeg(c.env, ws, run, body) });
+  const { leg: _leg, ...patch } = body;
+  return c.json({ run: await updateRun(c.env.DB, ws, c.req.param("id"), patch) });
 });
 
 const runEvents = z.object({

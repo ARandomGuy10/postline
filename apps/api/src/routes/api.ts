@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { aiEngineOf } from "../lib/config";
@@ -13,7 +13,8 @@ import { accountInProject, accountPlatform, listProjects, projectBy, setPipeline
 import { addNote, deleteNote, getNote, listNotes, notesForPost, updateNote } from "../db/notes";
 import { addSkill, countSkills, deleteSkill, getSkill, listSkills, skillLookup, updateSkill } from "../db/skills";
 import { fetchSkillText } from "../lib/skill-import";
-import { countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
+import { activeRunOf, countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
+import { retryLeg } from "../lib/run-legs";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plainText } from "../lib/text";
 import { addMediaFromRequest, addMediaFromUrl, mediaUsage, removeMediaById } from "../lib/media";
@@ -42,8 +43,18 @@ api.get("/projects", async (c) => {
 });
 
 // For agents building a pipeline: the JSON Schema of a pipeline, every step type and the templates.
+// For agents building a pipeline from a sentence like "judge the drafts in a separate session".
+const SESSIONS_HELP = {
+  session:
+    'step.session "new" starts a fresh Claude session at that step (default "same"). The steps from one new session to the next are a leg. A later session sees only this run\'s posts and the sources saved on them, not the research behind them, so it judges with fresh eyes. A later session with only check steps (facts, critic, score, custom, slop, rules) is a judge: it edits and scores the run\'s posts and can\'t create posts.',
+  mode: 'cfg.mode "code" on a rules or slop step runs it in Postline itself: free, on every post of the run. Failures are stored on each post and handed to the next session as postChecks; with no session after it, failing posts go back to draft with the failures as the note. Absent means "claude". A code check needs a Claude step before it, and the next Claude step after it must start a new session (Claude can\'t pause mid-session).',
+  handoff: "cfg.handoff on the last step of a session is what the next session is told it receives.",
+  template: 'The "judge" template ("Make and judge") is the example: notes, web, angles, draft, slop (code), rules (code), then facts with session "new", score, review, schedule.',
+  example: TEMPLATES.find((t) => t.id === "judge")?.steps.filter((s) => s.session || s.cfg.mode).map((s) => ({ id: s.id, type: s.type, session: s.session, cfg: s.cfg })),
+};
+
 api.get("/pipeline/schema", (c) =>
-  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, skills: BUILTIN_SKILLS.map(({ id, name, description }) => ({ id, name, description })), suggestedSkills: SUGGESTED_SKILLS, docs: "docs/PIPELINE.md in the Postline repo" }),
+  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, skills: BUILTIN_SKILLS.map(({ id, name, description }) => ({ id, name, description })), suggestedSkills: SUGGESTED_SKILLS, sessions: SESSIONS_HELP, docs: "docs/PIPELINE.md in the Postline repo" }),
 );
 
 // One of the project's pipelines (steps and when it starts), matched by pipeline.id
@@ -119,7 +130,9 @@ api.post("/pipeline/validate", async (c) => {
     themes = rules.success ? rules.data.themes : [];
   }
   const problems = pipelineProblems(parsed.data, { themes }, (await skillLookup(c.env.DB, c.get("workspaceId"))).has);
-  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data, await aiEngineOf(c.env.DB, c.get("workspaceId"))), pipeline: parsed.data });
+  // How a run of it would go: one session, or legs (sessions with Postline's checks between them).
+  const legs = pipelineSegments(parsed.data).map((g, i) => ({ leg: i + 1, runsIn: g.kind === "claude" ? "Claude session" : "Postline", steps: g.steps.map((s) => s.id) }));
+  return c.json({ ok: problems.length === 0, errors: null, problems, warnings: pipelineWarnings(parsed.data, await aiEngineOf(c.env.DB, c.get("workspaceId"))), legs, pipeline: parsed.data });
 });
 
 const listQuery = z.object({
@@ -323,11 +336,17 @@ api.post("/runs", async (c) => {
 // Try a failed (or empty) run again with the same settings, plus an optional note for Claude.
 // The last run's error goes into the focus, so Claude can avoid the same dead end.
 api.post("/runs/:id/retry", async (c) => {
-  const body = parse(z.object({ note: plainText(500).optional() }), await c.req.json().catch(() => ({})));
+  const body = parse(z.object({ note: plainText(500).optional(), leg: z.number().int().min(1).max(20).optional() }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const old = await getRun(c.env.DB, ws, c.req.param("id"));
   if (!old) throw notFound("Run");
   if (old.status === "requested" || old.status === "running") throw new ApiError(409, "run_active", "This run is still going");
+  if (body.leg !== undefined) {
+    // Retry one leg of a run in several sessions, in the same run: what earlier legs made stays.
+    const pipelineId = (JSON.parse(old.input_json ?? "{}") as { pipelineId?: string }).pipelineId ?? null;
+    if (await activeRunOf(c.env.DB, ws, old.kind, old.project_id, pipelineId, old.id)) throw new ApiError(409, "run_active", "Another run of this pipeline is going. Wait for it to finish");
+    return c.json({ run: await retryLeg(c.env, ws, old, body.leg) }, 201);
+  }
   const input = (old.input_json ? JSON.parse(old.input_json) : {}) as { count?: number; focus?: string | null; postId?: string; pipelineId?: string };
   let payload: Record<string, unknown> = {};
   if (old.kind === "create") {
