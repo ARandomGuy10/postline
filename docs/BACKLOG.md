@@ -80,6 +80,7 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 - **Template picker for a new project** in setup, and "describe the pipeline in a sentence".
 - **Several pipelines per project.** For example a "daily tips" pipeline and a "weekly deep dive" pipeline in the same project, each with its own schedule and settings.
 - **Notify me step**, once notifications exist.
+- **Drag to reschedule on Calendar.** Drag a scheduled post to another slot to change its time (goes through `transition()` and the scheduler adapter, Undo toast). Seen in the agent factory reel, where the calendar move is real.
 
 ## Runs and visibility
 
@@ -87,6 +88,8 @@ Shipped in the pipeline editor PR: steps you add, remove, reorder and switch off
 - **Notify on failed runs** (email or push) instead of only showing them in the dashboard.
 - **Step reports from the API-key engine.** Routines and the computer runner report steps; the API-key engine doesn't yet.
 - **Send threads and media to the scheduler.** The outbox skips threads and image/video posts without media; they stay approved.
+- **Talk to a step (from the agent factory reel, Surya 2026-12-12: backlog only).** In Studio > Live, tap a step to type an instruction for it ("redo the hook on the bike post"); it joins the run as a queued request that step picks up, and its reply shows under the step. Reference: Ty Farrago's content factory gives each station its own Claude Code chat with a "listening" box (`postline/research/content-factory/reel-decoded.png` in project files). Postline should keep one runner claiming jobs, not one open chat per step.
+- **Step ETA.** Show "done about 9:40" next to the lit step in the live rail, from that step's past run times (run cost and leg timings already record time).
 
 ## AI engines
 
