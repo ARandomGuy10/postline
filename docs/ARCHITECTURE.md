@@ -71,7 +71,7 @@ stateDiagram-v2
   draft --> scored: routine
   scored --> review: system / me
   review --> approved: me (Approve)
-  review --> draft: me (Send back, note required)
+  review --> draft: me (Request changes, note required)
   approved --> review: me (Undo)
   approved --> scheduled: system (outbox)
   scheduled --> posted: system
