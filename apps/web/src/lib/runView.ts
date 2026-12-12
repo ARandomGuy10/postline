@@ -181,10 +181,13 @@ export function deriveRun(run: Run, events: RunEvent[], posts: RunPost[], o: { t
 // Which coarse stage a step's work shows up in. Ideas happen before the first draft is posted, so they count as research.
 const COARSE: Record<StepKind, number> = { research: 1, ideas: 1, create: 2, check: 3, you: 4, publish: 4 };
 
-function runStepsOf(run: Run): { id: string; type: StepType; name: string }[] | null {
+/** A step of the run; `who` and `leg` are set for runs in several sessions, where Postline runs some checks itself. */
+interface RunStepRef { id: string; type: StepType; name: string; who?: "claude" | "postline"; leg?: number }
+
+function runStepsOf(run: Run): RunStepRef[] | null {
   try {
     const steps = run.input_json ? (JSON.parse(run.input_json) as { steps?: unknown }).steps : null;
-    return Array.isArray(steps) && steps.length ? (steps as { id: string; type: StepType; name: string }[]).filter((x) => x.type in STEP_INFO) : null;
+    return Array.isArray(steps) && steps.length ? (steps as RunStepRef[]).filter((x) => x.type in STEP_INFO) : null;
   } catch {
     return null;
   }
@@ -221,6 +224,14 @@ function buildRail(
   }
 
   const finished = run.status === "done";
+  // What each leg Postline ran found, from the run's legs: shown on its checks in place of counts.
+  let legSummary = new Map<number, string>();
+  try {
+    const legs = (JSON.parse(run.input_json ?? "{}") as { legs?: { n: number; summary?: string }[] }).legs;
+    legSummary = new Map((legs ?? []).filter((l) => l.summary).map((l) => [l.n, l.summary!]));
+  } catch {
+    // no legs
+  }
   const body: RailStep[] = steps.map((s, i) => {
     const kind = STEP_INFO[s.type].kind;
     const coarse = COARSE[kind];
@@ -233,7 +244,10 @@ function buildRail(
     const secs = from ? ((next ? new Date(next).getTime() : state === "now" ? c.end : new Date(from).getTime()) - new Date(from).getTime()) / 1000 : (c.stages[coarse]?.secs ?? null);
     // Only research, writing and scoring have counts of their own; other steps say what they do.
     const counted = kind === "research" || kind === "create" || kind === "check";
-    const status = state === "todo" || !counted ? STEP_INFO[s.type].desc : c.status[coarse] ?? "";
+    const status =
+      s.who === "postline"
+        ? state === "todo" ? "Runs in Postline" : (s.leg !== undefined && legSummary.get(s.leg)) || "Ran in Postline"
+        : state === "todo" || !counted ? STEP_INFO[s.type].desc : c.status[coarse] ?? "";
     const time = state === "todo" ? null : reported ? (from ? Math.max(0, secs ?? 0) : null) : state === "now" ? secs : null;
     return { key: s.id, label: s.name, kind, state, status, secs: time };
   });

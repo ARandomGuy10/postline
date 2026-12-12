@@ -108,6 +108,8 @@ export interface Run {
   input_json?: string | null;
   /** What the run used (runUsageSchema), when its engine reported it. */
   usage_json?: string | null;
+  /** The leg the run is on, for a pipeline in several sessions (1 otherwise). */
+  leg?: number;
 }
 
 export interface RunEvent {
@@ -276,8 +278,8 @@ export const api = {
   revokeAgentToken: (id: string) => request<void>(`/api/agent-tokens/${id}`, { method: "DELETE" }),
   connectRequest: (id: string) => request<{ request: ConnectRequest }>(`/api/oauth/requests/${id}`),
   answerConnect: (v: { id: string; allow: boolean }) => request<{ redirect: string }>(`/api/oauth/requests/${v.id}/${v.allow ? "approve" : "deny"}`, { method: "POST" }),
-  retryRun: (v: { id: string; note?: string }) =>
-    request<{ run: Run }>(`/api/runs/${v.id}/retry`, { method: "POST", body: JSON.stringify({ note: v.note || undefined }) }),
+  retryRun: (v: { id: string; note?: string; leg?: number }) =>
+    request<{ run: Run }>(`/api/runs/${v.id}/retry`, { method: "POST", body: JSON.stringify({ note: v.note || undefined, leg: v.leg }) }),
   startRun: (body: { kind: "create"; projectId: string; pipelineId?: string; count?: number; focus?: string } | { kind: "rescore"; postId: string }) =>
     request<{ run: Run }>("/api/runs", { method: "POST", body: JSON.stringify(body) }),
 };
