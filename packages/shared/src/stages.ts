@@ -49,7 +49,9 @@ export const TRANSITIONS: readonly Transition[] = [
   { from: "draft", to: "scored", actors: ["routine"], label: "Score" },
   { from: "scored", to: "review", actors: ["system", "me"], label: "Send to review" },
   { from: "review", to: "approved", actors: ["me"], label: "Approve" },
-  { from: "review", to: "draft", actors: ["me"], noteRequired: true, label: "Send back" },
+  // system: Postline's own checks (a code step after the last Claude session) failed the post; the note says what failed.
+  { from: "review", to: "draft", actors: ["me", "system"], noteRequired: true, label: "Send back" },
+  { from: "scored", to: "draft", actors: ["system"], noteRequired: true, label: "Failed Postline's checks" },
   { from: "approved", to: "review", actors: ["me"], label: "Undo approve" },
   { from: "approved", to: "scheduled", actors: ["system"], label: "Send to scheduler" },
   { from: "scheduled", to: "posted", actors: ["system"], label: "Mark posted" },

@@ -231,6 +231,8 @@ ${JSON.stringify(run.payload)}
       // stopped without reporting back, which usually means it couldn't do the work.
       const closed = await api("PATCH", `/agent/runs/${run.id}`, {
         status: "failed",
+        // A run in several sessions: only this leg. Once Claude reported it done, Postline has moved on and refuses this.
+        ...(run.payload?.leg ? { leg: run.payload.leg } : {}),
         error: `Claude finished without reporting back. Last output: ${out}`.slice(0, 1900),
       }).then(
         () => false,
@@ -239,7 +241,7 @@ ${JSON.stringify(run.payload)}
       log(`Run ${run.id}: ${closed ? "finished" : "ended without reporting back, marked failed"}`);
     } else {
       log(`Run ${run.id}: failed\n${out.slice(-800)}`);
-      await api("PATCH", `/agent/runs/${run.id}`, { status: "failed", error: out.slice(-1500) || `Claude Code exited with ${code}` }).catch(() => {});
+      await api("PATCH", `/agent/runs/${run.id}`, { status: "failed", error: out.slice(-1500) || `Claude Code exited with ${code}`, ...(run.payload?.leg ? { leg: run.payload.leg } : {}) }).catch(() => {});
     }
   } finally {
     await rm(cwd, { recursive: true, force: true });

@@ -1,4 +1,4 @@
-import { compilePlan, runSteps, runToolset, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, readPipelines, standingFocus, type Pipeline } from "@postline/shared";
+import { compileLegs, compilePlan, hasLegs, runSteps, runToolset, draftsPerRun, pipelineProblems, projectRulesSchema, readPipeline, readPipelines, standingFocus, type Pipeline } from "@postline/shared";
 import type { ProjectRow } from "../db/projects";
 import { skillLookup } from "../db/skills";
 import { ApiError } from "./errors";
@@ -48,5 +48,11 @@ export async function runPayload(db: D1Database, ws: string, project: ProjectRow
   if (problems.length) throw new ApiError(409, "pipeline_not_ready", `${project.name}: ${pipeline.name} isn't ready: ${problems[0]!.message}`);
   if (opts.count) pipeline = withDraftCount(pipeline, opts.count);
   const focus = opts.focus?.trim() || standingFocus(pipeline) || null;
-  return { pipelineId: pipeline.id, pipelineName: pipeline.name, count: draftsPerRun(pipeline), focus, plan: compilePlan(pipeline, project.score_threshold, skills), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
+  const base = { pipelineId: pipeline.id, pipelineName: pipeline.name, count: draftsPerRun(pipeline), focus };
+  if (!hasLegs(pipeline)) return { ...base, plan: compilePlan(pipeline, project.score_threshold, skills), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
+  // Several sessions or checks in Postline: the run goes leg by leg (lib/run-legs.ts). It starts
+  // with leg 1's plan and tools; `steps` lists every leg's steps for the live rail.
+  const legs = compileLegs(pipeline, project.score_threshold, skills);
+  const first = legs[0]!;
+  return { ...base, plan: first.plan!, steps: legs.flatMap((l) => l.steps), toolset: first.toolset!, leg: 1, legCount: legs.length, legName: first.name, legs };
 }

@@ -35,6 +35,8 @@ export function pipelineChanges(before: Pipeline | null, after: Pipeline, max = 
     const old = was.get(s.id);
     if (!old) continue;
     if (old.on !== s.on) out.push(`${s.on ? "Turned on" : "Turned off"} ${stepLabel(s)}`);
+    else if ((old.session ?? "same") !== (s.session ?? "same")) out.push(s.session === "new" ? `${stepLabel(s)} starts a new session` : `${stepLabel(s)} stays in the same session`);
+    else if ((old.cfg.mode ?? "claude") !== (s.cfg.mode ?? "claude")) out.push(`${stepLabel(s)} runs in ${s.cfg.mode === "code" ? "Postline" : "Claude"}`);
     else if (JSON.stringify({ ...old, on: 0 }) !== JSON.stringify({ ...s, on: 0 })) out.push(`Edited ${stepLabel(s)}`);
   }
   const order = (p: Pipeline, keep: Map<string, Step>) => p.steps.filter((s) => keep.has(s.id)).map((s) => s.id).join(",");

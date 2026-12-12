@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compilePlan, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { compileLegs, compilePlan, hasLegs, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
 import { pipelineChanges } from "../src/pipeline-history";
 import { STEP_INFO } from "../src/pipeline";
 
@@ -192,5 +192,75 @@ describe("isTimeZone", () => {
     expect(isTimeZone("UTC")).toBe(true);
     expect(isTimeZone("Mars/Olympus")).toBe(false);
     expect(isTimeZone("")).toBe(false);
+  });
+});
+
+describe("sessions and code checks", () => {
+  const judge = TEMPLATES.find((t) => t.id === "judge")!;
+  const pj = { ...DEFAULT_PIPELINE, id: "judge", name: "Make and judge", template: "judge", steps: judge.steps };
+  const themes = { themes: ["money"] };
+
+  it("compiles an old pipeline to one leg, with exactly today's plan", () => {
+    const legs = compileLegs(DEFAULT_PIPELINE, 70);
+    expect(legs).toHaveLength(1);
+    expect(legs[0]!.plan).toBe(compilePlan(DEFAULT_PIPELINE, 70));
+    expect(hasLegs(DEFAULT_PIPELINE)).toBe(false);
+    for (const t of TEMPLATES.filter((x) => x.id !== "judge")) expect(hasLegs({ ...DEFAULT_PIPELINE, steps: t.steps })).toBe(false);
+  });
+
+  it("splits Make and judge into Make, Checks in Postline and Judge", () => {
+    expect(pipelineProblems(pj, themes)).toEqual([]);
+    const legs = compileLegs(pj, 70);
+    expect(legs.map((l) => [l.kind, l.name])).toEqual([["claude", "Make"], ["code", "Checks in Postline"], ["claude", "Judge"]]);
+    expect(legs[0]!.steps.map((s) => s.id)).toEqual(["notes", "web", "angles", "draft"]);
+    expect(legs[1]!.checks).toEqual(["slop", "rules"]);
+    expect(legs[2]!.judge).toBe(true);
+    expect(legs[2]!.steps.map((s) => s.id)).toEqual(["facts", "score"]);
+    // The maker isn't told to score; the judge is told it is a fresh session and can't create posts.
+    expect(legs[0]!.plan).toContain("Don't score drafts in this session");
+    expect(legs[0]!.plan).not.toContain("[step id: facts]");
+    expect(legs[2]!.plan).toContain("fresh session");
+    expect(legs[2]!.plan).toContain("Don't create new posts");
+    expect(legs[2]!.plan).toContain("[step id: score]");
+    // Each leg only gets its own tools: the judge searches for fact checks, the maker doesn't see facts' plan.
+    expect(legs[2]!.toolset!.tools).toEqual(expect.arrayContaining(["search", "read", "postline"]));
+    // Code checks aren't Claude's steps.
+    expect(runSteps(pj).map((s) => s.id)).not.toContain("slop");
+    expect(stepTools(pj.steps.find((s) => s.id === "rules")!)).toEqual([]);
+  });
+
+  it("tells the next session what the last one handed on", () => {
+    const steps = pj.steps.map((s) => (s.id === "draft" ? { ...s, cfg: { ...s.cfg, handoff: "6 drafts, each with its sources" } } : s));
+    expect(compileLegs({ ...pj, steps }, 70)[2]!.plan).toContain("The session before handed on: 6 drafts, each with its sources.");
+  });
+
+  it("blocks code checks Claude would have to pause for, or with nothing to check", () => {
+    const sameSession = pj.steps.map((s) => (s.id === "facts" ? { ...s, session: undefined } : s));
+    expect(pipelineProblems({ ...pj, steps: sameSession }, themes)).toEqual([{ stepId: "facts", message: expect.stringContaining("start a new session at Fact check") }]);
+    const first = [step("rules", "rules", { cfg: { mode: "code" } }), ...DEFAULT_PIPELINE.steps.filter((s) => s.type !== "rules")];
+    expect(pipelineProblems({ ...pj, steps: first }, themes)[0]!.stepId).toBe("rules");
+    const onReview = pj.steps.map((s) => (s.id === "review" ? { ...s, session: "new" as const } : s));
+    expect(pipelineProblems({ ...pj, steps: onReview }, themes)).toEqual([{ stepId: "review", message: "Only a Claude step can start a new session" }]);
+    const after = [...pj.steps.filter((s) => s.id !== "score"), step("score", "score")];
+    expect(pipelineProblems({ ...pj, steps: after }, themes).map((p) => p.stepId)).toContain("score");
+  });
+
+  it("doesn't warn about code checks after Score: they gate, they don't rewrite", () => {
+    const steps = [...pj.steps.filter((s) => s.id !== "rules" && s.id !== "review" && s.id !== "schedule"), step("rules", "rules", { cfg: { mode: "code" } }), step("review", "review"), step("schedule", "schedule")];
+    expect(pipelineWarnings({ ...pj, steps })).toEqual([]);
+  });
+
+  it("keeps saved pipelines byte for byte: session and mode are only stored when set", () => {
+    expect(readPipeline(writePipelines([DEFAULT_PIPELINE]))).toEqual(DEFAULT_PIPELINE);
+    expect(JSON.stringify(DEFAULT_PIPELINE)).not.toContain("session");
+    expect(readPipeline(writePipelines([pj]))).toEqual(pj);
+  });
+});
+
+describe("history lines for sessions", () => {
+  it("says when a step starts a new session or runs in Postline", async () => {
+    const { pipelineChanges } = await import("../src/pipeline-history");
+    const after = { ...DEFAULT_PIPELINE, steps: DEFAULT_PIPELINE.steps.map((s) => (s.id === "score" ? { ...s, session: "new" as const } : s.id === "rules" ? { ...s, cfg: { mode: "code" as const } } : s)) };
+    expect(pipelineChanges(DEFAULT_PIPELINE, after)).toEqual(["Guardrail check runs in Postline", "Score starts a new session"]);
   });
 });
