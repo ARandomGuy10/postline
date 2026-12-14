@@ -117,7 +117,7 @@ Images and video on posts live in an R2 bucket bound as `MEDIA`. Only `lib/media
 
 ## Data
 
-D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0020`). Main tables:
+D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0021`). Main tables:
 
 | Table | Holds |
 | --- | --- |

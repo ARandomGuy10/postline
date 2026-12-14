@@ -1,6 +1,6 @@
 import { SCAN_RETRY_MINUTES, searchWords, ulid, type LibraryItemInput, type LibraryKind, type LibraryStatus, type ScanStatus } from "@postline/shared";
 
-// The library (migration 0020): folders on the owner's computer the runner
+// The library (migration 0021): folders on the owner's computer the runner
 // scans, and the files it catalogued there. Only text and a small thumbnail
 // are stored; the files stay on the computer.
 
