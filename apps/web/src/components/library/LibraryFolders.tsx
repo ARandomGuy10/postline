@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Button, IconButton, Menu, Sheet, TextField, toast } from "../ui";
+import { Button, CopyField, Icon, IconButton, Menu, Sheet, TextField, toast } from "../ui";
 import { api, type LibraryOverview, type LibraryRoot } from "../../lib/api";
 import { fmtAgo, plural } from "../../lib/format";
 import "./Library.css";
@@ -68,9 +68,20 @@ export function AddFolderSheet({ open, onClose, onAdded }: { open: boolean; onCl
       <div className="pl-addroot">
         <TextField label="Folder on your computer" value={path} onChange={setPath} max={500} placeholder="~/Movies/Footage" autoFocus />
         <p className="pl-addroot__hint">
-          The runner on your computer looks at each photo and video in it, and Claude on your plan writes a name, a description and tags. Postline keeps only that and a small picture. The files never leave your computer. Needs ffmpeg there (on a Mac: brew install ffmpeg).
+          The runner on your computer looks at each photo and video in it, and Claude on your plan writes a name, a description and tags. Postline keeps only that and a small picture. The files never leave your computer. The runner needs ffmpeg: <code>npm run runner:setup</code> installs it.
         </p>
       </div>
     </Sheet>
+  );
+}
+
+/** Says the runner's computer lacks ffmpeg (which the Library needs) and gives the one command that installs it. */
+export function MissingTools({ runner }: { runner: LibraryOverview["runner"] }) {
+  if (runner.tools?.ffmpeg !== false) return null;
+  return (
+    <div className="pl-libtools" role="status">
+      <p><Icon name="alert" size={16} /> Your computer needs ffmpeg before it can scan. In the Postline folder there, run this, then restart the runner:</p>
+      <CopyField label="Command" value={runner.setup} copied="Command copied" />
+    </div>
   );
 }

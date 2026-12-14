@@ -19,7 +19,9 @@
     "dev:web": "npm run dev -w @postline/web",
     "build": "npm run build -w @postline/web",
     "db:seed:local": "npm run db:seed:local -w @postline/api",
-    "deploy:live": "node scripts/deploy-live.mjs"
+    "deploy:live": "node scripts/deploy-live.mjs",
+    "runner:setup": "node runner/setup.mjs",
+    "runner": "node --env-file=runner/.env runner/postline-runner.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.39.0",

@@ -135,6 +135,13 @@ describe("library", () => {
     await call("/api/workspace", { method: "PATCH", body: json({ parts: { library: true } }) });
   });
 
+  it("says when the runner's computer lacks ffmpeg, with the setup command", async () => {
+    const inv = { at: new Date().toISOString(), connectors: [], skills: [], tools: { claude: true, ffmpeg: false, ytdlp: true, whisper: false } };
+    expect((await routine("/agent/runner/inventory", { method: "PUT", body: json(inv) })).status).toBe(200);
+    const ov = await body<{ runner: { tools: Record<string, boolean>; setup: string } }>(await call("/api/library/overview"));
+    expect(ov.runner).toMatchObject({ tools: { ffmpeg: false, claude: true }, setup: "npm run runner:setup" });
+  });
+
   it("removes a folder and its catalogue, owner only", async () => {
     expect((await asAgent(`/api/library/roots/${root.id}`, { method: "DELETE" })).status).toBe(403);
     expect((await call(`/api/library/roots/${root.id}`, { method: "DELETE" })).status).toBe(200);

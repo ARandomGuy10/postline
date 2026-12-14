@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { webSteps } from "@postline/shared";
-import { Button, FoldRow, OptionCards, SecretField, Sk, TextField } from "../ui";
+import { RUNNER_SETUP_COMMAND, webSteps } from "@postline/shared";
+import { Button, CopyField, FoldRow, OptionCards, SecretField, Sk, TextField } from "../ui";
 import { ApiError, api, type AiEngine, type RoutineKind } from "../../lib/api";
 import { useConfig, useProjects, useSetupMutation } from "../../lib/queries";
 import "./setup.css";
@@ -85,7 +85,7 @@ function AiFields({ submitLabel, onSaved, secondary, requireChange, runnerOnly }
       {!runnerOnly && engine !== "local" && (
         <p className="pl-setupform__warn" role="status">Runs go to {engine === "anthropic" ? "your API key" : "your cloud routines"}, not your computer. To run on the Claude plan on your computer, pick it under Advanced.</p>
       )}
-      {(runnerOnly || engine === "local") && <RunnerNote seen={ai?.localSeen ?? null} />}
+      {(runnerOnly || engine === "local") && <RunnerNote seen={ai?.localSeen ?? null} tools={ai?.inventory?.tools ?? null} />}
       {!runnerOnly && (
         <FoldRow label="Advanced" value={engine === "local" ? "Other ways to run" : ENGINE_NAME[engine]} defaultOpen={!!ai?.engine && ai.engine !== "local"}>
           <div className="pl-setupform">
@@ -125,13 +125,20 @@ function AiFields({ submitLabel, onSaved, secondary, requireChange, runnerOnly }
   );
 }
 
-/** The runner on the owner's computer: how to start it, and whether it has checked in. */
-function RunnerNote({ seen }: { seen: string | null }) {
+const TOOL_LABEL = { claude: "Claude Code", ffmpeg: "ffmpeg (for the Library)", ytdlp: "yt-dlp (for captured reels)", whisper: "Whisper (optional, for what's said in clips)" } as const;
+
+/** The runner on the owner's computer: the one command that sets it up, how to start it, and what it has. */
+function RunnerNote({ seen, tools }: { seen: string | null; tools: Partial<Record<keyof typeof TOOL_LABEL, boolean>> | null }) {
+  const missing = tools ? (Object.keys(TOOL_LABEL) as (keyof typeof TOOL_LABEL)[]).filter((k) => tools[k] === false) : [];
   return (
     <div className="pl-setupform__note">
-      <p>Postline runs Claude Code on your computer, on the Claude plan you already pay for. Start the runner and leave it open: it picks up runs from here. Setup steps are in <code>runner/README.md</code>.</p>
+      <p>Postline runs Claude Code on your computer, on the Claude plan you already pay for. In the Postline folder on your computer, run these two commands and leave the second one open: it picks up runs from here.</p>
+      <CopyField label="1. Install what the runner needs and connect it" value={RUNNER_SETUP_COMMAND} copied="Command copied" />
+      <CopyField label="2. Start the runner" value="npm run runner" copied="Command copied" />
+      <p>The first one checks Claude Code and installs ffmpeg, yt-dlp and Whisper with Homebrew (winget on Windows, apt on Linux) after asking you, then asks for Postline's address and the service token (<code>runner/README.md</code>).</p>
       <p>We recommend auto mode (<code>POSTLINE_PERMISSION_MODE=auto</code>, the default): Claude Code approves normal steps and blocks risky ones, so runs don't stall on a blocked command. Use <code>strict</code> to allow only web search and calls to Postline. Every step shows in the run's log.</p>
       <p className={seen && Date.now() - Date.parse(seen) < 120_000 ? "is-ok" : undefined}>{seenLabel(seen)}</p>
+      {missing.length > 0 && <p>Not installed on your computer yet: {missing.map((k) => TOOL_LABEL[k]).join(", ")}. Run the first command again.</p>}
     </div>
   );
 }

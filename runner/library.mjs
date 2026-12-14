@@ -206,7 +206,7 @@ export async function scanRoot(root, folders, { api, ask, log, template }) {
   const s = await stat(dir).catch(() => null);
   if (!s?.isDirectory()) return report({ status: "failed", error: `Can't find ${root.path} on this computer` });
   if (!(await hasCommand("ffmpeg")) || !(await hasCommand("ffprobe"))) {
-    return report({ status: "failed", error: "ffmpeg isn't installed on this computer. Install it (on a Mac: brew install ffmpeg), then scan again" });
+    return report({ status: "failed", error: "ffmpeg isn't installed on this computer. In the Postline folder run npm run runner:setup, then scan again" });
   }
   const files = await walk(dir);
   const known = new Set();

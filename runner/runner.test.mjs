@@ -138,3 +138,14 @@ test("library: takes Claude's descriptions and falls back to the file name", () 
   assert.equal(lib.toItem(f, {}, undefined).name, "IMG 0042 final");
   assert.deepEqual(lib.parseDescriptions("no json here"), []);
 });
+
+const setup = await import("./setup.mjs");
+
+test("setup: builds one install command per package manager", () => {
+  assert.deepEqual(setup.installCommand("brew", ["ffmpeg", "yt-dlp"]), ["brew", ["install", "ffmpeg", "yt-dlp"]]);
+  assert.deepEqual(setup.installCommand("apt", ["ffmpeg"]), ["sudo", ["apt-get", "install", "-y", "ffmpeg"]]);
+  assert.deepEqual(setup.installCommand("winget", ["Gyan.FFmpeg"]).at(1).slice(-2), ["--id", "Gyan.FFmpeg"]);
+  assert.equal(setup.installCommand(null, ["ffmpeg"]), null);
+  assert.equal(setup.installCommand("brew", []), null);
+  assert.deepEqual(setup.TOOLS.map((t) => t.id), ["claude", "ffmpeg", "ytdlp", "whisper"]);
+});

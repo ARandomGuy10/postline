@@ -20,6 +20,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 import { scanRoot } from "./library.mjs";
+import { checkTools, TOOLS } from "./setup.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -389,9 +390,11 @@ function mcpList() {
 
 async function reportInventory() {
   try {
-    const [list, skills] = await Promise.all([mcpList(), findSkills()]);
+    const [list, skills, tools] = await Promise.all([mcpList(), findSkills(), checkTools()]);
     const connectors = parseMcpList(list).slice(0, 100);
-    await api("PUT", "/agent/runner/inventory", { at: new Date().toISOString(), connectors, skills });
+    await api("PUT", "/agent/runner/inventory", { at: new Date().toISOString(), connectors, skills, tools });
+    const missing = TOOLS.filter((t) => !tools[t.id]);
+    if (missing.length) log(`Not installed: ${missing.map((t) => `${t.name} (${t.why})`).join(", ")}. Run: npm run runner:setup`);
     log(`Told Postline about ${connectors.length} connectors and ${skills.length} skills on this computer`);
   } catch (err) {
     log(`Couldn't report connectors and skills: ${err.message}`);
