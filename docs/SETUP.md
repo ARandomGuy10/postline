@@ -88,6 +88,20 @@ To talk to Postline from the Claude app on your phone (about 5 minutes, once):
 
 Postline still checks a key on every call, and only you can hand one out (the Allow page stays behind your login). Why that's safe and how to check it: [MCP.md](MCP.md#is-it-safe-that-anyone-can-reach-mcp).
 
+### Capture from your phone
+
+**Android:** open Postline in Chrome, menu > **Add to Home screen** (Install). Postline now shows in the share sheet: share a reel, a link or text to it and the capture sheet opens with it filled in. Long-press the icon for **Catch an idea**.
+
+**iPhone:** Safari can't put a web app in the share sheet, so a Shortcut does it (about 5 minutes, once):
+
+1. Cloudflare: in the second Access application from "Let your own agent in" (the Bypass one), add the path `/api/capture`. Postline still demands a key there.
+2. Postline: Settings > Agents > **Connect**, make a key named "iPhone", copy it (`plk_...`).
+3. iPhone: Shortcuts > **+** > name it **Send to Postline**. In its details, turn on **Show in Share Sheet** and pick Text, URLs, Images.
+4. Add **Get Contents of URL**: URL `https://<your Postline address>/api/capture`, Method **POST**, Headers `Authorization` = `Bearer plk_...` (your key), Request Body **JSON** with `text` = **Shortcut Input**, `source` = `shortcut`, and optionally `project` = your project's slug (without it, ideas go to your first project).
+5. Optional: add **Show Notification** "Saved to Postline".
+
+Share anything to **Send to Postline**. Links are read later by the runner on your computer (`runner/README.md`). For a photo, put **Resize Image** (width 1280) and **Base64 Encode** before the request and send `photo` = `data:image/jpeg;base64,` plus the encoded text.
+
 ### Store images and video
 
 Pipelines save images and video onto drafts in a Cloudflare R2 bucket. Postline keeps itself inside R2's free tier (10 GB stored, 1M uploads and 10M reads a month): it counts every upload and read and refuses before the share you set in Settings > Media (90% by default). Use a bucket only Postline uses, since it can only count its own traffic.

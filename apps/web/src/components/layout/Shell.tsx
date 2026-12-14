@@ -10,6 +10,7 @@ import { RunLog } from "../../screens/RunLog";
 import { SearchSheet } from "../../screens/SearchSheet";
 import { AgentIsland } from "../AgentIsland";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
+import { CaptureSheet } from "../capture/CaptureSheet";
 import "./Shell.css";
 
 const NAV: { to: string; icon: IconName; label: string }[] = [
@@ -136,6 +137,7 @@ export function Overlays() {
       <RunLog />
       <SearchSheet />
       <ShortcutsSheet />
+      <CaptureSheet />
     </>
   );
 }

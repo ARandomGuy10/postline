@@ -480,6 +480,18 @@ export const TOOLS: Tool[] = [
     run: (a, api) => api("POST", "/api/notes", { project: a.project, body: a.body, url: a.url }),
   },
   {
+    name: "capture_idea",
+    title: "Capture idea",
+    description:
+      "Saves a quick idea into the project's Ideas (the same inbox as notes), like the app's capture button: the owner's words, a link (a reel, a video, an article) or both. A link is read later by the runner on the owner's computer (transcript, length, views vs the account's usual). Without project it goes to the first project. Use the owner's own words.",
+    input: z.object({
+      project: z.string().max(80).optional(),
+      text: z.string().max(2000).optional().describe("The idea in the owner's words"),
+      url: z.string().url().max(2000).optional().describe("A link to keep with it"),
+    }),
+    run: (a, api) => api("POST", "/api/capture", { project: a.project, text: a.text, url: a.url, source: "agent" }),
+  },
+  {
     name: "update_note",
     title: "Update note",
     description: "Edits a note, archives it (runs stop using it), or puts a used note back as new.",

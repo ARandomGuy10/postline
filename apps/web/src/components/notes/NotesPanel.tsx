@@ -3,6 +3,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tansta
 import { Button, Chip, EmptyState, FoldRow, Icon, IconButton, Menu, Pager, SearchBox, SkLines, TextArea, TextInput, toast, type MenuItem, type PageSize } from "../ui";
 import { api, type Note, type NoteStatus, type Project } from "../../lib/api";
 import { fmtAgo } from "../../lib/format";
+import { fmtLength, viewsVsUsual, type Enrichment } from "@postline/shared";
 import { useOverlayParam } from "../../lib/project";
 import "./NotesPanel.css";
 
@@ -114,6 +115,35 @@ function Composer({ project, onSaved }: { project: Project; onSaved: () => void 
   );
 }
 
+const SOURCE = { app: "in the app", share: "from the share sheet", shortcut: "from the iPhone Shortcut", agent: "from an agent" } as const;
+
+function enrichmentOf(n: Note): Enrichment | null {
+  try {
+    return n.enrich_json ? (JSON.parse(n.enrich_json) as Enrichment) : null;
+  } catch {
+    return null;
+  }
+}
+const linkTitle = (n: Note) => (n.enrich_status === "done" ? enrichmentOf(n)?.title : undefined);
+
+/** What the runner read from a captured link: length, views against the account's usual, or that it's still waiting. */
+function LinkFacts({ n }: { n: Note }) {
+  const e = enrichmentOf(n);
+  if (n.enrich_status === "queued" || n.enrich_status === "working") return <p className="pl-nb__facts">{n.enrich_status === "working" ? "Reading the link on your computer" : "Waiting for your computer to read the link"}</p>;
+  if (n.enrich_status === "failed") return <p className="pl-nb__facts">Couldn't read the link{e?.error ? `: ${e.error}` : ""}</p>;
+  if (!e) return null;
+  const vs = viewsVsUsual(e);
+  const facts = [e.author, fmtLength(e.lengthSeconds), e.views != null ? `${fmtCount(e.views)} views` : null].filter(Boolean);
+  return (
+    <p className="pl-nb__facts">
+      {facts.join(", ")}
+      {vs != null && <span className={vs >= 1.5 ? "pl-nb__vs pl-nb__vs--up" : "pl-nb__vs"} title={`${fmtCount(e.views!)} views against a usual ${fmtCount(e.usualViews!)} for this account`}>{`${vs}x usual`}</span>}
+    </p>
+  );
+}
+
+const fmtCount = (v: number) => new Intl.NumberFormat(undefined, { notation: "compact", maximumFractionDigits: 1 }).format(v);
+
 function NoteRow({ n, onEdit, onArchive, onReuse, onDelete }: { n: Note; onEdit: (body: string) => void; onArchive: (a: boolean) => void; onReuse: () => void; onDelete: () => void }) {
   const [, openPost] = useOverlayParam("post");
   const [editing, setEditing] = useState(false);
@@ -137,15 +167,17 @@ function NoteRow({ n, onEdit, onArchive, onReuse, onDelete }: { n: Note; onEdit:
         </div>
       ) : (
         <div className="pl-nb__main">
-          <p className="pl-nb__body">{n.body}</p>
+          {n.body && <p className="pl-nb__body">{n.body}</p>}
+          {!!n.has_photo && <img className="pl-nb__photo" src={api.notePhotoUrl(n.id)} alt="Photo saved with this idea" loading="lazy" />}
           {n.url && (
             <a className="pl-nb__link" href={n.url} target="_blank" rel="noreferrer noopener">
               <Icon name="link" size={14} />
-              <span>{n.url.replace(/^https?:\/\//, "")}</span>
+              <span>{linkTitle(n) ?? n.url.replace(/^https?:\/\//, "")}</span>
             </a>
           )}
+          {n.url && <LinkFacts n={n} />}
           <p className="pl-nb__meta">
-            <span>{fmtAgo(n.created_at)}</span>
+            <span>{fmtAgo(n.created_at)}{n.source && n.source !== "app" ? `, ${SOURCE[n.source]}` : ""}</span>
             {n.archived_at ? (
               <span>Archived</span>
             ) : n.used_at ? (

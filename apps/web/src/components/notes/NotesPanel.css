@@ -24,3 +24,7 @@
   .pl-nb__composer, .pl-nb__list { padding: var(--space-4); }
   .pl-nb__head .pl-search { flex: 1 1 100%; }
 }
+.pl-nb__photo { max-width: min(240px, 100%); max-height: 180px; border-radius: var(--radius-control, 10px); object-fit: cover; }
+.pl-nb__facts { display: flex; gap: var(--space-2); flex-wrap: wrap; color: var(--text-sub); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pl-nb__vs { color: var(--text); font-weight: var(--weight-bold); }
+.pl-nb__vs--up { color: var(--positive); }

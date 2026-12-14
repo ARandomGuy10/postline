@@ -87,6 +87,8 @@ describe("weekly learnings", () => {
     const run = await env.DB.prepare("SELECT kind, status, error FROM runs").first<{ kind: string; status: string; error: string }>();
     expect(run).toMatchObject({ kind: "weekly", status: "failed" });
     expect(run!.error).toContain("weekly routine");
+    // Today lists failed runs from the last two days; SAT_9 is a fixed date, so move the run to now.
+    await env.DB.prepare("UPDATE runs SET started_at = ?").bind(new Date().toISOString()).run();
     const today = await (await call("/api/today?project=all")).json<{ needs: { kind: string; title: string; detail: string }[] }>();
     expect(today.needs.find((n) => n.kind === "run_failed")).toMatchObject({ title: "The weekly review for NetWorthTrackr didn't run" });
   });

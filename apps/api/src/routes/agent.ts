@@ -1,17 +1,17 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { FORMATS, ROUTINE_STAGES, runnerInventorySchema, readRunUsage, runUsageSchema, scoreInputSchema } from "@postline/shared";
+import { enrichmentSchema, FORMATS, ROUTINE_STAGES, runnerInventorySchema, readRunUsage, runUsageSchema, scoreInputSchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { requireActor } from "../auth/access";
 import { createPost, editPost, getPost, transition } from "../db/posts";
 import { accountInProject, agentContext, listProjects, projectBy } from "../db/projects";
-import { markNotesUsed } from "../db/notes";
+import { claimEnrichment, markNotesUsed, saveEnrichment } from "../db/notes";
 import { addRunEvents, claimLocalRun, createScheduledRun, getRun, setRunUsage, updateRun } from "../db/runs";
 import { addUsage, forClaude, legsOf, reportLeg } from "../lib/run-legs";
 import { putSetting } from "../db/settings";
 import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
-import { parse, plainText } from "../lib/text";
+import { parse, plain, plainText } from "../lib/text";
 import { applyScore } from "../lib/scoring";
 import { runPayload } from "../lib/pipeline-run";
 import { addMediaFromRequest, removeMediaById } from "../lib/media";
@@ -213,6 +213,28 @@ agent.post("/runs/claim", async (c) => {
   await putSetting(c.env.DB, ws, K.localSeen, new Date().toISOString());
   const run = await claimLocalRun(c.env.DB, ws);
   return c.json({ run: run ? { id: run.id, kind: run.kind, projectId: run.project_id, payload: forClaude(JSON.parse(run.input_json ?? "{}")) } : null });
+});
+
+// Captured links wait here for the runner on the owner's computer, which reads
+// each one with Claude Code on the owner's plan (transcript, length, views vs the
+// account's usual) and reports back. One at a time, oldest first. Only ever
+// writes the note's enrichment, never a post.
+agent.post("/notes/enrich/claim", async (c) => {
+  const note = await claimEnrichment(c.env.DB, c.get("workspaceId"));
+  return c.json({ note });
+});
+
+const enrichReport = z.object({
+  status: z.enum(["done", "failed"]),
+  enrichment: enrichmentSchema.partial().default({}),
+});
+
+agent.put("/notes/:id/enrichment", async (c) => {
+  const body = parse(enrichReport, await c.req.json().catch(() => ({})));
+  // Untrusted text from a web page: strip HTML from every string before it is stored.
+  const clean = Object.fromEntries(Object.entries(body.enrichment).map(([k, v]) => [k, typeof v === "string" ? plain(v) : v]).filter(([, v]) => v !== "" && v != null));
+  if (!(await saveEnrichment(c.env.DB, c.get("workspaceId"), c.req.param("id"), body.status, JSON.stringify(clean)))) throw notFound("Captured link");
+  return c.json({ ok: true });
 });
 
 // The runner reports which connectors and skills Claude Code has on the owner's

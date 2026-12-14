@@ -1,4 +1,4 @@
-import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage } from "@postline/shared";
+import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage, CaptureKind, CaptureSource, EnrichStatus } from "@postline/shared";
 export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
@@ -25,7 +25,14 @@ export interface Note {
   used_at: string | null;
   used_post_id: string | null;
   archived_at: string | null;
+  kind?: CaptureKind;
+  source?: CaptureSource;
+  has_photo?: number;
+  enrich_status?: EnrichStatus | null;
+  enrich_json?: string | null;
+  enriched_at?: string | null;
 }
+export interface CaptureInput { project?: string; text?: string; url?: string; photo?: string; kind?: CaptureKind; source?: CaptureSource }
 export type NoteStatus = "new" | "used" | "archived" | "all";
 
 export type SkillItem = Skill & { createdAt: string | null; updatedAt: string | null };
@@ -227,6 +234,8 @@ export const api = {
   addNote: (body: { project: string; body: string; url?: string }) => request<{ note: Note }>("/api/notes", { method: "POST", body: JSON.stringify(body) }),
   updateNote: (id: string, body: { body?: string; url?: string; archived?: boolean; used?: boolean }) =>
     request<{ note: Note }>(`/api/notes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  capture: (body: CaptureInput) => request<{ note: Note; project: { id: string; slug: string; name: string } }>("/api/capture", { method: "POST", body: JSON.stringify(body) }),
+  notePhotoUrl: (id: string) => `/api/notes/${id}/photo`,
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: "DELETE" }),
   skills: () => request<{ skills: SkillItem[] }>("/api/skills"),
   addSkill: (body: SkillSource) => request<{ skill: SkillItem }>("/api/skills", { method: "POST", body: JSON.stringify(body) }),

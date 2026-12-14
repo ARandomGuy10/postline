@@ -64,3 +64,9 @@ Sources: https://developers.buffer.com/types/PostMetricType.html, https://develo
 - Our columns: impressions, reach, views, likes = `reactions`, replies = `comments`, reposts, shares, clicks, saves. Engagement rate is computed by us, not read.
 - Rate limits: one bucket per key shared with the MCP connector; 429 has `Retry-After`; up to 30 aliased `post` lookups per document. The outbox reads at most 10 posts an hour per workspace, one query each, at +24h, +72h and +7d.
 - Postiz: per-post analytics aren't in the public API reference we checked; `metrics()` returns null.
+
+## Quick capture (redesign phase 1)
+
+- Photos on captured ideas are a small JPEG data URL in `notes.photo` (D1), not R2 media: `media.post_id` is required, and keeping a ~150 KB photo in D1 costs nothing and works with R2 off. Served at `GET /api/notes/:id/photo`.
+- Android share target uses `method: GET` (title, text, url), so it shares text and links; sharing an image file needs a POST share target and a service worker, left for later. The iPhone Shortcut can send photos.
+- Link enrichment is done only by the runner on the owner's computer (`POST /agent/notes/enrich/claim`, `PUT /agent/notes/:id/enrichment`). It writes only a note's enrichment, never a post. With cloud routines or an API key as the engine, links stay unread.

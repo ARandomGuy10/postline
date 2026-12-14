@@ -4,7 +4,7 @@ import { test } from "node:test";
 
 process.env.CF_ACCESS_CLIENT_ID = "abc123def456.access";
 process.env.CF_ACCESS_CLIENT_SECRET = "s3cr3t-value-0123456789";
-const { toEvents, redact, usageOf } = await import("./postline-runner.mjs");
+const { toEvents, redact, usageOf, parseEnrichment, cleanEnrichment } = await import("./postline-runner.mjs");
 
 test("maps searches, API calls and notes", () => {
   const ev = toEvents({
@@ -93,4 +93,12 @@ test("reads what the run used from Claude Code's result line", () => {
   assert.deepEqual(u, { source: "claude-code", inputTokens: 1200, outputTokens: 9000, cacheReadTokens: 150000, cacheWriteTokens: 20000, costUsd: 1.2346, durationMs: 812345, turns: 42, model: "claude-opus-5-5" });
   assert.equal(usageOf({ type: "assistant", message: { content: [] } }), null);
   assert.equal(usageOf({ type: "result" }), null);
+});
+
+test("reads the last JSON object of a link read, and keeps only known fields", () => {
+  const answer = 'I found it. {"draft":1}\nHere it is:\n{"title":"Reel","views":1200.6,"usualViews":"lots","lengthSeconds":31.5,"extra":"x","summary":"token abc123def456.access"}';
+  const v = cleanEnrichment(parseEnrichment(answer));
+  assert.deepEqual(v, { title: "Reel", summary: "token [hidden]", lengthSeconds: 31.5, views: 1201 });
+  assert.equal(parseEnrichment("no json here"), null);
+  assert.deepEqual(cleanEnrichment(parseEnrichment('{"error":"Private account"}')), { error: "Private account" });
 });
