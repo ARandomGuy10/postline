@@ -7,7 +7,7 @@ import { metricsLine } from "../lib/metrics";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useLearnings, useMetrics, usePosts } from "../lib/queries";
 import { ResultRow } from "../components/ResultRow";
-import "./Results.css";
+import "./Learn.css";
 
 const BARS = [38, 52, 44, 70, 58, 82, 64, 90, 72, 60, 78, 96];
 const RANGES = [{ value: 7, label: "7 days" }, { value: 30, label: "30 days" }, { value: 90, label: "90 days" }];
@@ -45,7 +45,7 @@ function byGroup(rows: MetricsRow[], key: (r: MetricsRow) => string) {
     .sort((a, b) => (b.rate ?? -1) - (a.rate ?? -1));
 }
 
-export function Results() {
+export function Learn() {
   const { slug, project, projects } = useProject();
   const projectParam = slug === "all" ? undefined : slug;
   const [days, setDays] = useState(30);
@@ -86,12 +86,12 @@ export function Results() {
   if (!d?.totals.measured) {
     return (
       <div className="pl-page pl-res pl-res--empty">
-        <h1>Results</h1>
+        <h1>Learn</h1>
         {nPosted > 0 ? (
           <EmptyHero
             title="Numbers are on their way"
             ghost={<ResultsGhost />}
-            action={<Button variant="primary" icon="calendar" onClick={() => navigate(`/p/${slug}/calendar`)}>See what went out</Button>}
+            action={<Button variant="primary" icon="calendar" onClick={() => navigate(`/p/${slug}/plan?view=calendar`)}>See what went out</Button>}
           >
             Your scheduler reports how each post did about a day after it goes out, then again after 3 and 7 days. The weekly review turns those numbers into learnings for the writer.
           </EmptyHero>

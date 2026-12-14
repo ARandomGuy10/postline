@@ -3,11 +3,11 @@ import { Button, Coverage, EmptyState, Icon, ProjectDot, SectionLabel, Sk, SkLin
 import { fmtDay, fmtDayTime, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useToday } from "../lib/queries";
-import "./Today.css";
+import "./Home.css";
 
 const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "alert", sent_back: "back", pipeline_not_ready: "flow", first_run: "play", auto_send_off: "send", send_failed: "alert", runs_cant_start: "terminal" };
 
-export function Today() {
+export function Home() {
   const { slug, project, projects } = useProject();
   const today = useToday(slug);
   const nav = useNavigate();
@@ -100,8 +100,8 @@ export function Today() {
       <footer className="pl-foot">
         <span>{d.learning ? <>Last week: <b>{d.learning}</b></> : "Results show up here after your first posts go out."}</span>
         <span className="pl-foot__links">
-          <Link to={`/p/${slug}/calendar`}>Full schedule<Icon name="chevron-right" size={15} /></Link>
-          <Link to={`/p/${slug}/results`}>Results<Icon name="chevron-right" size={15} /></Link>
+          <Link to={`/p/${slug}/plan?view=calendar`}>Full schedule<Icon name="chevron-right" size={15} /></Link>
+          <Link to={`/p/${slug}/learn`}>Learn<Icon name="chevron-right" size={15} /></Link>
         </span>
       </footer>
     </div>

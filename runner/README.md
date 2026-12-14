@@ -26,12 +26,12 @@ It checks for work every 20 seconds and logs each run. Ctrl+C stops it after the
 
 ## What Claude can do
 
-Each run starts `claude -p` in an empty temporary folder with the same prompts as the cloud routines (`routines/create.md`, `routines/rescore.md`) and the tools the pipeline's steps picked in Studio (see `docs/PIPELINE.md`, "Tools"): web search, reading pages, files in the run folder, code, helper agents, and your own skills and connectors by name. Bash is always there, since Claude reaches Postline with curl.
+Each run starts `claude -p` in an empty temporary folder with the same prompts as the cloud routines (`routines/create.md`, `routines/rescore.md`) and the tools the pipeline's steps picked in Make (see `docs/PIPELINE.md`, "Tools"): web search, reading pages, files in the run folder, code, helper agents, and your own skills and connectors by name. Bash is always there, since Claude reaches Postline with curl.
 
 - **Sealed by default.** When no step picked a skill or a connector, your own Claude Code settings, hooks, skills and MCP servers stay off (`--setting-sources project --strict-mcp-config`).
 - **Your setup when a step asks for it.** When a step picked a skill or connector, the run loads your user settings too (`--setting-sources user,project,local`), so it sees the MCP servers, claude.ai connectors, skills and plugins you use in Claude Code.
 - **Guard hook.** The runner writes `.claude/settings.json` in the run folder with a PreToolUse hook (`runner/guard.mjs`) that blocks connectors and skills no step picked, any connector tool that posts, publishes, schedules, sends or messages, and anything but reads on social, scheduler and email connectors.
-- **What's on this computer.** At start and every hour the runner sends Postline the names of your connectors (`claude mcp list`) and skills (`~/.claude/skills` and installed plugins), so Studio can offer them. Names only.
+- **What's on this computer.** At start and every hour the runner sends Postline the names of your connectors (`claude mcp list`) and skills (`~/.claude/skills` and installed plugins), so Make can offer them. Names only.
 
 Permission modes:
 
@@ -42,7 +42,7 @@ Either way Postline itself only lets the runner write ideas, drafts, scores and 
 
 ## The run log
 
-The runner streams what Claude does (searches, pages read, Postline calls, notes, errors, the final result) to Postline as it happens. Open Studio, then a run's **Steps**, to watch it live or see why a run failed. The service token is removed from every line before it is sent. If Claude ends without reporting back to Postline, the run is marked failed with Claude's last output, instead of "done".
+The runner streams what Claude does (searches, pages read, Postline calls, notes, errors, the final result) to Postline as it happens. Open Make > Live, then a run's **Steps**, to watch it live or see why a run failed. The service token is removed from every line before it is sent. If Claude ends without reporting back to Postline, the run is marked failed with Claude's last output, instead of "done".
 
 ## Keep it running (optional, macOS)
 

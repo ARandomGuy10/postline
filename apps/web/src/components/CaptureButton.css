@@ -1,0 +1,14 @@
+/* Catch an idea: an accent ring in the rail, a filled accent disc in the phone tab bar. */
+.pl-capture {
+  display: inline-grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; cursor: pointer;
+  border: 1.5px solid var(--accent); background: transparent; color: var(--accent); font: inherit;
+  transition: transform var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out);
+}
+.pl-capture:focus-visible { border-radius: 50%; }
+.pl-capture:active { transform: scale(0.96); }
+@media (hover: hover) { .pl-capture:hover { background: color-mix(in srgb, var(--accent) 14%, transparent); } }
+.pl-capture[data-variant="tab"] {
+  justify-self: center; align-self: center; width: 52px; height: 52px; border: 0;
+  background: var(--accent); color: var(--accent-ink);
+}
+@media (hover: hover) { .pl-capture[data-variant="tab"]:hover { background: color-mix(in srgb, var(--accent) 88%, var(--text)); } }

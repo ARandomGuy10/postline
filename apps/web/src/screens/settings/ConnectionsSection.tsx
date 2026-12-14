@@ -86,7 +86,7 @@ export function AiSection() {
         <SwitchRow
           title="If the computer is offline, use routines"
           desc={!ai.offlineFallback
-            ? "Off. When your computer hasn't checked in for a day, scheduled runs are skipped and Today says so."
+            ? "Off. When your computer hasn't checked in for a day, scheduled runs are skipped and Home says so."
             : routineReady
               ? "On. When your computer hasn't checked in for a day, scheduled runs go to your Research and draft routine instead."
               : "On, but the Research and draft routine isn't set up. Pick Claude Code routines above, add it and save, then switch back to your computer."}

@@ -1,0 +1,2 @@
+.pl-ideas { display: grid; gap: var(--space-5); }
+.pl-ideas h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); }

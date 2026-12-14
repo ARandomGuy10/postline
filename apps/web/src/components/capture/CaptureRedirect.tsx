@@ -2,7 +2,7 @@ import { Navigate, useSearchParams } from "react-router";
 import { firstUrl } from "@postline/shared";
 
 /** Where the app opens by default; the capture sheet opens on top of it. */
-export const CAPTURE_HOME = "/p/all/today";
+export const CAPTURE_HOME = "/p/all/home";
 
 /**
  * /capture?title=&text=&url= (the Android share sheet, the home screen
