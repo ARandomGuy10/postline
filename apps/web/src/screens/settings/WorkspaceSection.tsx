@@ -56,7 +56,7 @@ function WorkspaceForm(saved: { name: string; timeZone: string }) {
         <Select id="ws-tz" label="Time zone" value={zone} options={options} onChange={setZone} />
       </Field>
       <p className="pl-setsec__note">
-        {`It's ${clock(zone)} in ${tzCity(zone)}. Pipeline schedules, Today and the calendar use this zone.`}
+        {`It's ${clock(zone)} in ${tzCity(zone)}. Recipe schedules, Home and the calendar use this zone.`}
         {device && device !== zone ? ` This device is on ${tzCity(device)} time.` : ""}
       </p>
       {device && device !== zone && (

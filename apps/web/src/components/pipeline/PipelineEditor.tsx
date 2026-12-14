@@ -65,7 +65,7 @@ const withSkills = (text: string, s: Step) => {
 };
 
 /**
- * Studio > Pipelines: one of the project's pipelines, its steps on one spine,
+ * Make > Recipes (pipelines in the API): one of the project's pipelines, its steps on one spine,
  * a library to add more, an inspector for the selected step, and the trigger
  * that starts it. Shared project settings (themes, voice, guardrails) show here read-only.
  */

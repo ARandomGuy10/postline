@@ -13,7 +13,7 @@ single Claude session follows it in order.
 This page is written for people and for agents. To have Claude build a
 pipeline for you, point it at this file (or at `GET /api/pipeline/schema`),
 describe what you want, and paste the JSON it gives you into
-Studio > Pipeline > ... > Paste a pipeline. Postline checks it before saving.
+Make > Recipes > ... > Paste a pipeline. Postline checks it before saving.
 
 ## Where settings live
 
@@ -71,7 +71,7 @@ keeps how it was before, so that save can be undone too.
   puts that version back as a new save (action `restore`). A deleted pipeline
   comes back this way if the project has room.
 - MCP: `list_pipeline_versions`, `restore_pipeline_version`. In the app:
-  Studio > Pipeline > ... > Version history.
+  Make > Recipes > ... > Version history.
 
 ## Shape
 
@@ -209,7 +209,7 @@ it run again. The run log shows each leg as a section.
 
 ## Your notes
 
-Notes are the owner's raw material: a line about something they did, saw or think, with an optional link. Add them in Studio > Notes, over MCP (`add_note`) or with `POST /api/notes`. A run gets the project's unused notes as `context.notes` (newest 30). The `notes` step builds posts on them; when a draft uses notes, the run sends their ids as `noteIds` with `POST /agent/posts`, and they move from New to Used. The post drawer shows the notes a post came from.
+Notes are the owner's raw material: a line about something they did, saw or think, with an optional link. Add them in the Ideas tab, over MCP (`add_note`) or with `POST /api/notes`. A run gets the project's unused notes as `context.notes` (newest 30). The `notes` step builds posts on them; when a draft uses notes, the run sends their ids as `noteIds` with `POST /agent/posts`, and they move from New to Used. The post drawer shows the notes a post came from.
 
 ## Tools
 

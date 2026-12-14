@@ -29,7 +29,7 @@ function Section({ id, title, hint, children }: { id: string; title: string; hin
 }
 
 /**
- * Studio > Project settings: who the project is. Every pipeline step reads these,
+ * Settings > Project: who the project is. Every pipeline step reads these,
  * so each is set once here (themes, voice, guardrails, accounts).
  */
 export function ProjectSettings({ project, onArchived }: { project: Project; onArchived: () => void }) {

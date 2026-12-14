@@ -1,0 +1,2 @@
+.pl-plan__title { display: flex; align-items: center; gap: var(--space-4); flex-wrap: wrap; }
+.pl-plan__title h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); }

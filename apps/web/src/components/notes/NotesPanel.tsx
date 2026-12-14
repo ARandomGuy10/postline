@@ -14,7 +14,7 @@ const FILTERS: { id: NoteStatus; label: string }[] = [
 ];
 
 /**
- * Studio > Notes: the owner's raw material. One line about something they did,
+ * Ideas (notes in the API): the owner's raw material. One line about something they did,
  * saw or think, and the next run's "From your notes" step turns it into a post
  * in their words, instead of something any AI could have written.
  */

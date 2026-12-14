@@ -34,7 +34,7 @@ export function Review() {
   const detail = usePost(post?.id ?? null);
   const project = projects.find((p) => p.id === post?.project_id);
   const account = accounts.data?.find((a) => a.id === post?.account_id);
-  const leave = () => nav(`/p/${slug}/today`);
+  const leave = () => nav(`/p/${slug}/home`);
 
   const act = async (p: Post, to: Stage, label: string, key: keyof Tally, undoTo: Stage | null, n?: string) => {
     setTally((t) => ({ ...t, [key]: t[key] + 1 }));

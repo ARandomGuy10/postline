@@ -26,7 +26,7 @@ export function Setup() {
     if (setup.data && step === null) setStep(firstOpen(setup.data));
   }, [setup.data, step]);
 
-  if (setup.data?.completed && step !== 6) return <Navigate to="/p/all/today" replace />;
+  if (setup.data?.completed && step !== 6) return <Navigate to="/p/all/home" replace />;
   return (
     <main className="pl-setup">
       <section className="pl-glasscard pl-setup__card" aria-live="polite">
@@ -86,7 +86,7 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
         <div className="pl-setup__body">
           <Head step={step} />
           <h1>What are you posting about?</h1>
-          <p className="pl-setup__lead">One project per product or brand. Claude researches the themes you give here. Voice and rules can be changed in Studio any time.</p>
+          <p className="pl-setup__lead">One project per product or brand. Claude researches the themes you give here. Voice and rules can be changed in Settings any time.</p>
           {current && setup.steps.project ? (
             <ProjectForm
               key={current.id}
@@ -157,7 +157,7 @@ function StepView({ step, setStep, setup }: { step: Step; setStep: (s: Step) => 
         </div>
       );
     case 6:
-      return <Done onGo={() => nav("/p/all/today", { replace: true })} />;
+      return <Done onGo={() => nav("/p/all/home", { replace: true })} />;
   }
 }
 
@@ -218,7 +218,7 @@ function Done({ onGo }: { onGo: () => void }) {
     <div className="pl-setup__body">
       <div className="pl-setup__top"><BrandMark /></div>
       <h1>You're set up</h1>
-      <p className="pl-setup__lead">{first ? `${first.name} starts with the basic steps: research, angles, drafts, checks, then you. Try it once with a single draft to see what Claude makes.` : "Anything you skipped waits for you at the top of Today."}</p>
+      <p className="pl-setup__lead">{first ? `${first.name} starts with the basic steps: research, angles, drafts, checks, then you. Try it once with a single draft to see what Claude makes.` : "Anything you skipped waits for you at the top of Home."}</p>
       <ul className="pl-setup__checks">
         {rows.map((r) => (
           <li key={r.label}>
@@ -229,11 +229,11 @@ function Done({ onGo }: { onGo: () => void }) {
         ))}
       </ul>
       <div className="pl-setupform__actions">
-        {first ? <Button variant="ghost" onClick={onGo}>Go to Today</Button> : <span />}
+        {first ? <Button variant="ghost" onClick={onGo}>Go to Home</Button> : <span />}
         {first ? (
-          <Button variant="primary" icon="flow" onClick={() => nav(`/p/${first.slug}/studio?tab=pipeline`, { replace: true })}>Open your pipeline</Button>
+          <Button variant="primary" icon="flow" onClick={() => nav(`/p/${first.slug}/make?tab=recipes`, { replace: true })}>Open your recipe</Button>
         ) : (
-          <Button variant="primary" icon="arrow-right" onClick={onGo}>Go to Today</Button>
+          <Button variant="primary" icon="arrow-right" onClick={onGo}>Go to Home</Button>
         )}
       </div>
     </div>

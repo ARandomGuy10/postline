@@ -10,8 +10,8 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 
 1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
 2. [Getting started](#getting-started): welcome and setup
-3. [Every day](#every-day): Today, Review, Board, Calendar, the post drawer, search
-4. [Making Claude work your way](#making-claude-work-your-way): Studio, pipelines, notes, slop check, step tools, skills, runs
+3. [Every day](#every-day): the tabs, Home, Review, Ideas, Library, Plan, the post drawer, search
+4. [Making Claude work your way](#making-claude-work-your-way): Make, recipes, slop check, step tools, skills, runs
 5. [Where posts go](#where-posts-go): images and video, the scheduler outbox, unschedule and results
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
 7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
@@ -44,7 +44,7 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 **What it does:** walks you through four short steps: your workspace, your first project (what it is and which themes to post about), your social accounts, your scheduler and how Claude should run. Each key you paste is encrypted before it's saved and can't be read back from the browser.
 
-**How to use it:** press Get started and fill in each step. Anything you skip becomes a to-do on Today, so you can finish later. With one project and Claude connected, the last screen takes you straight to that project's pipeline so you can try a first run.
+**How to use it:** press Get started and fill in each step. Anything you skip becomes a to-do on Home, so you can finish later. With one project and Claude connected, the last screen takes you straight to that project's recipe so you can try a first run.
 
 | Welcome | Your first project | Done |
 | --- | --- | --- |
@@ -54,7 +54,22 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 ## Every day
 
-### Today
+### The tabs
+
+The rail follows the creator journey, and every part except Make is optional:
+
+| Tab | What it's for | Was |
+| --- | --- | --- |
+| **Home** | How long you're covered, what needs you, one button into Review | Today |
+| **Ideas** | Your own raw material: a line about something you did, saw or think | Studio > Notes |
+| **Library** | Your own photos and clips, catalogued on your computer (coming soon) | new |
+| **Make** | Recipes (what a run does, step by step) and Live (watch runs) | Studio > Pipelines and Live |
+| **Plan** | Calendar and Board, one tab with two views | Board, Calendar |
+| **Learn** | How posts did and what the writer learned | Results |
+
+The round **+** under the project switcher (in the middle of the tab bar on a phone) catches an idea from anywhere. Project settings moved to **Settings > Project**. The API and MCP tools still say "pipeline" where the app says "recipe", and "notes" where it says "ideas". Old links (`/today`, `/board`, `/calendar`, `/studio`, `/results`) still work and land on the new tab.
+
+### Home
 
 **Where:** the house icon in the rail (or the first tab on a phone). Also the page you land on.
 
@@ -68,11 +83,11 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 **How to use it:** press **Start review** (the one primary button). Use the **+** top right to start a research run by hand, and the magnifier to search.
 
-![Today](screens/today.jpg)
+![Home](screens/home.jpg)
 
 ### Review
 
-**Where:** the inbox icon, or Start review on Today.
+**Where:** the inbox icon, or Start review on Home.
 
 **What it does:** shows one post at a time laid out like the feed it goes to, with its score on the right. The preview follows the account's platform: X and Threads (avatar column, a thread as joined posts), LinkedIn (name block, text folded after about three lines with "…more"), Instagram (tall image first, caption under it folded after about two lines) and TikTok (tall video frame, caption over the bottom, actions down the side). Tap "more" to read the rest, the way a reader would. It uses Postline's own look, not the platforms' logos or colours. The score panel shows the number, whether it clears your bar, whether it passed your guardrails, and "one thing to improve". Fold open **Why 78** for the score parts, **Sources** for what Claude read, and **Research notes**.
 
@@ -95,27 +110,27 @@ The post drawer has the same preview under **Preview** (folded), updating as you
 
 **The score:** six parts add up to 100: hook strength (25), fit with project themes (20), format fit for the platform (15), novelty against your last 30 posts (15), similarity to past top performers (15), clarity (10). The server recomputes it, so a run can't inflate it. Drafts under the bar never reach you unless you ask for them in the Score step.
 
-### Board
+### Plan: Board
 
-**Where:** the columns icon.
+**Where:** **Plan**, then **Board**.
 
 **What it does:** every post in five columns in plain words: Ideas, Drafts, Needs review, Queued, Posted. Each card shows the account, score and where it's waiting. **Run research** (top right) starts a new run.
 
 **How to use it:** tap any card to open the post drawer. Columns scroll on their own.
 
-![Board](screens/board.jpg)
+![Board](screens/plan-board.jpg)
 
-### Calendar
+### Plan: Calendar
 
-**Where:** the calendar icon.
+**Where:** **Plan** (the calendar icon). Calendar is the view it opens on.
 
 **What it does:** a week view of what's scheduled, per day and time, with arrows to move between weeks. Each post says where it is ("In your scheduler", "Waiting for a slot").
 
-![Calendar](screens/calendar.jpg)
+![Calendar](screens/plan-calendar.jpg)
 
 ### The post drawer
 
-**Where:** tap any post on the Board, Calendar, Today or search.
+**Where:** tap any post on Plan, Home or search.
 
 **What it does:** edit the account, hook, body and alt text; see the score, research and the full history of who moved the post and when. The **...** menu holds the rarer moves, such as **Unschedule** for a post already in your scheduler (it's removed from the scheduler and goes back to Review).
 
@@ -133,23 +148,29 @@ The post drawer has the same preview under **Preview** (folded), updating as you
 
 ### Project switcher
 
-**Where:** the top of the rail. Pick one project or **All projects**. Every screen follows that choice, so Studio always shows the project you picked.
+**Where:** the top of the rail. Pick one project or **All projects**. Every screen follows that choice, so Ideas, Make and Settings > Project always show the project you picked.
+
+### Library
+
+**Where:** the film icon. Empty for now: the runner on your computer will soon catalogue your own photos and clips there (files stay on your computer), so recipes can cut reels from your footage.
+
+![Library](screens/library.jpg)
 
 ---
 
 ## Making Claude work your way
 
-### Studio: Live
+### Make: Live
 
-**Where:** the sparkle icon, then **Live**.
+**Where:** **Make** (the sparkle icon), then **Live**.
 
 **What it does:** your team as agents (Researcher, Writer, Designer, Critic, You, Scheduler, Analyst) with what each is doing and what's waiting on whom. Below, the last runs, the project's themes, drafts per run and schedule.
 
-![Studio live](screens/studio-live.jpg)
+![Make, Live](screens/make-live.jpg)
 
 ### Watching a run
 
-**Where:** tap the pill at the top of any screen while a run is going, or a run in Studio > Live.
+**Where:** tap the pill at the top of any screen while a run is going, or a run in Make > Live.
 
 **What it does:** a live view of the run. The rail on the left lists this pipeline's own steps and lights up the one Claude is on. The feed groups what Claude did (searches, pages read, drafts written) under each step, with counts for research, writing and scoring.
 
@@ -163,9 +184,9 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 | --- | --- |
 | ![Live steps](screens/live-steps.jpg) | ![Retry a run](screens/retry-run.jpg) |
 
-### Studio: Pipelines
+### Make: Recipes
 
-**Where:** Studio > **Pipelines**.
+**Where:** **Make** > **Recipes**. A recipe is what the API calls a pipeline.
 
 **What it does:** the steps a research run follows, top to bottom. Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order. A project can have up to 10 pipelines, say **Posts** for text and image posts and **Reels** for short videos, each with its own steps and schedule. Voice, themes, accounts, guardrails and the score bar stay in project settings and are shared by all of them.
 
@@ -196,7 +217,7 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 
 | Pipelines | New pipeline |
 | --- | --- |
-| ![Pipelines](screens/studio-pipeline.jpg) | ![New pipeline](screens/new-pipeline.jpg) |
+| ![Recipes](screens/make-recipes.jpg) | ![New pipeline](screens/new-pipeline.jpg) |
 
 | Make and judge: a new session and checks in Postline | Its run, part by part |
 | --- | --- |
@@ -210,9 +231,9 @@ The step inspector shows shared project settings read-only, as a list: each them
 
 ![Themes in the step inspector](screens/step-themes.jpg)
 
-### Studio: Notes
+### Ideas
 
-**Where:** Studio > **Notes**.
+**Where:** the **Ideas** tab (light bulb). The API and MCP tools call them notes.
 
 **What it does:** your own raw material. Write a line about something you did, saw or think this week (and a link if you like), and the next run's **From your notes** step turns it into a post that keeps your take and your details, so it doesn't read like what any AI could write. A note shows as New until a draft uses it, then Used with a link to that draft.
 
@@ -223,7 +244,7 @@ The step inspector shows shared project settings read-only, as a list: each them
 - The post drawer shows **Built on your notes** for drafts made from notes.
 - From your own Claude over MCP: "add a note to Postline: shipped X today, the tricky part was Y" (`add_note`).
 
-![Notes](screens/notes.jpg)
+![Ideas](screens/ideas.jpg)
 
 ### Slop check
 
@@ -253,19 +274,19 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 ![Skills](screens/step-skills.jpg)
 
-### Studio: Project settings
+### Settings: Project
 
-**Where:** Studio > **Project settings**.
+**Where:** **Settings** > **Project**, for the project picked in the switcher.
 
 **What it does:** who the project is, in one place every step reads: brand and voice (what it is, who it's for, persona, voice, visual style), themes, product facts, accounts and their posting limits, guardrails (banned claims, links, hashtags, currencies) and archive.
 
 **Product facts** are true things about the product, one per line: features, prices, dates, what's coming (up to 40). Drafts may only claim what is in this list or in a source, and Fact check counts a claim that matches a fact as sourced, so a product post never invents a feature, price or launch date. The Fact check step shows the list read-only. Agents set it with `update_project` (`rules.facts`).
 
-![Project settings](screens/studio-project.jpg)
+![Project settings](screens/settings-project.jpg)
 
 ### Start a run by hand
 
-**Where:** the **+** top right, or Run research on the Board, or Run now in Studio.
+**Where:** the play button top right, or Run research on the Board, or Run now in Make.
 
 **What it does:** pick a project (and which of its pipelines, when it has several), how many ideas (3, 6, 10), and an optional focus ("tax season", "launch week"). Claude starts right away.
 
@@ -309,13 +330,13 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 **What it does:** connect Buffer or Postiz with an API key (the key is encrypted and never shown again). Once **Send approved posts automatically** is on, the hourly job sends approved posts into your scheduler's queue, so they go out at the posting times you already set there. When the scheduler reports a post as sent, Postline marks it Posted with its link.
 
-- Off by default. While it's off, approved posts wait in Postline and nothing reaches your scheduler; Today tells you how many are waiting. The text under the switch says which state you're in.
+- Off by default. While it's off, approved posts wait in Postline and nothing reaches your scheduler; Home tells you how many are waiting. The text under the switch says which state you're in.
 - **Save** stays greyed out until you change the scheduler, its address or its key (same for the Claude settings), so you can see at a glance that nothing is unsaved.
 - **Most posts to keep in the scheduler** (per channel): the outbox counts what's already scheduled on each channel and only sends up to that number, oldest approved first. The rest stay approved with no error and go as earlier posts go out. On by default at 10 for Buffer, because Buffer's free plan holds 10 scheduled posts per channel; off by default for Postiz. Paid Buffer plans can switch it off or raise it (up to 100 here, 1,000 through the API).
 - What's sent is what Review shows: the body, with the hook put in front when the body doesn't already start with it (the scheduler takes one text). The preview and the drawer's character counter use the same text, and a post you add by hand is checked against the platform limit with its hook counted.
 - The hourly job sends at most 20 posts per run, so a big backlog drains over a few hours.
-- If the scheduler refuses a post, it stays approved, Today shows the reason, and it's retried next hour.
-- Threads stay approved for now. An image, video or carousel post without its file can't be sent: Review and the post drawer say "Needs media: won't be sent", and Today lists approved ones until you add the file or send them back.
+- If the scheduler refuses a post, it stays approved, Home shows the reason, and it's retried next hour.
+- Threads stay approved for now. An image, video or carousel post without its file can't be sent: Review and the post drawer say "Needs media: won't be sent", and Home lists approved ones until you add the file or send them back.
 
 ![Scheduler settings](screens/send-approved.jpg)
 
@@ -325,9 +346,9 @@ It works with every AI engine: Postline sends the skill's text with the run, so 
 
 Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler first, then goes back to Review (not Approved, so it doesn't go straight back out). If the scheduler can't be reached, nothing changes.
 
-### Results
+### Learn
 
-**Where:** the **Results** tab (chart icon), and **Results** in the drawer of any posted post.
+**Where:** the **Learn** tab (chart icon), and **Results** in the drawer of any posted post.
 
 **What it does:** the hourly outbox asks your scheduler how each sent post did, about 24 hours, 3 days and 7 days after it went out (read only, at most 10 posts an hour). Results shows the total impressions for the last 7, 30 or 90 days in big type, how engaged people were, your best format and best post, and every posted post with its numbers (search and pages). **By format** and **By pipeline** fold open to compare, for example, your Reels pipeline with your text posts. The drawer of a posted post lists every number the scheduler reported, with earlier reads underneath.
 
@@ -337,7 +358,7 @@ Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler
 
 | Results | Drawer |
 | --- | --- |
-| ![Results](screens/results.jpg) | ![Results in the post drawer](screens/drawer-results.jpg) |
+| ![Learn](screens/learn.jpg) | ![Results in the post drawer](screens/drawer-results.jpg) |
 
 ### Weekly learnings
 
@@ -346,7 +367,7 @@ Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler
 **What it does:** every Saturday at 09:00, each project with at least 5 posted posts that have numbers gets a weekly review. Claude compares formats, pipelines, hooks, angles and length against what actually happened and writes 1 to 3 learnings, each one sentence with the numbers and the posts that show it ("Reels got 2.2 times the engagement of text posts"). The next research runs lean on them when they pick angles and formats.
 
 - Runs on your engine: the API key engine does it inside Postline, the runner on your computer uses `routines/weekly.md`, and the routines engine fires your weekly routine. You can also start one by hand (MCP `start_run` with kind `weekly`).
-- If the engine can't run it (no weekly routine set up, or your computer has been off for a day without the routines fallback), it's skipped and Today says **The weekly review didn't run** with the reason.
+- If the engine can't run it (no weekly routine set up, or your computer has been off for a day without the routines fallback), it's skipped and Home says **The weekly review didn't run** with the reason.
 - A learning can only point at real posted posts of that project; anything else is dropped.
 
 ![What the writer learned](screens/results-learnings.jpg)
@@ -365,9 +386,9 @@ Pick one per workspace:
 | **Claude Code routines** | claude.ai, on your Claude plan | Scheduled runs on your plan, with web research. Paste the prompts from `routines/`. |
 | **Claude Code on your computer** | Your Mac or PC, on your Claude plan | Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
 
-**When your computer is off:** if the runner hasn't checked in for a day, the hourly cron skips scheduled runs instead of queueing runs that would fail two hours later. Each skip shows in the run list (with Retry) and Today says **Runs can't start**, naming the pipeline. Turn on **If the computer is offline, use routines** (under the engine choice, off by default) and those runs go to your Research and draft routine instead; set the routine up first by picking Claude Code routines, saving, then switching back.
+**When your computer is off:** if the runner hasn't checked in for a day, the hourly cron skips scheduled runs instead of queueing runs that would fail two hours later. Each skip shows in the run list (with Retry) and Home says **Runs can't start**, naming the pipeline. Turn on **If the computer is offline, use routines** (under the engine choice, off by default) and those runs go to your Research and draft routine instead; set the routine up first by picking Claude Code routines, saving, then switching back.
 
-![Runs can't start on Today](screens/today-runs-cant-start.jpg)
+![Runs can't start on Home](screens/today-runs-cant-start.jpg)
 
 ![Scheduler and AI settings](screens/settings-connections.jpg)
 
@@ -401,25 +422,25 @@ Pick mode (light, dark, auto), style (Glass or Lightbox), palette (Graphite, Oce
 
 ### Projects
 
-**Where:** Settings > **Projects**. Add a project, see its accounts and posting rate, open it in Studio to edit.
+**Where:** Settings > **Projects**. Add a project, see its accounts and posting rate, open it to edit in Settings > Project.
 
-The **Workspace** card above the list holds the workspace name and its **time zone**. Pipeline schedules ("Mon and Thu at 08:00"), Today and the calendar all use it, whatever zone your browser is in. Setup takes your device's zone; pick another here (type a city to jump to it) or tap "Use <your city>" when you move. Agents set it with `set_time_zone`.
+The **Workspace** card above the list holds the workspace name and its **time zone**. Recipe schedules ("Mon and Thu at 08:00"), Home and the calendar all use it, whatever zone your browser is in. Setup takes your device's zone; pick another here (type a city to jump to it) or tap "Use <your city>" when you move. Agents set it with `set_time_zone`.
 
 ![Projects](screens/settings-projects.jpg)
 
 ### Keyboard
 
-Press `?` (or the keyboard icon) for the list. `G` goes to Today from anywhere.
+Press `?` (or the keyboard icon) for the list. `G` goes to Home from anywhere.
 
 ![Shortcuts](screens/shortcuts.jpg)
 
 ### Phone
 
-Everything works at phone width. Review's actions move to a bottom bar.
+Everything works at phone width. The tab bar holds Home, Ideas, the **+** to catch an idea, Library and More (Make, Plan, Learn, Settings). Review's actions move to a bottom bar.
 
-| Today | Review |
+| Home | Review |
 | --- | --- |
-| ![Today on a phone](screens/phone-today.jpg) | ![Review on a phone](screens/phone-review.jpg) |
+| ![Home on a phone](screens/phone-home.jpg) | ![Review on a phone](screens/phone-review.jpg) |
 
 ---
 

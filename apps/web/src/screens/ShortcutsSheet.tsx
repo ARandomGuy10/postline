@@ -3,7 +3,7 @@ import { useOverlayParam } from "../lib/project";
 
 const KEYS: [string, string][] = [
   ["A", "Approve"], ["E", "Edit"], ["R", "Request changes"], ["X", "Reject"], ["J", "Next post"], ["K", "Previous post"],
-  ["Esc", "Leave review or close"], ["G", "Go to Today"], ["?", "Show this list"],
+  ["Esc", "Leave review or close"], ["G", "Go to Home"], ["?", "Show this list"],
 ];
 
 export function ShortcutsSheet() {

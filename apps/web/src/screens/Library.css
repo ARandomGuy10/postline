@@ -1,0 +1,3 @@
+.pl-lib { display: grid; gap: var(--space-5); }
+.pl-lib h1 { font-size: var(--text-xl); font-weight: var(--weight-bold); }
+.pl-lib__ghost { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: var(--space-3); }
