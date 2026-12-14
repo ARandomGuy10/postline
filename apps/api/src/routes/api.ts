@@ -22,6 +22,7 @@ import { addMediaFromRequest, addMediaFromUrl, mediaUsage, removeMediaById } fro
 import { getMedia, listPostMedia } from "../db/media";
 import { latestMetrics, metricsForPost, metricsReport } from "../db/metrics";
 import { listLearnings } from "../db/learnings";
+import { itemsForPost } from "../db/library";
 
 // Routes for the owner's browser, and for the owner's agents (agent tokens, /mcp)
 // with fewer rights: an agent can't approve or schedule (see AGENT_FORBIDDEN).
@@ -215,7 +216,7 @@ api.get("/posts/:id", async (c) => {
   if (!detail) throw notFound("Post");
   // An image, video or carousel post with no file never goes to the scheduler: say so.
   const needs = needsMedia((detail.post as { format: string }).format, detail.media.length);
-  return c.json({ ...detail, needsMedia: needs, notes: await notesForPost(c.env.DB, ws, c.req.param("id")), metrics: await metricsForPost(c.env.DB, ws, c.req.param("id")) });
+  return c.json({ ...detail, needsMedia: needs, notes: await notesForPost(c.env.DB, ws, c.req.param("id")), clips: await itemsForPost(c.env.DB, ws, c.req.param("id")), metrics: await metricsForPost(c.env.DB, ws, c.req.param("id")) });
 });
 
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}(T[\d:.]+Z)?$/, "Use YYYY-MM-DD");

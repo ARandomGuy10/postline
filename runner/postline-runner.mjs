@@ -19,6 +19,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
+import { scanRoot } from "./library.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const env = process.env;
@@ -280,26 +281,32 @@ export function cleanEnrichment(v) {
   return out;
 }
 
+/** Runs Claude Code once with a toolset in cwd and returns its final answer ("" when it fails or times out). */
+function ask(prompt, toolset, cwd, ms) {
+  return new Promise((resolve) => {
+    const child = spawn(CLAUDE, claudeArgs(prompt, toolset), { cwd, env: { ...env, POSTLINE_API: API }, stdio: ["ignore", "pipe", "ignore"] });
+    let result = "";
+    createInterface({ input: child.stdout }).on("line", (line) => {
+      try {
+        const msg = JSON.parse(line);
+        if (msg.type === "result") result = msg.result ?? "";
+      } catch {
+        // not a JSON line
+      }
+    });
+    const timer = setTimeout(() => child.kill("SIGTERM"), ms);
+    child.on("error", () => { clearTimeout(timer); resolve(""); });
+    child.on("close", () => { clearTimeout(timer); resolve(result); });
+  });
+}
+
 async function enrich(note) {
   const cwd = await mkdtemp(join(tmpdir(), "postline-link-"));
   try {
     await installGuard(cwd, ENRICH_TOOLSET);
     const template = await readFile(join(here, "..", "routines", "enrich-link.md"), "utf8");
     const prompt = template.replace("{{URL}}", note.url).replace("{{TEXT}}", note.body || "(nothing)");
-    const answer = await new Promise((resolve) => {
-      const child = spawn(CLAUDE, claudeArgs(prompt, ENRICH_TOOLSET), { cwd, env: { ...env, POSTLINE_API: API }, stdio: ["ignore", "pipe", "ignore"] });
-      let result = "";
-      createInterface({ input: child.stdout }).on("line", (line) => {
-        try {
-          const msg = JSON.parse(line);
-          if (msg.type === "result") result = msg.result ?? "";
-        } catch {
-          // not a JSON line
-        }
-      });
-      const timer = setTimeout(() => child.kill("SIGTERM"), ENRICH_MS);
-      child.on("close", () => { clearTimeout(timer); resolve(result); });
-    });
+    const answer = await ask(prompt, ENRICH_TOOLSET, cwd, ENRICH_MS);
     const found = cleanEnrichment(parseEnrichment(answer));
     const failed = !!found.error || Object.keys(found).length === 0;
     if (failed && !found.error) found.error = "Claude couldn't read this link";
@@ -308,6 +315,20 @@ async function enrich(note) {
   } finally {
     await rm(cwd, { recursive: true, force: true });
   }
+}
+
+// The library: folders of the owner's own photos and videos, added in the app.
+// Claude only gets file tools here: it looks at stills in a temporary folder.
+const LIBRARY_TOOLSET = { tools: ["files"], connectors: [], skills: [] };
+const DESCRIBE_MS = Number(env.POSTLINE_DESCRIBE_MINUTES ?? 10) * 60 * 1000;
+
+async function catalogue(root, folders) {
+  const template = await readFile(join(here, "..", "routines", "describe-library.md"), "utf8");
+  const askLibrary = async (prompt, cwd) => {
+    await installGuard(cwd, LIBRARY_TOOLSET);
+    return ask(prompt, LIBRARY_TOOLSET, cwd, DESCRIBE_MS);
+  };
+  await scanRoot(root, folders ?? [], { api, ask: askLibrary, log, template });
 }
 
 // What Claude Code has on this computer, so the step picker in Studio can offer it.
@@ -412,6 +433,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         await enrich(note).catch(async (err) => {
           log(`Link ${note.url}: ${err.message}`);
           await api("PUT", `/agent/notes/${note.id}/enrichment`, { status: "failed", enrichment: { error: clip(err.message, 500) } }).catch(() => {});
+        });
+        continue;
+      }
+      const scan = await api("POST", "/agent/library/scan/claim");
+      if (scan.root) {
+        await catalogue(scan.root, scan.folders).catch(async (err) => {
+          log(`Library ${scan.root.path}: ${err.message}`);
+          await api("PATCH", `/agent/library/roots/${scan.root.id}`, { status: "failed", error: clip(err.message, 500) }).catch(() => {});
         });
         continue;
       }

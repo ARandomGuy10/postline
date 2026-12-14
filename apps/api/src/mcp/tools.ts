@@ -514,6 +514,63 @@ export const TOOLS: Tool[] = [
     run: (a, api) => api("DELETE", `/api/notes/${enc(String(a.noteId))}`),
   },
 
+  // Library: the owner's own photos and videos, catalogued by the runner on their computer. Files stay there.
+  {
+    name: "get_library",
+    title: "Library overview",
+    description:
+      "What the owner's library holds: counts of videos and photos, how many are to look at, approved or never use, the folders (b-roll groups) with counts, the folders on the owner's computer that the runner scans with their scan state, and whether the runner is online.",
+    input: z.object({}),
+    readOnly: true,
+    run: (_a, api) => api("GET", "/api/library/overview"),
+  },
+  {
+    name: "search_library",
+    title: "Search library",
+    description:
+      'Finds the owner\'s own clips and photos by words (every word must match the name, description, tags, folder or spoken words), kind, folder, tag or status. Approved first, then newest. For "3 calm sunset clips" use q "sunset calm" and kind video. Returns ids, names, descriptions, tags, length in seconds; the files stay on the owner\'s computer.',
+    input: z.object({
+      q: z.string().max(200).optional().describe("Words to find, like \"sunset beach\""),
+      kind: z.enum(["video", "photo"]).optional(),
+      folder: z.string().max(60).optional().describe("A folder name from get_library"),
+      tag: z.string().max(40).optional(),
+      status: z.enum(["review", "approved", "never", "all", "usable"]).optional().describe("usable = everything except never use. Default all"),
+      page: z.number().int().min(1).optional(),
+      pageSize: z.union([z.literal(10), z.literal(25), z.literal(50)]).optional(),
+    }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/library${qs({ q: a.q, kind: a.kind, folder: a.folder, tag: a.tag, status: a.status, page: a.page, pageSize: a.pageSize })}`),
+  },
+  {
+    name: "get_library_item",
+    title: "Library item",
+    description: "One clip or photo: description, tags, folder, length, what is said in it (transcript and timed moments), the file's path on the owner's computer, a duplicate if any, and the post that used it.",
+    input: z.object({ itemId: z.string().min(1) }),
+    readOnly: true,
+    run: (a, api) => api("GET", `/api/library/${enc(String(a.itemId))}`),
+  },
+  {
+    name: "update_library_item",
+    title: "Update library item",
+    description: "Approves a clip or photo for posts (status approved), marks it never use (recipes skip it), or changes its name, description, tags or folder.",
+    input: z.object({
+      itemId: z.string().min(1),
+      status: z.enum(["review", "approved", "never"]).optional(),
+      name: z.string().min(1).max(120).optional(),
+      description: z.string().max(600).optional(),
+      tags: z.array(z.string().max(40)).max(12).optional(),
+      folder: z.string().max(60).nullable().optional(),
+    }),
+    run: ({ itemId, ...rest }, api) => api("PATCH", `/api/library/${enc(String(itemId))}`, rest),
+  },
+  {
+    name: "scan_library_folder",
+    title: "Scan library folder",
+    description: "Asks the runner on the owner's computer to scan one of the library's folders again (ids from get_library). Only new or changed files get described. Adding a new folder is the owner's, in the app.",
+    input: z.object({ rootId: z.string().min(1) }),
+    run: (a, api) => api("POST", `/api/library/roots/${enc(String(a.rootId))}/scan`),
+  },
+
   // Skills
   {
     name: "list_skills",

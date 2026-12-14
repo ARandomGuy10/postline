@@ -177,4 +177,14 @@ describe("/mcp", () => {
     const { body } = await rpc("tools/call", { name: "nope", arguments: {} });
     expect(body.error?.code).toBe(-32602);
   });
+
+  it("reads and searches the library", async () => {
+    const overview = await tool("get_library");
+    expect(overview.isError).toBe(false);
+    expect(overview.data).toMatchObject({ counts: expect.objectContaining({ total: expect.any(Number) }), runner: expect.any(Object) });
+    const found = await tool("search_library", { q: "sunset", kind: "video" });
+    expect(found.isError).toBe(false);
+    expect(found.data).toMatchObject({ items: expect.any(Array), total: expect.any(Number) });
+    expect((await tool("get_library_item", { itemId: "nope" })).isError).toBe(true);
+  });
 });

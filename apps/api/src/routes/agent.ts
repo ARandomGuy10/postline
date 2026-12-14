@@ -8,7 +8,7 @@ import { accountInProject, agentContext, listProjects, projectBy } from "../db/p
 import { claimEnrichment, markNotesUsed, saveEnrichment } from "../db/notes";
 import { addRunEvents, claimLocalRun, createScheduledRun, getRun, setRunUsage, updateRun } from "../db/runs";
 import { addUsage, forClaude, legsOf, reportLeg } from "../lib/run-legs";
-import { putSetting } from "../db/settings";
+import { getSetting, putSetting } from "../db/settings";
 import { K } from "../lib/config";
 import { ApiError, notFound } from "../lib/errors";
 import { parse, plain, plainText } from "../lib/text";
@@ -17,7 +17,9 @@ import { runPayload } from "../lib/pipeline-run";
 import { addMediaFromRequest, removeMediaById } from "../lib/media";
 import { getMedia } from "../db/media";
 import { addLearnings, resultsTable, weekOf } from "../db/learnings";
-import { readPipelines } from "@postline/shared";
+import { readParts, readPipelines } from "@postline/shared";
+import { libraryAgentRoutes } from "./library";
+import { libraryOverview, markItemsUsed } from "../db/library";
 
 // Routes for Claude routines (Access service token). A routine can create and
 // edit posts in research/draft, score them, and report run status. It can never
@@ -48,6 +50,7 @@ agent.get("/context", async (c) => {
   return c.json({
     project: { id: project.id, name: project.name, slug: project.slug, scoreThreshold: project.score_threshold, rules: JSON.parse(project.rules_json) },
     ...(await agentContext(c.env.DB, ws, project.id)),
+    library: await libraryContext(c.env.DB, ws),
   });
 });
 
@@ -87,6 +90,8 @@ const newPost = z.object({
   research,
   /** The owner's notes (ids from context.notes) this post is built on. They stop showing up as new. */
   noteIds: z.array(z.string().max(40)).max(10).optional(),
+  /** The owner's library items (ids from GET /agent/library) this post uses. They show "Used in a post". */
+  libraryIds: z.array(z.string().max(40)).max(20).optional(),
 });
 
 agent.post("/posts", async (c) => {
@@ -120,6 +125,7 @@ agent.post("/posts", async (c) => {
     "routine",
   );
   if (body.noteIds?.length) await markNotesUsed(c.env.DB, ws, project.id, body.noteIds, post.id);
+  if (body.libraryIds?.length) await markItemsUsed(c.env.DB, ws, body.libraryIds, post.id);
   return c.json({ post }, 201);
 });
 
@@ -219,6 +225,8 @@ agent.post("/runs/claim", async (c) => {
 // each one with Claude Code on the owner's plan (transcript, length, views vs the
 // account's usual) and reports back. One at a time, oldest first. Only ever
 // writes the note's enrichment, never a post.
+libraryAgentRoutes(agent);
+
 agent.post("/notes/enrich/claim", async (c) => {
   const note = await claimEnrichment(c.env.DB, c.get("workspaceId"));
   return c.json({ note });
@@ -314,3 +322,14 @@ agent.delete("/media/:id", async (c) => {
   await removeMediaById(c.env, ws, m.id);
   return c.json({ ok: true });
 });
+
+/**
+ * What the owner's library holds, for a run's context: null when the Library
+ * part is off or nothing is catalogued. Runs search it with GET /agent/library.
+ */
+async function libraryContext(db: D1Database, ws: string) {
+  if (!readParts(await getSetting(db, ws, K.parts)).library) return null;
+  const { counts, folders } = await libraryOverview(db, ws);
+  if (!counts.total || counts.total === counts.never) return null;
+  return { items: counts.total - counts.never, videos: counts.videos, photos: counts.photos, approved: counts.approved, folders: folders.slice(0, 20), search: "GET /agent/library?q=words&kind=video|photo&folder=&status=usable|approved" };
+}
