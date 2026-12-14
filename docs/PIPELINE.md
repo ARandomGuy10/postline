@@ -31,7 +31,9 @@ Make > Recipes > ... > Paste a pipeline. Postline checks it before saving.
 ## Rules Postline enforces
 
 - `review` (Your review) and `schedule` (Schedule) are always present and on,
-  and review comes before schedule. Nothing posts without the owner.
+  and review comes before schedule. Nothing posts without the owner. A recipe
+  whose `makes` isn't `post` (see "What a recipe makes") keeps Your review and
+  has no Schedule step at all: what it makes stays in Postline.
 - `review`, `schedule` and `score` appear at most once.
 - At most 20 steps; step ids are unique, lowercase letters, digits and dashes.
 - A run won't start while a step needs filling in: Web research or Trend scan
@@ -72,6 +74,30 @@ keeps how it was before, so that save can be undone too.
   comes back this way if the project has room.
 - MCP: `list_pipeline_versions`, `restore_pipeline_version`. In the app:
   Make > Recipes > ... > Version history.
+
+## What a recipe makes (`makes`)
+
+A recipe (the app's word for a pipeline) ends in one kind of thing:
+
+| `makes` | Shown as | Approved ones | Step that makes it |
+|---|---|---|---|
+| `post` (default) | Posts | go to the scheduler | `draft` (or `video`) |
+| `script` | Scripts to film | stay in Postline, ready to film | `script` |
+| `clips` | Clip picks | stay in Postline, ready to cut | `clips` (needs the footage Library) |
+| `reel` | Reels | stay in Postline for now | `cut` (needs the Library and reel cutting) |
+
+Pipelines saved before this field read as `post`. Every output is a row in
+`posts` with `output` set (migration 0020): a run's posts take the run's
+`makes` (stored in the run's input), a hand-made one says `output` itself.
+Only `output = 'post'` is ever sent: the outbox, coverage, "waiting for a
+slot" and `transition()` (which refuses `scheduled` for anything else) all
+check it. Scripts are saved as format `video`: hook = the first line said,
+body = one spoken line per line, `research.notes` = the shot list. Steps with
+`needs` in `GET /api/pipeline/schema` (`cut`) block a run with
+"Needs reel cutting ..." until that part ships. Find clips (`clips`) runs
+today: it searches the owner's Library with `GET /agent/library` and puts the
+picked clips' ids in `libraryIds`. A `custom` step counts
+as the making step for any output.
 
 ## Shape
 
@@ -205,6 +231,9 @@ it run again. The run log shows each leg as a section.
 | `critic` Second opinion | Claude | none | |
 | `review` Your review | You | | |
 | `schedule` Schedule | Postline | | `spread` next/daily/gaps |
+| `script` Write scripts | Claude | Postline data | `perRun` 1-12, `seconds` 10-180, `style` talking/voiceover |
+| `clips` Find clips | Claude | Postline data | needs the footage Library |
+| `cut` Cut the reel | your computer (runner, ffmpeg) | | needs the Library and reel cutting |
 | `custom` Your own step | Claude | search, read, postline until changed | `handoff` |
 
 ## Your notes
@@ -280,7 +309,12 @@ the runner.
 `basic` (Research to post), `notes` (From your notes), `trends` (Trend
 jacking), `repurpose` (Repurpose a link), `evergreen` (Evergreen series) and
 `judge` (Make and judge: one session writes, Postline checks, a fresh session
-judges). Every new project starts from
+judges). They make posts. Prebuilt recipes that make something else:
+`scripts` (Write me scripts, `makes: script`), `clips` (Pick clips for a
+script, `makes: clips`) and `reel` (Cut a reel from my footage, `makes: reel`);
+the last two show what they still need. `POST /api/projects/{id}/pipelines`
+takes `makes` to override (an `empty` start with `makes: script` has only
+Your review). Every new project starts from
 `basic`. The full list with steps is in `GET /api/pipeline/schema`.
 
 ## API

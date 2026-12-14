@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ProjectRules } from "./rules";
 import { slopBrief } from "./slop";
+import { NEED_TEXT, OUTPUT_INFO, outputSchema, toScheduler, type Need, type Output } from "./outputs";
 import { builtinSkill, isBuiltinSkillId, RUN_SKILLS_CHARS_MAX, skillIdSchema, STEP_SKILLS_MAX, type Skill } from "./skills";
 
 // A project's pipeline: an ordered list of steps the owner builds in Studio,
@@ -24,6 +25,7 @@ export const STEP_TYPES = [
   "notes", "web", "trends", "watch", "source",
   "angles", "calendar",
   "draft", "repurpose", "visual", "video",
+  "script", "clips", "cut",
   "slop", "score", "rules", "facts", "critic",
   "review",
   "schedule",
@@ -36,11 +38,14 @@ export interface StepInfo {
   name: string;
   /** One line for the library. */
   desc: string;
-  who: "claude" | "you" | "postline";
+  /** "computer": the runner does it on the owner's computer without Claude (cutting a reel with ffmpeg). */
+  who: "claude" | "you" | "postline" | "computer";
   /** At most one of these per pipeline. */
   unique?: boolean;
   /** What Claude may use for this step. A custom step picks its own. */
   tools: StepTool[];
+  /** Parts this step needs that aren't in Postline yet: a run is refused until they are. */
+  needs?: Need[];
 }
 
 // What a Claude step may use. A run is one Claude Code session, so it gets the
@@ -92,6 +97,9 @@ export const STEP_INFO: Record<StepType, StepInfo> = {
   critic: { kind: "check", name: "Second opinion", desc: "A harsher critic pass that rewrites weak hooks", who: "claude", tools: [] },
   review: { kind: "you", name: "Your review", desc: "You approve, edit, send back or reject", who: "you", unique: true, tools: [] },
   schedule: { kind: "publish", name: "Schedule", desc: "Sends approved posts to your scheduler's free slots", who: "postline", unique: true, tools: [] },
+  script: { kind: "create", name: "Write scripts", desc: "Scripts to film: a hook, the lines to say and a shot list", who: "claude", tools: ["postline"] },
+  clips: { kind: "create", name: "Find clips", desc: "Picks clips from your own footage for each line", who: "claude", tools: ["postline"] },
+  cut: { kind: "create", name: "Cut the reel", desc: "Cuts, captions and exports 9:16 on your computer", who: "computer", tools: [], needs: ["cutting"] },
   custom: { kind: "create", name: "Your own step", desc: "Describe in your own words what Claude does here", who: "claude", tools: ["search", "read", "postline"] },
 };
 
@@ -114,6 +122,9 @@ export const stepConfigSchema = z
     perRun: z.number().int().min(1).max(12),
     mix: z.object({ text: z.number().int().min(0).max(12), image: z.number().int().min(0).max(12), video: z.number().int().min(0).max(12) }),
     hooks: z.array(z.enum(["question", "number", "contrarian", "story"])).max(4),
+    // script: about how long each video runs, and who's on screen
+    seconds: z.number().int().min(10).max(180),
+    style: z.enum(["talking", "voiceover"]),
     // score
     below: z.enum(["drop", "rewrite", "show"]),
     // schedule
@@ -172,6 +183,8 @@ export const pipelineSchema = z
     name: z.string().trim().min(1).max(60),
     /** Which template the steps started from, for the subtitle only. */
     template: z.string().max(40).default("basic"),
+    /** What it ends in. Saves from before recipe outputs read as "post". Only posts go to the scheduler. */
+    makes: outputSchema.default("post"),
     schedule: z.object({
       /** Start runs on their own at the times below. */
       enabled: z.boolean(),
@@ -181,7 +194,8 @@ export const pipelineSchema = z
     }),
     /** Also start a run when fewer than this many days are covered. 0 turns it off. */
     keepDays: z.number().int().min(0).max(30).default(0),
-    steps: z.array(stepSchema).min(2).max(20),
+    // At least Your review (and Schedule, for posts: the refinement below checks both).
+    steps: z.array(stepSchema).min(1).max(20),
   })
   .superRefine((p, ctx) => {
     const ids = new Set<string>();
@@ -194,6 +208,12 @@ export const pipelineSchema = z
     }
     const review = p.steps.findIndex((s) => s.type === "review");
     const schedule = p.steps.findIndex((s) => s.type === "schedule");
+    if (!toScheduler(p.makes)) {
+      // Scripts, clip picks and reels stay in Postline: the owner still reviews them, nothing goes to the scheduler.
+      if (review < 0 || !p.steps[review]!.on) ctx.addIssue({ code: "custom", message: "Your review can't be removed or switched off", path: ["steps"] });
+      if (schedule >= 0) ctx.addIssue({ code: "custom", message: `A recipe that makes ${OUTPUT_INFO[p.makes].name.toLowerCase()} has no Schedule step: they stay in Postline`, path: ["steps"] });
+      return;
+    }
     if (review < 0 || schedule < 0) ctx.addIssue({ code: "custom", message: "Your review and Schedule can't be removed", path: ["steps"] });
     else if (review > schedule) ctx.addIssue({ code: "custom", message: "Your review has to come before Schedule", path: ["steps"] });
     else if (!p.steps[review]!.on || !p.steps[schedule]!.on) ctx.addIssue({ code: "custom", message: "Your review and Schedule can't be switched off", path: ["steps"] });
@@ -211,13 +231,18 @@ export function defaultConfig(type: StepType): StepConfig {
     case "score": return { below: "rewrite" };
     case "schedule": return { spread: "gaps" };
     case "custom": return { tools: ["search", "read", "postline"] };
+    case "script": return { perRun: 3, seconds: 45, style: "talking" };
     default: return {};
   }
 }
 
 export const step = (type: StepType, id: string, over: Partial<Step> = {}): Step => ({ id, type, name: "", on: true, instructions: "", cfg: defaultConfig(type), ...over });
 
-export interface Template { id: string; name: string; desc: string; steps: Step[] }
+/**
+ * A prebuilt recipe the owner starts from or copies. Starting from one copies its steps into the
+ * project's own recipe, so the owner changes anything without touching the prebuilt one.
+ */
+export interface Template { id: string; name: string; desc: string; steps: Step[]; makes?: Output }
 
 /** Every new project starts from "basic". The others replace the steps, never the project settings. */
 export const TEMPLATES: Template[] = [
@@ -272,13 +297,76 @@ TEMPLATES.push({
   ],
 });
 
-/** The two steps every pipeline keeps, for a pipeline started empty (template "empty"). */
-export const emptySteps = (): Step[] => [step("review", "review"), step("schedule", "schedule")];
+// Recipes that end in something other than posts. Scripts work today; clip picks and reels show
+// what they need (the footage Library, reel cutting on the owner's computer) until those ship.
+TEMPLATES.push(
+  {
+    id: "scripts",
+    name: "Write me scripts",
+    desc: "Your notes and research become scripts to film, with a shot list",
+    makes: "script",
+    steps: [
+      step("notes", "notes"),
+      step("web", "web", { on: false }),
+      step("angles", "angles", { cfg: { count: 3 } }),
+      step("script", "script", { cfg: { ...defaultConfig("script"), skillIds: ["hooks"] } }),
+      step("slop", "slop"),
+      step("score", "score"),
+      step("review", "review"),
+    ],
+  },
+  {
+    id: "clips",
+    name: "Pick clips for a script",
+    desc: "Writes a voiceover, then finds the clips in your footage that fit each line",
+    makes: "clips",
+    steps: [
+      step("notes", "notes"),
+      step("script", "script", { cfg: { ...defaultConfig("script"), perRun: 1, style: "voiceover" } }),
+      step("clips", "clips"),
+      step("review", "review"),
+    ],
+  },
+  {
+    id: "reel",
+    name: "Cut a reel from my footage",
+    desc: "Voiceover, clips from your footage, cut with captions in your look",
+    makes: "reel",
+    steps: [
+      step("notes", "notes"),
+      step("script", "script", { cfg: { ...defaultConfig("script"), perRun: 1, seconds: 30, style: "voiceover" } }),
+      step("clips", "clips"),
+      step("cut", "cut"),
+      step("slop", "slop"),
+      step("review", "review"),
+    ],
+  },
+);
+
+/** What a template makes: posts unless it says otherwise. */
+export const templateMakes = (t: Pick<Template, "makes">): Output => t.makes ?? "post";
+
+/** Parts a template needs that aren't in Postline yet, from its steps. Empty means it runs today. */
+export const templateNeeds = (t: Template): Need[] => [...new Set([...(OUTPUT_INFO[templateMakes(t)].needs ?? []), ...t.steps.flatMap((s) => STEP_INFO[s.type].needs ?? [])])];
+
+/** The steps every pipeline keeps, for a pipeline started empty (template "empty"): Your review, and Schedule for posts. */
+export const emptySteps = (makes: Output = "post"): Step[] => (toScheduler(makes) ? [step("review", "review"), step("schedule", "schedule")] : [step("review", "review")]);
+
+/**
+ * The pipeline set to make something else. Posts get a Schedule step after Your review;
+ * scripts, clip picks and reels lose it, because they stay in Postline.
+ */
+export function withMakes(p: Pipeline, makes: Output): Pipeline {
+  const steps = p.steps.filter((s) => s.type !== "schedule");
+  if (toScheduler(makes)) steps.push(p.steps.find((s) => s.type === "schedule") ?? step("schedule", "schedule"));
+  return { ...p, makes, keepDays: toScheduler(makes) ? p.keepDays : 0, steps };
+}
 
 export const DEFAULT_PIPELINE: Pipeline = {
   id: "main",
   name: "Research to post",
   template: "basic",
+  makes: "post",
   schedule: { enabled: false, days: ["mon", "thu"], hour: 8 },
   keepDays: 0,
   steps: TEMPLATES[0]!.steps,
@@ -358,13 +446,14 @@ function parsePipeline(raw: unknown): Pipeline {
 const firstOn = (p: Pipeline, types: StepType[]) => p.steps.find((s) => s.on && types.includes(s.type));
 
 /** How many new drafts a run writes: the first writing step's count. */
-export const draftsPerRun = (p: Pipeline): number => firstOn(p, ["draft"])?.cfg.perRun ?? 6;
+export const draftsPerRun = (p: Pipeline): number => firstOn(p, ["draft", "script"])?.cfg.perRun ?? (toScheduler(p.makes) ? 6 : 3);
 /**
  * The post formats a pipeline's first writing step drafts (mix above 0).
  * Text covers threads and image covers carousels. A pipeline with no writing
  * step (or no mix) counts as making every format.
  */
 export function draftFormats(p: Pipeline): string[] {
+  if (!toScheduler(p.makes)) return ["video"];
   const mix = firstOn(p, ["draft"])?.cfg.mix;
   if (!mix) return ["text", "thread", "image", "carousel", "video"];
   return [...(mix.text > 0 ? ["text", "thread"] : []), ...(mix.image > 0 ? ["image", "carousel"] : []), ...(mix.video > 0 ? ["video"] : [])];
@@ -377,9 +466,12 @@ export interface StepProblem { stepId: string | null; message: string }
 /** What stops this pipeline from running. Empty means ready. */
 export function pipelineProblems(p: Pipeline, rules: Pick<ProjectRules, "themes">, skillExists?: (id: string) => boolean): StepProblem[] {
   const out: StepProblem[] = [];
-  if (!p.steps.some((s) => s.on && (s.type === "draft" || s.type === "custom" || s.type === "video"))) out.push({ stepId: null, message: "Add a Write drafts step" });
+  const making = MAKING_STEPS[p.makes];
+  if (!p.steps.some((s) => s.on && (making.types.includes(s.type) || s.type === "custom"))) out.push({ stepId: null, message: `Add a ${STEP_INFO[making.add].name} step` });
   for (const s of p.steps) {
     if (!s.on) continue;
+    const needs = STEP_INFO[s.type].needs;
+    if (needs?.length) out.push({ stepId: s.id, message: NEED_TEXT[needs.at(-1)!] });
     if ((s.type === "web" || s.type === "trends") && rules.themes.length === 0) out.push({ stepId: s.id, message: "Add at least one theme in project settings" });
     if (s.type === "watch" && !(s.cfg.handles ?? []).length) out.push({ stepId: s.id, message: "Add accounts to watch" });
     if (s.type === "source" && !s.cfg.url) out.push({ stepId: s.id, message: "Add the link to start from" });
@@ -396,6 +488,14 @@ export function pipelineProblems(p: Pipeline, rules: Pick<ProjectRules, "themes"
   out.push(...legProblems(p));
   return out;
 }
+
+/** The steps that make what a recipe ends in (any custom step counts too), and the one to suggest when none is there. */
+const MAKING_STEPS: Record<Output, { types: StepType[]; add: StepType }> = {
+  post: { types: ["draft", "video"], add: "draft" },
+  script: { types: ["script", "video", "draft"], add: "script" },
+  clips: { types: ["clips"], add: "clips" },
+  reel: { types: ["cut"], add: "cut" },
+};
 
 /** Sessions and code checks: where a new session may start and where Postline's own checks can sit. */
 function legProblems(p: Pipeline): StepProblem[] {
@@ -488,6 +588,12 @@ export function defaultStepBrief(s: Step, bar: number): string {
       return "For every image post, write a visual brief in the research notes, in the style of rules.visuals: what it shows, the one number or idea on it, and the alt text.";
     case "video":
       return "For every video post, write a script under 45 seconds and a shot list in the research notes, in the style of rules.visuals.";
+    case "script":
+      return `Write ${c.perRun ?? 3} scripts to film, each about ${c.seconds ?? 45} seconds spoken${c.style === "voiceover" ? ", as a voiceover over b-roll (the owner isn't on camera)" : ", for the owner to say to camera"}, as rules.persona in rules.tone. Save each one as a draft with format video: hook = the first line said on screen, which has to stop the scroll in two seconds; body = the whole script, one spoken line per line, in plain spoken words; research.notes = a shot list (one shot per line: what's on screen while that line is said) and the on-screen caption for each line. Keep it to things the owner did, saw or thinks (from the notes or the research); never invent experiences, results or numbers.`;
+    case "clips":
+      return "For each script line, pick 1 to 3 clips from the owner's own footage that show what the line says. Search the Library with GET /agent/library?q=<2 to 4 words>&kind=video (also folder=, tag=, status=approved); prefer approved clips, never invent one, and use a clip's moments (timed lines) or length for the in and out time. Add the picks to the draft's research notes, one line per script line: the clip's name, its in and out time, and why it fits. Put the ids of every clip you picked in libraryIds when you save the draft. If context.library is null, say in the research notes that the Library is empty and leave the picks out.";
+    case "cut":
+      return "The runner on the owner's computer cuts the picked clips into a 9:16 reel with captions. Claude doesn't do this step.";
     case "slop":
       return slopBrief();
     case "score":
@@ -569,7 +675,17 @@ export function runSteps(p: Pipeline): { id: string; type: Step["type"]; name: s
 }
 
 export function compilePlan(p: Pipeline, bar: number, find: SkillLookup = builtinOnly): string {
-  return planText(p.steps.filter((s) => s.on && isClaudeStep(s)), bar, find, []);
+  return planText(p.steps.filter((s) => s.on && isClaudeStep(s)), bar, find, makesHead(p));
+}
+
+/**
+ * For a recipe that doesn't make posts: one line before the steps saying what it makes and that it stays in Postline.
+ * Empty for posts, so a posts recipe's plan reads exactly as it did before recipe outputs.
+ */
+export function makesHead(p: Pipeline): string[] {
+  if (toScheduler(p.makes)) return [];
+  const o = OUTPUT_INFO[p.makes];
+  return [`This recipe makes ${o.name.toLowerCase()}, not posts: ${o.desc.split(".")[0]!.toLowerCase()}. Save each one as a draft (format video) like a post; Postline shows it to the owner as a ${o.one.toLowerCase()} and never sends it to the scheduler.`, ""];
 }
 
 /** The numbered steps, the stop line and the skills, for the Claude steps given. `head` goes first. */
@@ -682,6 +798,7 @@ export function compileLegs(p: Pipeline, bar: number, find: SkillLookup = builti
       if (handoff) head.push(`The session before handed on: ${handoff}.`);
     }
     if (scoreAnywhere && !g.steps.some((s) => s.type === "score")) head.push("Don't score drafts in this session; a later leg scores them.");
+    if (first) head.push(...makesHead(p).filter(Boolean));
     head.push("");
     const last = g.steps.at(-1);
     handoff = last?.cfg.handoff?.trim() || null;
@@ -690,7 +807,7 @@ export function compileLegs(p: Pipeline, bar: number, find: SkillLookup = builti
       kind: "claude",
       name,
       steps: g.steps.map((s) => legStep(s, n)),
-      plan: segs.length > 1 ? planText(g.steps, bar, find, head) : planText(g.steps, bar, find, []),
+      plan: segs.length > 1 ? planText(g.steps, bar, find, head) : planText(g.steps, bar, find, makesHead(p)),
       toolset: runToolset({ steps: g.steps }),
       scores: g.steps.some((s) => s.type === "score") || (!scoreAnywhere && first),
       ...(first ? {} : { judge }),

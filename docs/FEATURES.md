@@ -226,24 +226,25 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 
 **Where:** **Make** > **Recipes**. A recipe is what the API calls a pipeline.
 
-**What it does:** the steps a research run follows, top to bottom. Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order. A project can have up to 10 pipelines, say **Posts** for text and image posts and **Reels** for short videos, each with its own steps and schedule. Voice, themes, accounts, guardrails and the score bar stay in project settings and are shared by all of them.
+**What it does:** the steps a run follows, top to bottom, and what the recipe **makes**: posts for your scheduler, **scripts to film**, **clip picks** from your own footage, or **reels**. Everything goes to Your review first; only posts ever go on to your scheduler. Approved scripts stay in Postline, ready to film, and show as "Script" on the board. The steps: Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order. A project can have up to 10 pipelines, say **Posts** for text and image posts and **Reels** for short videos, each with its own steps and schedule. Voice, themes, accounts, guardrails and the score bar stay in project settings and are shared by all of them.
 
 **How to use it:**
 
 - **Pick a pipeline** from the cards above the editor. Each card shows when it starts and whether it's ready. Two pipelines of one project can run at the same time.
-- **New pipeline:** name it and start **empty** (only Your review and Schedule), from **a copy** of one you have, or from **a template**. A new pipeline starts with its schedule off. **... > Duplicate pipeline** and **Delete pipeline** are in the menu; a project keeps at least one, and deleting one keeps its posts and runs.
+- **New recipe:** name it and start from **a prebuilt recipe**, grouped by what it makes (Posts: Research to post, From your notes, Trend jacking, Repurpose a link, Evergreen series, Make and judge. Scripts to film: Write me scripts. Clip picks: Pick clips for a script. Reels: Cut a reel from my footage), from **a copy** of one you have, or **empty** (pick what it makes; only Your review, plus Schedule for posts). Clip picks search your Library (see Library). Reels say "Needs reel cutting, coming later" and won't run until reel cutting ships. A new pipeline starts with its schedule off. **... > Duplicate pipeline** and **Delete pipeline** are in the menu; a project keeps at least one, and deleting one keeps its posts and runs.
 
 - **Turn steps on or off** with the switch (on shows a check), **drag** by the handle on the left to reorder, tap a step to edit its settings on the right (for example searches per run, how fresh, sites to prefer or skip).
 - **What Claude does** (every Claude step): the step's prompt, in a box you can edit. Your version replaces the default for that step; **Reset to default** brings it back. For steps whose prompt is built from their settings (Web research, Watch accounts, From a link, Pick angles, Write drafts, Score), your version stops following those settings, and the panel says so.
 - **From your notes** explains itself in the panel: you jot a note in the Notes tab, the next run gives it a post angle, and the note shows as used. It also says how many new notes the next run will get, with a link to Notes.
 - **Your own step:** describe in your own words what Claude does, and what it **hands to the next step** ("5 questions, each with the thread it came from"). The next step starts from that, so a step you invent fits anywhere. Every Claude step has the same **Hands on** box.
-- **Add a step** from a library of 16 plus Your own step:
+- **Makes:** the last node of the recipe. Tap it to switch between Posts, Scripts to film, Clip picks and Reels; switching adds or removes the Schedule step. **Write scripts** sets scripts per run, seconds each and who's on screen (you to camera, or a voiceover on b-roll); each script has a hook, the lines to say and a shot list. In Review a script shows as numbered lines with its shots and about how long it runs, and Approve says "Ready to film".
+- **Add a step** from a library of 19 plus Your own step:
   - Research: Web research, Trend scan, Watch accounts, From a link
   - Plan: Pick angles, Fill the calendar
-  - Write: Write drafts, Repurpose, Visual brief, Video script
+  - Write: Write drafts, Repurpose, Visual brief, Video script, Write scripts, Find clips and Cut the reel (these two are coming later)
   - Check: Score, Guardrail check, Fact check, Second opinion
   - You: Your review, then Schedule (always there, always last)
-- **Start from a template:** Research to post, From your notes, Trend jacking, Repurpose a link, Evergreen series, Make and judge.
+- **... > Start from a prebuilt recipe:** replaces the steps and what it makes with one of the prebuilt recipes above.
 - **Judge in a fresh session (Make and judge):** on any Claude step after the first, **Start a new Claude session here** draws a "New session" divider. The steps after it run in a new Claude session that sees only this run's drafts and their sources, not the research or reasoning behind them, so it judges with fresh eyes and can't add posts. **Guardrail check** and **Slop check** can **Run in Postline** instead of in Claude: free, on every draft, every time ("Runs in Postline" on the step). What they find goes to the next session to fix, or sends the post back to draft when no session follows. The run log shows each part as its own section (Make, Checks in Postline, Judge), and a failed part can be retried on its own.
 - **Starts:** only when you press Run now, on chosen weekdays and time, and/or **keep N days covered** (Postline tops up when your calendar runs low, at most twice a day). Each pipeline counts only its own posts, so a video pipeline still tops up while text posts fill the calendar.
 - **Ready check:** "Ready to run" turns into a to-do if something is missing (for example no themes yet). A check that rewrites drafts placed after Score shows in amber, "Runs after Score, so its fixes aren't scored", without blocking the run. Templates already put every check before Score. With the Anthropic API key engine, steps that search or read the web (Web research, Trend scan, Watch accounts, From a link, Fact check) show "Needs the computer or routines engine" in amber too: the run still works, but those steps get no fresh research.
@@ -253,9 +254,13 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 
 ![Version history](screens/pipeline-history.jpg)
 
-| Pipelines | New pipeline |
+| Pipelines | New recipe: prebuilt recipes by what they make |
 | --- | --- |
-| ![Recipes](screens/make-recipes.jpg) | ![New pipeline](screens/new-pipeline.jpg) |
+| ![Recipes](screens/make-recipes.jpg) | ![New recipe](screens/new-pipeline.jpg) |
+
+| A recipe that makes scripts | A script in Review |
+| --- | --- |
+| ![Scripts recipe](screens/recipe-scripts.jpg) | ![Script in Review](screens/review-script.jpg) |
 
 | Make and judge: a new session and checks in Postline | Its run, part by part |
 | --- | --- |

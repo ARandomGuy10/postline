@@ -54,7 +54,7 @@ agent.get("/context", async (c) => {
   });
 });
 
-const AGENT_POST_FIELDS = ["id", "project_id", "account_id", "stage", "format", "hook", "body", "thread_json", "alt_text", "research_json", "score", "score_json", "review_note", "version"] as const;
+const AGENT_POST_FIELDS = ["id", "project_id", "account_id", "stage", "format", "output", "hook", "body", "thread_json", "alt_text", "research_json", "score", "score_json", "review_note", "version"] as const;
 
 agent.get("/posts/:id", async (c) => {
   const post = await getPost(c.env.DB, c.get("workspaceId"), c.req.param("id"));
@@ -137,6 +137,8 @@ const postPatch = z.object({
   thread: z.array(plainText(1000)).max(25).optional(),
   altText: plainText(1000).optional(),
   research,
+  /** The owner's library items (ids from GET /agent/library) this post uses, such as a Find clips step's picks. */
+  libraryIds: z.array(z.string().max(40)).max(20).optional(),
 });
 
 agent.patch("/posts/:id", async (c) => {
@@ -158,6 +160,7 @@ agent.patch("/posts/:id", async (c) => {
   if (body.stage === "draft" && post.stage === "research") {
     post = await transition(c.env.DB, { workspaceId: ws, postId: id, to: "draft", actor: "routine", version: post.version });
   }
+  if (body.libraryIds?.length) await markItemsUsed(c.env.DB, ws, body.libraryIds, id);
   return c.json({ post });
 });
 

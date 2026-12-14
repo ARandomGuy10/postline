@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline, CAPTURE_KINDS, CAPTURE_SOURCES, CAPTURE_PHOTO_MAX_CHARS, firstUrl } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline, CAPTURE_KINDS, CAPTURE_SOURCES, CAPTURE_PHOTO_MAX_CHARS, firstUrl, OUTPUT_INFO, OUTPUTS, outputSchema, templateMakes, withMakes } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { aiEngineOf } from "../lib/config";
@@ -58,7 +58,7 @@ const SESSIONS_HELP = {
 };
 
 api.get("/pipeline/schema", (c) =>
-  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES, skills: BUILTIN_SKILLS.map(({ id, name, description }) => ({ id, name, description })), suggestedSkills: SUGGESTED_SKILLS, sessions: SESSIONS_HELP, docs: "docs/PIPELINE.md in the Postline repo" }),
+  c.json({ schema: z.toJSONSchema(pipelineSchema, { io: "input", unrepresentable: "any" }), steps: STEP_INFO, templates: TEMPLATES.map((t) => ({ ...t, makes: templateMakes(t) })), outputs: OUTPUT_INFO, skills: BUILTIN_SKILLS.map(({ id, name, description }) => ({ id, name, description })), suggestedSkills: SUGGESTED_SKILLS, sessions: SESSIONS_HELP, docs: "docs/PIPELINE.md in the Postline repo" }),
 );
 
 // One of the project's pipelines (steps and when it starts), matched by pipeline.id
@@ -85,7 +85,7 @@ api.put("/projects/:id/pipeline", async (c) => {
 // A new pipeline in the project: a copy of one it has, or a template's steps (the basic one by default).
 // It starts without a schedule, so it never runs before the owner looks at it.
 api.post("/projects/:id/pipelines", async (c) => {
-  const body = parse(z.object({ name: plainText(60).pipe(z.string().min(1, "Give the pipeline a name")), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional() }), await c.req.json().catch(() => ({})));
+  const body = parse(z.object({ name: plainText(60).pipe(z.string().min(1, "Give the pipeline a name")), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional(), makes: outputSchema.optional() }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, c.req.param("id"));
   const all = readPipelines(project.pipeline_json);
@@ -93,14 +93,16 @@ api.post("/projects/:id/pipelines", async (c) => {
   const source = body.copyOf ? all.find((p) => p.id === body.copyOf) : undefined;
   if (body.copyOf && !source) throw notFound("Pipeline");
   // "empty" keeps only Your review and Schedule, for a pipeline the owner builds from scratch.
-  const template = body.template === "empty" ? { id: "empty", steps: emptySteps() } : TEMPLATES.find((t) => t.id === (body.template ?? "basic"));
+  // makes picks what it ends in (posts, scripts, clip picks, reels); without it, the copy's or the template's.
+  const template = body.template === "empty" ? { id: "empty", steps: emptySteps(body.makes), makes: body.makes } : TEMPLATES.find((t) => t.id === (body.template ?? "basic"));
   if (!source && !template) throw new ApiError(400, "invalid_input", "Unknown template");
-  const pipeline: Pipeline = {
-    ...(source ?? { template: template!.id, keepDays: 0, steps: template!.steps }),
+  const made: Pipeline = {
+    ...(source ?? { template: template!.id, keepDays: 0, steps: template!.steps, makes: templateMakes(template!) }),
     id: newPipelineId(body.name, all.map((p) => p.id)),
     name: body.name,
     schedule: { enabled: false, days: source?.schedule.days ?? ["mon", "thu"], hour: source?.schedule.hour ?? 8 },
   };
+  const pipeline = body.makes && body.makes !== made.makes ? withMakes(made, body.makes) : made;
   await savePipelinesWithHistory(c.env.DB, ws, project.id, writePipelines([...all, pipeline]), { pipeline, previous: null, action: "save", savedBy: savedBy(c) });
   return c.json(await pipelineOut(c.env.DB, ws, await projectBy(c.env.DB, ws, project.id), pipeline.id), 201);
 });
@@ -196,6 +198,8 @@ const listQuery = z.object({
   project: z.string().optional(),
   // One stage or a comma-separated list (board columns span two stages).
   stage: z.string().optional().transform((v) => (v ? v.split(",") : undefined)).pipe(z.array(z.enum(STAGES)).max(STAGES.length).optional()),
+  // One kind or a comma-separated list: post, script, clips, reel.
+  output: z.string().optional().transform((v) => (v ? v.split(",") : undefined)).pipe(z.array(outputSchema).max(OUTPUTS.length).optional()),
   q: z.string().trim().max(200).optional(),
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().pipe(z.union([z.literal(10), z.literal(25), z.literal(50)])).default(10),
@@ -204,7 +208,7 @@ const listQuery = z.object({
 api.get("/posts", async (c) => {
   const q = parse(listQuery, c.req.query());
   const ws = c.get("workspaceId");
-  const { posts, total } = await listPosts(c.env.DB, ws, { project: q.project, stages: q.stage, q: q.q, page: q.page, pageSize: q.pageSize });
+  const { posts, total } = await listPosts(c.env.DB, ws, { project: q.project, stages: q.stage, outputs: q.output, q: q.q, page: q.page, pageSize: q.pageSize });
   // Posted posts carry their latest numbers from the scheduler.
   const latest = await latestMetrics(c.env.DB, ws, posts.filter((p) => p.stage === "posted").map((p) => p.id));
   return c.json({ posts: posts.map((p) => (p.stage === "posted" ? { ...p, metrics: latest.get(p.id) ?? null } : p)), total, page: q.page, pageSize: q.pageSize });
@@ -215,7 +219,9 @@ api.get("/posts/:id", async (c) => {
   const detail = await postDetail(c.env.DB, ws, c.req.param("id"));
   if (!detail) throw notFound("Post");
   // An image, video or carousel post with no file never goes to the scheduler: say so.
-  const needs = needsMedia((detail.post as { format: string }).format, detail.media.length);
+  // Scripts and clip picks have no file of their own; they never go to the scheduler.
+  const row = detail.post as { format: string; output?: string };
+  const needs = (row.output ?? "post") === "post" && needsMedia(row.format, detail.media.length);
   return c.json({ ...detail, needsMedia: needs, notes: await notesForPost(c.env.DB, ws, c.req.param("id")), clips: await itemsForPost(c.env.DB, ws, c.req.param("id")), metrics: await metricsForPost(c.env.DB, ws, c.req.param("id")) });
 });
 
@@ -259,6 +265,8 @@ const newPostBody = z.object({
   sources: z.array(z.object({ title: plainText(200), url: z.url().max(2000) })).max(10).optional(),
   mediaUrls: z.array(z.url().max(2000)).max(10).optional(),
   stage: z.enum(["draft", "review"]).default("draft"),
+  /** A script to film (or clip picks) the owner wrote by hand: reviewed like a post, never sent to the scheduler. */
+  output: outputSchema.default("post"),
 });
 
 api.post("/posts", async (c) => {
@@ -281,7 +289,7 @@ api.post("/posts", async (c) => {
       workspaceId: ws, projectId: project.id, accountId: body.accountId, stage: body.stage, format: body.format,
       hook: body.hook ?? body.body.split("\n")[0]!.slice(0, 300), body: body.body,
       threadJson: body.thread?.length ? JSON.stringify(body.thread) : null, altText: body.altText ?? null,
-      researchJson: research ? JSON.stringify(research) : null, checksJson: checks ? JSON.stringify(checks) : null,
+      researchJson: research ? JSON.stringify(research) : null, checksJson: checks ? JSON.stringify(checks) : null, output: body.output,
     },
     "me",
     via,

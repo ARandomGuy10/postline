@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FORMATS, PLATFORMS, PROJECT_ACCENTS, STAGES } from "@postline/shared";
+import { FORMATS, OUTPUTS, PLATFORMS, PROJECT_ACCENTS, STAGES } from "@postline/shared";
 
 // Every MCP tool is a thin wrapper over one or two /api routes, so an agent can
 // do exactly what the owner can in the app (same validation, same rules),
@@ -239,7 +239,7 @@ export const TOOLS: Tool[] = [
   {
     name: "get_pipeline_schema",
     title: "Pipeline schema",
-    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). A custom step is a freeform step: instructions says what Claude does; on any Claude step, cfg.handoff says what it hands to the next step, which then starts from it. Sessions: step.session 'new' starts a fresh Claude session at that step, so a later session judges the drafts with fresh eyes (only this run's posts cross over); cfg.mode 'code' on a rules or slop step runs that check in Postline for free between sessions. The 'judge' template (Make and judge) shows both; the sessions field explains them. Read this before building a pipeline.",
+    description: "JSON Schema of a pipeline, every step type (what it does, its default tools and settings) and the templates. Each Claude step can pick its own tools (web search, read pages, Postline data, files, code, helper agents, skills on the computer, connectors) and name the skills and connectors it may use, and can follow up to 5 Postline skills by id (cfg.skillIds; see list_skills). A custom step is a freeform step: instructions says what Claude does; on any Claude step, cfg.handoff says what it hands to the next step, which then starts from it. Sessions: step.session 'new' starts a fresh Claude session at that step, so a later session judges the drafts with fresh eyes (only this run's posts cross over); cfg.mode 'code' on a rules or slop step runs that check in Postline for free between sessions. The 'judge' template (Make and judge) shows both; the sessions field explains them. What a pipeline ends in is pipeline.makes (outputs lists them): post (default, goes to the scheduler once approved), script (scripts to film: Write scripts step), clips (clip picks from the footage Library) or reel; only posts ever reach the scheduler, so a pipeline that makes anything else has Your review and no Schedule step. Steps with needs (Find clips, Cut the reel) can't run until those parts ship. Templates are the prebuilt recipes; each says what it makes. Read this before building a pipeline.",
     input: z.object({}),
     readOnly: true,
     run: (_a, api) => api("GET", "/api/pipeline/schema"),
@@ -275,9 +275,9 @@ export const TOOLS: Tool[] = [
   {
     name: "create_pipeline",
     title: "Add a pipeline",
-    description: "Adds a pipeline to a project, for example one for reels next to one for text posts. Starts from a template (get_pipeline_schema lists them; basic by default; empty keeps only Your review and Schedule, for building it step by step) or a copy of one of the project's pipelines. It has no schedule until you save one.",
-    input: z.object({ project, name: z.string().min(1).max(60), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional().describe("Id of a pipeline to copy") }),
-    run: (a, api) => api("POST", `/api/projects/${enc(String(a.project))}/pipelines`, { name: a.name, template: a.template, copyOf: a.copyOf }),
+    description: "Adds a pipeline to a project, for example one for reels next to one for text posts. Starts from a template, the prebuilt recipes (get_pipeline_schema lists them; basic by default; scripts writes scripts to film; empty keeps only Your review and Schedule, for building it step by step) or a copy of one of the project's pipelines. makes sets what it ends in (post, script, clips, reel); left out, the template's or the copy's. It has no schedule until you save one.",
+    input: z.object({ project, name: z.string().min(1).max(60), template: z.string().max(40).optional(), copyOf: z.string().max(40).optional().describe("Id of a pipeline to copy"), makes: z.enum(OUTPUTS).optional().describe("What it ends in: post, script, clips or reel") }),
+    run: (a, api) => api("POST", `/api/projects/${enc(String(a.project))}/pipelines`, { name: a.name, template: a.template, copyOf: a.copyOf, makes: a.makes }),
   },
   {
     name: "delete_pipeline",
@@ -350,16 +350,17 @@ export const TOOLS: Tool[] = [
   {
     name: "list_posts",
     title: "List posts",
-    description: `Posts, filtered and paged. Stages: ${STAGES.join(", ")}. "review" is what waits for the owner.`,
+    description: `Posts, filtered and paged. Stages: ${STAGES.join(", ")}. "review" is what waits for the owner. Each has an output: post, or a script, clips or reel a recipe made (those stay in Postline once approved).`,
     input: z.object({
       project: project.optional(),
       stage: z.array(z.enum(STAGES)).optional(),
+      output: z.array(z.enum(OUTPUTS)).optional().describe("Only these kinds, like [\"script\"] for scripts to film"),
       q: z.string().max(200).optional().describe("Search text"),
       page: z.number().int().min(1).optional(),
       pageSize: z.union([z.literal(10), z.literal(25), z.literal(50)]).optional(),
     }),
     readOnly: true,
-    run: (a, api) => api("GET", `/api/posts${qs({ project: a.project, stage: (a.stage as string[] | undefined)?.join(","), q: a.q, page: a.page, pageSize: a.pageSize })}`),
+    run: (a, api) => api("GET", `/api/posts${qs({ project: a.project, stage: (a.stage as string[] | undefined)?.join(","), output: (a.output as string[] | undefined)?.join(","), q: a.q, page: a.page, pageSize: a.pageSize })}`),
   },
   {
     name: "get_post",
@@ -386,6 +387,7 @@ export const TOOLS: Tool[] = [
       sources: z.array(z.object({ title: z.string().max(200), url: z.url().max(2000) })).max(10).optional(),
       mediaUrls: z.array(z.url().max(2000)).max(10).optional().describe("Public https addresses of images or videos to attach"),
       stage: z.enum(["draft", "review"]).optional().describe("review puts it straight in front of the owner; default draft"),
+      output: z.enum(OUTPUTS).optional().describe("script for a script to film (format video): reviewed like a post, never sent to the scheduler. Default post"),
     }),
     run: (a, api) => api("POST", "/api/posts", a),
   },

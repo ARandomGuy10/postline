@@ -58,7 +58,7 @@ views.get("/today", async (c) => {
   const [accounts, queued, counts, review, failed, learning, next, totals, everRun, refused] = await c.env.DB.batch([
     c.env.DB.prepare(`SELECT id, project_id, platform, handle, scheduler_channel_id FROM social_accounts WHERE active = 1 AND project_id IN (${marks}) ORDER BY created_at`).bind(...ids),
     c.env.DB.prepare(`SELECT account_id, scheduled_at FROM posts WHERE project_id IN (${marks}) AND stage = 'scheduled'`).bind(...ids),
-    c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
+    c.env.DB.prepare(`SELECT account_id, stage, COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND output = 'post' AND stage IN ('review','approved') GROUP BY account_id, stage`).bind(...ids),
     c.env.DB.prepare(`SELECT COUNT(*) AS n FROM posts WHERE project_id IN (${marks}) AND stage = 'review'`).bind(...ids),
     c.env.DB.prepare(`SELECT id, project_id, kind, error, started_at FROM runs WHERE project_id IN (${marks}) AND status = 'failed' AND json_extract(input_json, '$.skipped') IS NULL AND started_at > ? ORDER BY started_at DESC LIMIT 3`).bind(...ids, new Date(now - 2 * DAY).toISOString()),
     c.env.DB.prepare(`SELECT insight FROM learnings WHERE project_id IN (${marks}) ORDER BY week_of DESC, created_at DESC LIMIT 1`).bind(...ids),
@@ -244,7 +244,7 @@ views.get("/activity", async (c) => {
 views.get("/studio", async (c) => {
   const [p] = await projectsFor(c.env.DB, c.req.query("project") ?? "all");
   if (!p || c.req.query("project") === "all" || !c.req.query("project")) throw notFound("Project");
-  const [stages, designer, sentBack, runs, learnings] = await c.env.DB.batch([
+  const [stages, designer, sentBack, runs, learnings, waiting] = await c.env.DB.batch([
     c.env.DB.prepare("SELECT stage, COUNT(*) AS n FROM posts WHERE project_id = ? GROUP BY stage").bind(p.id),
     c.env.DB.prepare(
       "SELECT COUNT(*) AS n FROM posts p WHERE p.project_id = ? AND p.stage IN ('draft','scored') AND p.format IN ('image','video','carousel') AND NOT EXISTS (SELECT 1 FROM media m WHERE m.post_id = p.id)",
@@ -252,6 +252,8 @@ views.get("/studio", async (c) => {
     c.env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE project_id = ? AND stage = 'draft' AND review_note IS NOT NULL").bind(p.id),
     c.env.DB.prepare("SELECT * FROM runs WHERE project_id = ? ORDER BY started_at DESC LIMIT 10").bind(p.id),
     c.env.DB.prepare("SELECT COUNT(*) AS n FROM learnings WHERE project_id = ?").bind(p.id),
+    // Approved scripts, clip picks and reels stay in Postline, so only posts wait for a slot.
+    c.env.DB.prepare("SELECT COUNT(*) AS n FROM posts WHERE project_id = ? AND stage = 'approved' AND output = 'post'").bind(p.id),
   ]);
   const s = (k: string) => (stages!.results as { stage: string; n: number }[]).find((r) => r.stage === k)?.n ?? 0;
   const one = (r: D1Result | undefined) => (r!.results[0] as { n: number } | undefined)?.n ?? 0;
@@ -260,10 +262,10 @@ views.get("/studio", async (c) => {
   return c.json({
     counts: {
       researcher: s("research"), writer: s("draft"), designer: one(designer), critic: s("scored"),
-      you: s("review"), scheduler: s("approved") + s("scheduled"), analyst: s("posted"),
+      you: s("review"), scheduler: one(waiting) + s("scheduled"), analyst: s("posted"),
     },
     sentBack: one(sentBack),
-    waitingForSlot: s("approved"),
+    waitingForSlot: one(waiting),
     activeRun: active,
     runs: runRows,
     learnings: one(learnings),

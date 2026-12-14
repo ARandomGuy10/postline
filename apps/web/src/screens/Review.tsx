@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import type { Stage } from "@postline/shared";
-import { Button, EmptyState, FoldRow, Icon, NeedsMedia, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, Sk, SlopFlags, SkLines, toast } from "../components/ui";
+import { OUTPUT_INFO, type Stage } from "@postline/shared";
+import { Button, EmptyState, FoldRow, Icon, NeedsMedia, PlatformPreview, ProgressBar, RuleCheck, ScoreBreakdown, ScriptPreview, Sk, SlopFlags, SkLines, toast } from "../components/ui";
 import { RequestChangesSheet } from "../components/RequestChangesSheet";
 import type { Post } from "../lib/api";
 import { fmtDay, plural } from "../lib/format";
@@ -10,6 +10,9 @@ import { useAccounts, usePost, usePosts, useToday, useTransition } from "../lib/
 import { parseResearch, parseScore, ruleCheckOf, verdict, weakestPart } from "../lib/score";
 import { useShortcuts } from "../lib/shortcuts";
 import "./Review.css";
+
+/** True for a post headed to a feed; false for a script, clip picks or reel, which stay in Postline. */
+const isPost = (p: Post) => (p.output ?? "post") === "post";
 
 type Tally = { approved: number; changes: number; rejected: number };
 
@@ -53,7 +56,8 @@ export function Review() {
       toast((e as Error).message, { error: true });
     }
   };
-  const approve = () => post && act(post, "approved", "Approved", "approved", "review");
+  // A script (or clip picks, a reel) stays in Postline once approved: say where it went.
+  const approve = () => post && act(post, "approved", isPost(post) ? "Approved" : `Approved. ${OUTPUT_INFO[post.output!].approved.split(".")[0]}`, "approved", "review");
   const reject = () => post && act(post, "archived", "Rejected", "rejected", "review");
   const confirmChanges = (note: string) => {
     if (changesFor) void act(changesFor, "draft", "Changes requested. Claude rewrites it on the next run", "changes", null, note);
@@ -126,20 +130,24 @@ export function Review() {
     <div className="pl-sess">
       {bar}
       <div className="pl-review-stage">
-        <PlatformPreview
-          key={post.id}
-          post={post}
-          name={project?.name ?? ""}
-          handle={account?.handle ?? ""}
-          platform={account?.platform}
-          media={detail.data?.media}
-        />
+        {isPost(post) ? (
+          <PlatformPreview
+            key={post.id}
+            post={post}
+            name={project?.name ?? ""}
+            handle={account?.handle ?? ""}
+            platform={account?.platform}
+            media={detail.data?.media}
+          />
+        ) : (
+          <ScriptPreview key={post.id} output={post.output!} hook={post.hook} body={post.body} shots={research.notes} />
+        )}
         <aside className="pl-why" aria-label="Why this post">
           <div className="pl-why__score">
             <b>{post.score ?? "-"}</b>
             <span>{post.score !== null ? `${verdict(post.score, threshold)}. Your bar is ${threshold}.` : post.run_id === null ? "Written by hand, not scored" : "Not scored yet"}</span>
           </div>
-          <NeedsMedia format={post.format} mediaCount={detail.data?.post.id === post.id ? detail.data.media.length : undefined} />
+          {isPost(post) && <NeedsMedia format={post.format} mediaCount={detail.data?.post.id === post.id ? detail.data.media.length : undefined} />}
           <RuleCheck check={ruleCheckOf(post)} persona={project?.rules.persona?.name} />
           <SlopFlags text={[post.body, ...(post.thread_json ? (JSON.parse(post.thread_json) as string[]) : [])].join("\n")} />
           {tip && tip.points < tip.max && (
@@ -156,7 +164,8 @@ export function Review() {
                 </div>
               )}
             </FoldRow>
-            {(research.angle || research.notes) && (
+            {/* A script's notes are its shot list, already on the paper. */}
+            {isPost(post) && (research.angle || research.notes) && (
               <FoldRow label="Research notes">
                 <p className="pl-notes">{[research.angle, research.notes].filter(Boolean).join("\n\n")}</p>
               </FoldRow>
@@ -169,7 +178,7 @@ export function Review() {
         <Button icon="edit" kbd="E" aria-label="Edit" onClick={() => openPost(post.id)}>Edit</Button>
         <Button icon="changes" kbd="R" aria-label="Request changes" onClick={() => setChangesFor(post)}>Request changes</Button>
         <Button variant="ghost" icon="x" kbd="X" aria-label="Reject" onClick={reject}>Reject</Button>
-        {today.data?.ifApproved && (
+        {today.data?.ifApproved && isPost(post) && (
           <span className="pl-abar__effect">{plural(left, "post")} left. Approving all covers you until <b>{fmtDay(today.data.ifApproved)}</b></span>
         )}
       </div>

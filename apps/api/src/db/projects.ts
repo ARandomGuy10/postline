@@ -187,7 +187,7 @@ export async function daysCovered(
     .prepare(
       `SELECT p.rules_json,
         (SELECT COUNT(*) FROM social_accounts a WHERE a.project_id = p.id AND a.active = 1) AS accounts,
-        (SELECT COUNT(*) FROM posts x WHERE x.project_id = p.id
+        (SELECT COUNT(*) FROM posts x WHERE x.project_id = p.id AND x.output = 'post'
           AND (x.pipeline_id = ? OR (x.pipeline_id IS NULL AND x.format IN (${formats.map(() => "?").join(",")})))
           AND (x.stage IN ('review','approved') OR (x.stage = 'scheduled' AND (x.scheduled_at IS NULL OR x.scheduled_at >= ?)))) AS lined_up
        FROM projects p WHERE p.workspace_id = ? AND p.id = ?`,
