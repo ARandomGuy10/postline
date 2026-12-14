@@ -197,9 +197,9 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
             { label: "Version history", icon: "history", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "history" })) },
             { label: "Start from a template", icon: "grid", onSelect: () => setSheet({ kind: "templates" }) },
             { label: "Copy as JSON", icon: "copy", hint: "For Claude", onSelect: () => void copy() },
-            { label: "Paste a pipeline", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
-            { label: "Duplicate pipeline", icon: "copy", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "duplicate" })) },
-            ...(project.pipelines.length > 1 ? [{ label: "Delete pipeline", icon: "trash" as const, onSelect: () => setSheet({ kind: "delete" }) }] : []),
+            { label: "Paste a recipe", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
+            { label: "Duplicate recipe", icon: "copy", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "duplicate" })) },
+            ...(project.pipelines.length > 1 ? [{ label: "Delete recipe", icon: "trash" as const, onSelect: () => setSheet({ kind: "delete" }) }] : []),
           ]}
         />
       </div>
@@ -207,7 +207,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
       <div className="pl-pe__grid">
         <section className="pl-glasscard pl-pe__canvas" aria-label="Steps">
           <div className="pl-pe__head">
-            <input className="pl-pe__name" aria-label="Pipeline name" value={p.name} maxLength={60} onChange={(e) => setP({ ...p, name: e.target.value })} onBlur={() => !p.name.trim() && setP({ ...p, name: "Pipeline" })} />
+            <input className="pl-pe__name" aria-label="Recipe name" value={p.name} maxLength={60} onChange={(e) => setP({ ...p, name: e.target.value })} onBlur={() => !p.name.trim() && setP({ ...p, name: "Recipe" })} />
             {(() => {
               const t = TEMPLATES.find((x) => x.id === p.template);
               return t && t.name !== p.name ? <span className="pl-pe__tmpl">From {t.name}</span> : null;
@@ -394,12 +394,12 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
                   )
                 }
               >
-                {remove.isPending ? "Deleting" : "Delete pipeline"}
+                {remove.isPending ? "Deleting" : "Delete recipe"}
               </Button>
             </>
           }
         >
-          <p className="pl-insp__note">Its steps and schedule go. Posts and runs it made stay, and so do the project's other pipelines.</p>
+          <p className="pl-insp__note">Its steps and schedule go. Posts and runs it made stay, and so do the project's other recipes.</p>
         </Sheet>
       )}
     </div>
@@ -425,7 +425,7 @@ function TriggerPanel({ p, setP, engine }: { p: Pipeline; setP: (p: Pipeline) =>
   const next = sched.enabled ? nextRun(p, new Date(), displayTz()) : null;
   return (
     <>
-      <PanelHead icon="zap" title="Starts" sub="When this pipeline runs on its own" />
+      <PanelHead icon="zap" title="Starts" sub="When this recipe runs on its own" />
       <div className="pl-insp__body">
         <Field label="Runs">
           <Segmented label="Runs" value={sched.enabled ? "schedule" : "manual"} onChange={(v) => setSched({ enabled: v === "schedule" })} options={[{ value: "manual", label: "When I press Run" }, { value: "schedule", label: "On a schedule" }]} />
@@ -755,7 +755,7 @@ function LibrarySheet({ has, onPick, onClose }: { has: Set<StepType>; onPick: (t
                 {items.map((t) => {
                   const taken = !!STEP_INFO[t].unique && has.has(t);
                   return (
-                    <button key={t} type="button" className="pl-lib__tile" data-kind={STEP_INFO[t].kind} disabled={taken} title={taken ? "Already in this pipeline" : undefined} onClick={() => onPick(t)}>
+                    <button key={t} type="button" className="pl-lib__tile" data-kind={STEP_INFO[t].kind} disabled={taken} title={taken ? "Already in this recipe" : undefined} onClick={() => onPick(t)}>
                       <span className="pl-node__dot"><Icon name={ICON[t]} size={18} /></span>
                       <span><b>{STEP_INFO[t].name}</b><small>{STEP_INFO[t].desc}</small></span>
                     </button>
@@ -796,7 +796,7 @@ function PasteSheet({ onApply, onClose }: { onApply: (p: Pipeline) => void; onCl
     try {
       raw = JSON.parse(text);
     } catch {
-      setErrors(["That isn't valid JSON. Paste the whole pipeline, from { to }"]);
+      setErrors(["That isn't valid JSON. Paste the whole recipe, from { to }"]);
       return;
     }
     const r = pipelineSchema.safeParse(raw);
@@ -807,12 +807,12 @@ function PasteSheet({ onApply, onClose }: { onApply: (p: Pipeline) => void; onCl
     <Sheet
       open
       onClose={onClose}
-      title="Paste a pipeline"
+      title="Paste a recipe"
       footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!text.trim()} onClick={apply}>Use these steps</Button></>}
     >
       <div className="pl-lib">
         <p className="pl-insp__note">Ask your Claude to write one, pointing it at docs/PIPELINE.md in the Postline repo. Nothing is saved until you press Save.</p>
-        <TextArea aria-label="Pipeline JSON" rows={12} value={text} onChange={(v) => { setText(v); setErrors([]); }} placeholder='{ "name": "...", "schedule": {...}, "steps": [...] }' className="pl-pe__json" />
+        <TextArea aria-label="Recipe JSON" rows={12} value={text} onChange={(v) => { setText(v); setErrors([]); }} placeholder='{ "name": "...", "schedule": {...}, "steps": [...] }' className="pl-pe__json" />
         {errors.map((e) => <p key={e} className="pl-insp__err"><Icon name="alert" size={16} />{e}</p>)}
       </div>
     </Sheet>

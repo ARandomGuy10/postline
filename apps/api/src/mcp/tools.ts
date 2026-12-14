@@ -99,9 +99,16 @@ export const TOOLS: Tool[] = [
   {
     name: "set_time_zone",
     title: "Set time zone",
-    description: "Sets the workspace's time zone (an IANA name like Europe/London or America/New_York). Pipeline schedules, Today and the calendar use it. get_setup_status shows the current one.",
+    description: "Sets the workspace's time zone (an IANA name like Europe/London or America/New_York). Pipeline schedules, Home and the calendar use it. get_setup_status shows the current one.",
     input: z.object({ timeZone: z.string().min(1).max(64) }),
     run: (a, api) => api("PATCH", "/api/workspace", { timeZone: a.timeZone }),
+  },
+  {
+    name: "set_parts",
+    title: "Pick the parts in use",
+    description: "Switches parts of the app on or off for the whole workspace: ideas, library, plan (calendar and board) and learn (results). Parts that are off leave the menu; their data stays. Make (recipes) is always on. Send only the parts to change. get_setup_status shows the current ones.",
+    input: z.object({ ideas: z.boolean().optional(), library: z.boolean().optional(), plan: z.boolean().optional(), learn: z.boolean().optional() }),
+    run: (a, api) => api("PATCH", "/api/workspace", { parts: a }),
   },
   {
     name: "complete_setup",

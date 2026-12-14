@@ -7,6 +7,20 @@ import { call, WS } from "./helpers";
 const post = (path: string, body: unknown, method = "POST") => call(path, { method, body: JSON.stringify(body) });
 const setupState = async () => (await (await call("/api/setup")).json()) as { completed: boolean; steps: Record<string, boolean>; workspace: { name: string } };
 
+describe("parts in use", () => {
+  type Ws = { workspace: { parts: Record<string, boolean> } };
+  it("start all on and switch one at a time, keeping the rest", async () => {
+    expect(((await (await call("/api/setup")).json()) as Ws).workspace.parts).toEqual({ ideas: true, library: true, plan: true, learn: true });
+    const res = await post("/api/workspace", { parts: { library: false } }, "PATCH");
+    expect(((await res.json()) as Ws).workspace.parts).toEqual({ ideas: true, library: false, plan: true, learn: true });
+    await post("/api/workspace", { parts: { learn: false } }, "PATCH");
+    expect(((await (await call("/api/setup")).json()) as Ws).workspace.parts).toEqual({ ideas: true, library: false, plan: true, learn: false });
+  });
+  it("refuses unknown parts, and Make can't be switched off", async () => {
+    expect((await post("/api/workspace", { parts: { make: false } }, "PATCH")).status).toBe(400);
+  });
+});
+
 describe("first-run setup", () => {
   it("starts incomplete and walks through every step", async () => {
     let s = await setupState();

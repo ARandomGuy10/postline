@@ -40,7 +40,7 @@ export function HistorySheet({ projectId, pipelineId, busy, onRestore, onClose }
   return (
     <Sheet open onClose={onClose} title="Version history">
       <div className="pl-hist">
-        <p className="pl-insp__note">The last 10 saves of this pipeline. Restoring saves it again, so you can always go back.</p>
+        <p className="pl-insp__note">The last 10 saves of this recipe. Restoring saves it again, so you can always go back.</p>
         {q.isPending ? (
           <ol className="pl-hist__list" aria-busy="true">
             {[0, 1, 2].map((i) => <li key={i} className="pl-hist__row"><span className="pl-hist__text"><Sk w="40%" h={14} /><Sk w="75%" h={12} /></span></li>)}
@@ -48,7 +48,7 @@ export function HistorySheet({ projectId, pipelineId, busy, onRestore, onClose }
         ) : q.isError ? (
           <p className="pl-insp__err"><Icon name="alert" size={16} />{q.error.message}</p>
         ) : !versions.length ? (
-          <p className="pl-hist__empty">No saves yet. Each time you press Save, the pipeline lands here.</p>
+          <p className="pl-hist__empty">No saves yet. Each time you press Save, the recipe lands here.</p>
         ) : (
           <ol className="pl-hist__list">
             {versions.map((v) => (

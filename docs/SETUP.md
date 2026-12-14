@@ -7,9 +7,7 @@ Postline runs in your own Cloudflare account. At single-user size it fits in Clo
 - A **Cloudflare account** (free). Login uses Cloudflare Zero Trust's free plan, which asks for a card on file but doesn't charge at one user.
 - **Node 22** and **git** on your computer.
 - A **scheduler** account: Buffer (free plan works) or Postiz (hosted or self-hosted), with an API key. You can add it later; until then approved posts wait in Postline.
-- **Claude**, one of:
-  - an Anthropic API key (simplest), or
-  - a Claude plan with Claude Code, for claude.ai routines or the runner on your computer.
+- **Claude**: a Claude plan with Claude Code on your computer. Postline runs it through the runner (`runner/README.md`), on the plan you already pay for. Cloud routines or an Anthropic API key also work, from Settings > Scheduler and AI > Claude > Advanced.
 
 ## 1. Get the code
 
@@ -145,7 +143,7 @@ Locally there's no Access login: the dashboard sends `x-dev-actor: me`, and you 
 | --- | --- | --- |
 | Every page answers 401 or 403 | Access isn't set up, or `OWNER_EMAIL`, `ACCESS_AUD` or `ACCESS_TEAM_DOMAIN` don't match | Check step 5 and the secret, redeploy |
 | Deploy stops at "destructive migration" | A new migration deletes data | Read it; if it's fine, add its file name to `approved-destructive.txt` |
-| "Connect Claude" stays on Today | No engine set up | Settings > Scheduler and AI > Claude |
+| "Run Claude on your computer" stays on Home | No engine set up | Settings > Scheduler and AI > Claude, then start the runner |
 | Runs stay "requested" | Runner engine picked but the runner isn't running | Start the runner, or pick another engine |
 | Approved posts don't move | Sending is off, or the account isn't matched to a scheduler channel | Today says which; Settings > Scheduler and AI |
 | Images don't reach the scheduler, or Settings > Media says off | No `MEDIA` bucket bound, or `/media/*` isn't in the Bypass application | Store images and video (step 7) |

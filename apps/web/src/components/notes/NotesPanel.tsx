@@ -44,8 +44,8 @@ export function NotesPanel({ project, onEditPipeline }: { project: Project; onEd
       {!hasStep && (
         <p className="pl-nb__warn">
           <Icon name="alert" size={16} />
-          <span>Runs won't use your notes until the pipeline has a From your notes step.</span>
-          <Button onClick={onEditPipeline}>Open pipeline</Button>
+          <span>Runs won't use your ideas until a recipe has a From your notes step.</span>
+          <Button onClick={onEditPipeline}>Open recipes</Button>
         </p>
       )}
       <section className="pl-glasscard pl-nb__list" aria-labelledby="notes-h">

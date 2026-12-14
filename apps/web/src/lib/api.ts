@@ -1,8 +1,8 @@
-import type { MediaStopAt, MediaUsage, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage, CaptureKind, CaptureSource, EnrichStatus } from "@postline/shared";
+import type { MediaStopAt, MediaUsage, Parts, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage, CaptureKind, CaptureSource, EnrichStatus } from "@postline/shared";
 export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
-  workspace: { name: string; timeZone: string };
+  workspace: { name: string; timeZone: string; parts: Parts };
   completed: boolean;
   steps: { project: boolean; accounts: boolean; scheduler: boolean; ai: boolean };
   counts: { projects: number; accounts: number };
@@ -250,7 +250,7 @@ export const api = {
   runs: (project?: string) => request<{ runs: Run[] }>(`/api/runs${qs({ project })}`),
   run: (id: string) => request<{ run: Run; events: RunEvent[]; postCount: number; posts?: RunPost[] }>(`/api/runs/${id}`),
   setup: () => request<SetupState>("/api/setup"),
-  updateWorkspace: (body: { name?: string; timeZone?: string }) => request<{ workspace: { name: string; timeZone: string } }>("/api/workspace", { method: "PATCH", body: JSON.stringify(body) }),
+  updateWorkspace: (body: { name?: string; timeZone?: string; parts?: Partial<Parts> }) => request<{ workspace: { name: string; timeZone: string; parts: Parts } }>("/api/workspace", { method: "PATCH", body: JSON.stringify(body) }),
   completeSetup: () => request<{ completed: true }>("/api/setup/complete", { method: "POST" }),
   createProject: (body: { name: string; rules?: Partial<ProjectRules>; scoreThreshold?: number }) =>
     request<{ project: Project }>("/api/projects", { method: "POST", body: JSON.stringify(body) }),

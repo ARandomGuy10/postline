@@ -11,6 +11,7 @@ import { SearchSheet } from "../../screens/SearchSheet";
 import { AgentIsland } from "../AgentIsland";
 import { CaptureButton } from "../CaptureButton";
 import { visibleNav } from "../../lib/nav";
+import { useParts } from "../../lib/queries";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
 import { CaptureSheet } from "../capture/CaptureSheet";
 import "./Shell.css";
@@ -72,7 +73,8 @@ export function Shell({ children }: { children?: ReactNode }) {
       {label}
     </button>
   );
-  const items = visibleNav(() => true);
+  const parts = useParts();
+  const items = visibleNav((p) => p === "make" || parts[p]);
   // Phones: two tabs, the capture button, one more tab, then More with the rest and Settings.
   const more = items.slice(3);
   // Review is a focused session: the rail stays, the strip and phone tabs step aside for its own bars.
