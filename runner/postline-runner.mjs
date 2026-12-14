@@ -248,6 +248,68 @@ ${JSON.stringify(run.payload)}
   }
 }
 
+// Captured links (quick capture in the app, the share sheet, the Shortcut):
+// when no run is waiting, read one link with Claude Code on this computer and
+// tell Postline what it found (title, transcript, length, views vs usual).
+const ENRICH_MS = Number(env.POSTLINE_ENRICH_MINUTES ?? 10) * 60 * 1000;
+const ENRICH_TOOLSET = { tools: ["search", "read"], connectors: [], skills: [] };
+
+/** The last JSON object in Claude's answer, or null. */
+export function parseEnrichment(text) {
+  const s = String(text ?? "");
+  for (let end = s.lastIndexOf("}"); end > 0; end = s.lastIndexOf("}", end - 1)) {
+    for (let start = s.lastIndexOf("{", end); start >= 0; start = s.lastIndexOf("{", start - 1)) {
+      try {
+        const v = JSON.parse(s.slice(start, end + 1));
+        if (v && typeof v === "object" && !Array.isArray(v)) return v;
+      } catch {
+        // keep looking further left
+      }
+    }
+  }
+  return null;
+}
+
+/** Keeps only the fields Postline takes, with the right types (Postline checks again). */
+export function cleanEnrichment(v) {
+  const out = {};
+  const str = (k, n) => typeof v?.[k] === "string" && v[k].trim() && (out[k] = clip(redact(v[k]).trim(), n));
+  const num = (k, int) => Number.isFinite(v?.[k]) && v[k] >= 0 && (out[k] = int ? Math.round(v[k]) : v[k]);
+  str("title", 300); str("author", 200); str("platform", 40); str("summary", 1500); str("transcript", 12000); str("hook", 300); str("error", 500);
+  num("lengthSeconds"); num("views", true); num("usualViews", true);
+  return out;
+}
+
+async function enrich(note) {
+  const cwd = await mkdtemp(join(tmpdir(), "postline-link-"));
+  try {
+    await installGuard(cwd, ENRICH_TOOLSET);
+    const template = await readFile(join(here, "..", "routines", "enrich-link.md"), "utf8");
+    const prompt = template.replace("{{URL}}", note.url).replace("{{TEXT}}", note.body || "(nothing)");
+    const answer = await new Promise((resolve) => {
+      const child = spawn(CLAUDE, claudeArgs(prompt, ENRICH_TOOLSET), { cwd, env: { ...env, POSTLINE_API: API }, stdio: ["ignore", "pipe", "ignore"] });
+      let result = "";
+      createInterface({ input: child.stdout }).on("line", (line) => {
+        try {
+          const msg = JSON.parse(line);
+          if (msg.type === "result") result = msg.result ?? "";
+        } catch {
+          // not a JSON line
+        }
+      });
+      const timer = setTimeout(() => child.kill("SIGTERM"), ENRICH_MS);
+      child.on("close", () => { clearTimeout(timer); resolve(result); });
+    });
+    const found = cleanEnrichment(parseEnrichment(answer));
+    const failed = !!found.error || Object.keys(found).length === 0;
+    if (failed && !found.error) found.error = "Claude couldn't read this link";
+    await api("PUT", `/agent/notes/${note.id}/enrichment`, { status: failed ? "failed" : "done", enrichment: found });
+    log(`Link ${note.url}: ${failed ? `couldn't read it (${found.error})` : "read"}`);
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
 // What Claude Code has on this computer, so the step picker in Studio can offer it.
 const INVENTORY_MS = 60 * 60 * 1000;
 const okName = (n) => /^[\w .:@/+-]{1,80}$/.test(n);
@@ -342,6 +404,14 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
         await work(run).catch(async (err) => {
           log(`Run ${run.id}: ${err.message}`);
           await api("PATCH", `/agent/runs/${run.id}`, { status: "failed", error: err.message }).catch(() => {});
+        });
+        continue;
+      }
+      const { note } = await api("POST", "/agent/notes/enrich/claim");
+      if (note) {
+        await enrich(note).catch(async (err) => {
+          log(`Link ${note.url}: ${err.message}`);
+          await api("PUT", `/agent/notes/${note.id}/enrichment`, { status: "failed", enrichment: { error: clip(err.message, 500) } }).catch(() => {});
         });
         continue;
       }

@@ -25,6 +25,7 @@ import { initAppearance } from "./lib/theme";
 import { Setup } from "./screens/Setup";
 import { Connect } from "./screens/Connect";
 import { SetupGate } from "./components/SetupGate";
+import { CaptureRedirect } from "./components/capture/CaptureRedirect";
 
 document.title = APP_NAME;
 initAppearance();
@@ -55,6 +56,8 @@ const router = createBrowserRouter([
       ...MOVED.map((section) => ({ path: section, element: <Moved section={section} /> })),
     ],
   },
+  // The Android share sheet (manifest share_target) and the "Catch an idea" app shortcut land here.
+  { path: "/capture", element: <CaptureRedirect /> },
   { path: "/setup", element: <Setup /> },
   { path: "/connect/:id", element: <Connect /> },
   { path: "*", element: <Navigate to="/p/all/home" replace /> },

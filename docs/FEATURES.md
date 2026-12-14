@@ -10,7 +10,7 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 
 1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
 2. [Getting started](#getting-started): welcome and setup
-3. [Every day](#every-day): the tabs, Home, Review, Ideas, Library, Plan, the post drawer, search
+3. [Every day](#every-day): the tabs, quick capture, Home, Review, Ideas, Library, Plan, the post drawer, search
 4. [Making Claude work your way](#making-claude-work-your-way): Make, recipes, slop check, step tools, skills, runs
 5. [Where posts go](#where-posts-go): images and video, the scheduler outbox, unschedule and results
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
@@ -75,6 +75,27 @@ The rail follows the creator journey, and every part except Make is optional (sw
 | **Learn** | How posts did and what the writer learned | Results |
 
 The round **+** under the project switcher (in the middle of the tab bar on a phone) catches an idea from anywhere. Project settings moved to **Settings > Project**. The API and MCP tools still say "pipeline" where the app says "recipe", and "notes" where it says "ideas". Old links (`/today`, `/board`, `/calendar`, `/studio`, `/results`) still work and land on the new tab.
+
+### Quick capture
+
+**Where:** press `N` on any screen (or tap the round **+**, or open `/capture`). On Android, **Share > Postline**; on iPhone, **Share > Send to Postline** (a Shortcut, set up once: [SETUP.md](SETUP.md#capture-from-your-phone)). Your own agent can capture too (`capture_idea` over MCP).
+
+**What it does:** catches an idea in a few seconds, before it's gone. Type it, **hold to talk** (your browser turns speech into words; no audio is kept or sent), paste a link to a reel or video you want to learn from, or add a photo. It lands in **Ideas** for the project you pick, and the next run can build a post on it.
+
+**Links get read for you.** A link is saved straight away. Later, the runner on your computer reads it with your own Claude plan, never a paid API key: title, author, length, what's said in it, its first line, and its views against that account's usual (like **4.3x usual**). Runs get all of it with the idea. If the runner isn't on, the link waits.
+
+**Photos** are shrunk on your device to a small JPEG (about 150 KB) and kept in the database, so they need no R2 storage and cost nothing.
+
+**How to use it:**
+- `N`, write or hold the mic, **Save idea** (or Cmd/Ctrl+Enter). Undo is in the toast.
+- With more than one project, tap the project at the top of the sheet; it starts on the one you're in.
+- On a phone the sheet comes up from the bottom, with a big **Hold to talk** button.
+
+![Quick capture](screens/capture-sheet.jpg)
+
+![Ideas with a read link and a photo](screens/capture-ideas.jpg)
+
+![Hold to talk on a phone](screens/capture-phone.jpg)
 
 ### Home
 
@@ -250,6 +271,7 @@ The step inspector shows shared project settings read-only, as a list: each them
 - New pipelines start with the From your notes step. For an older pipeline, the Notes tab says so and links to the pipeline; add the step from the library (Research group).
 - The post drawer shows **Built on your notes** for drafts made from notes.
 - From your own Claude over MCP: "add a note to Postline: shipped X today, the tricky part was Y" (`add_note`).
+- Ideas you catch with [Quick capture](#quick-capture) land here too, with their photo, and a link shows what your computer read from it.
 
 ![Ideas](screens/ideas.jpg)
 
@@ -435,7 +457,7 @@ The **Workspace** card above the list holds the workspace name and its **time zo
 
 ### Keyboard
 
-Press `?` (or the keyboard icon) for the list. `G` goes to Home from anywhere.
+Press `?` (or the keyboard icon) for the list. `N` catches an idea and `G` goes to Home, from anywhere.
 
 ![Shortcuts](screens/shortcuts.jpg)
 

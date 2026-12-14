@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline, CAPTURE_KINDS, CAPTURE_SOURCES, CAPTURE_PHOTO_MAX_CHARS, firstUrl } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { aiEngineOf } from "../lib/config";
@@ -11,7 +11,7 @@ import { createPost, editPost, getPost, listPosts, postDetail, transition } from
 import { checksFor } from "../lib/post-checks";
 import { accountInProject, accountPlatform, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
 import { getPipelineVersion, listPipelineVersions, savePipelinesWithHistory } from "../db/pipeline-history";
-import { addNote, deleteNote, getNote, listNotes, notesForPost, updateNote } from "../db/notes";
+import { addNote, deleteNote, getNote, listNotes, notePhoto, notesForPost, updateNote } from "../db/notes";
 import { addSkill, countSkills, deleteSkill, getSkill, listSkills, skillLookup, updateSkill } from "../db/skills";
 import { fetchSkillText } from "../lib/skill-import";
 import { activeRunOf, countRunPosts, getRun, listRunEvents, listRunPosts, listRuns, startRun } from "../db/runs";
@@ -461,7 +461,51 @@ api.post("/notes", async (c) => {
   const body = parse(z.object({ project: z.string().min(1), body: plainText(2000).pipe(z.string().min(1, "Write something first")), url: noteUrl }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, body.project);
-  return c.json({ note: await addNote(c.env.DB, ws, project.id, body.body, body.url ?? null) }, 201);
+  return c.json({ note: await addNote(c.env.DB, ws, project.id, { body: body.body, url: body.url ?? null, source: viaOf(c) ? "agent" : "app" }) }, 201);
+});
+
+// Quick capture: one idea from the capture sheet, the Android share sheet, the
+// iPhone Shortcut or an agent. Text, spoken words (the browser turned speech into
+// text; no audio is sent), a link, or a small photo. It lands in the notes, so
+// runs build on it. A link is saved now and read later by the runner on the
+// owner's computer. With no project, it goes to the first project.
+const capturePhoto = z
+  .string()
+  .max(CAPTURE_PHOTO_MAX_CHARS, "That photo is too big. Pick a smaller one")
+  .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "A photo must be a JPEG, PNG or WebP data URL");
+const captureBody = z.object({
+  project: z.string().max(80).optional(),
+  text: plainText(2000).optional(),
+  url: z.string().max(2000).optional(),
+  photo: capturePhoto.optional(),
+  kind: z.enum(CAPTURE_KINDS).optional(),
+  source: z.enum(CAPTURE_SOURCES).optional(),
+});
+
+api.post("/capture", async (c) => {
+  const b = parse(captureBody, await c.req.json().catch(() => ({})));
+  const ws = c.get("workspaceId");
+  // Shared text often carries the link (Android, Shortcuts); pull it out so the runner can read it.
+  const rawUrl = b.url?.trim() || firstUrl(b.text);
+  const url = rawUrl ? parse(z.url({ protocol: /^https?$/ }).max(2000), rawUrl) : null;
+  let text = (b.text ?? "").trim();
+  if (url && !b.url && text) text = text.replace(rawUrl!, "").replace(/[ \t]{2,}/g, " ").trim();
+  if (!text && !url && !b.photo) throw new ApiError(400, "invalid_input", "Write, say, paste a link or add a photo first");
+  const project = b.project ? await projectBy(c.env.DB, ws, b.project) : (await listProjects(c.env.DB, ws))[0];
+  if (!project) throw new ApiError(400, "no_project", "Add a project first, then capture ideas into it");
+  // Agents say they are agents; an agent token can't pass itself off as the app.
+  const source = viaOf(c) ? (b.source === "shortcut" ? "shortcut" : "agent") : (b.source ?? "app");
+  const note = await addNote(c.env.DB, ws, project.id, { body: text, url, photo: b.photo ?? null, kind: b.kind, source });
+  return c.json({ note, project: { id: project.id, slug: project.slug, name: project.name } }, 201);
+});
+
+api.get("/notes/:id/photo", async (c) => {
+  const data = await notePhoto(c.env.DB, c.get("workspaceId"), c.req.param("id"));
+  const m = data?.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+  if (!m) throw notFound("Photo");
+  const bytes = Uint8Array.from(atob(m[2]!), (ch) => ch.charCodeAt(0));
+  // A note's photo never changes, so the browser may keep it.
+  return c.body(bytes, 200, { "Content-Type": m[1]!, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
 });
 
 api.patch("/notes/:id", async (c) => {

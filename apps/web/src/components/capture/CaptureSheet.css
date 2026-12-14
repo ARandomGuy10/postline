@@ -1,0 +1,26 @@
+.pl-cap { display: grid; gap: var(--space-3); }
+.pl-cap__projects { display: flex; gap: var(--space-1); flex-wrap: wrap; }
+.pl-cap__text { min-height: 112px; font-size: var(--text-md, 1rem); }
+.pl-cap__link { display: flex; gap: var(--space-2); align-items: center; color: var(--text-sub); }
+.pl-cap__link .pl-input { flex: 1; min-width: 0; }
+.pl-cap__photo { position: relative; margin: 0; justify-self: start; }
+.pl-cap__photo img { display: block; max-width: 100%; max-height: 180px; border-radius: var(--radius-control, 10px); }
+.pl-cap__photo .pl-iconbtn { position: absolute; top: var(--space-1); right: var(--space-1); background: var(--pop-tint, var(--surface)); }
+.pl-cap__tools { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.pl-cap__hint { color: var(--text-sub); font-size: var(--text-sm); }
+
+/* Hold to talk: no text selection or callout while the finger is down, and a
+   soft ring while listening so it is clear the mic is on. */
+.pl-cap__talk { touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transition: transform var(--dur-fast) var(--ease-out); }
+.pl-cap__talk:active { transform: scale(0.97); }
+.pl-cap__talk[data-listening] { box-shadow: 0 0 0 2px var(--accent); color: var(--text); }
+@media (prefers-reduced-motion: no-preference) {
+  .pl-cap__talk[data-listening] { animation: pl-cap-listen 1.4s ease-in-out infinite; }
+}
+@keyframes pl-cap-listen { 50% { box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 35%, transparent); } }
+@media (max-width: 640px) {
+  .pl-cap__tools .pl-btn { flex: 1 1 0; }
+  .pl-cap__tools .pl-cap__talk { flex: 1 1 100%; min-height: 52px; }
+}
+/* No keyboard on a phone, so no shortcut hint. */
+@media (pointer: coarse) { .pl-cap__save .pl-kbd { display: none; } }

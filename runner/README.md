@@ -64,3 +64,7 @@ Save as `~/Library/LaunchAgents/app.postline.runner.plist`, change the two paths
   <key>StandardErrorPath</key><string>/tmp/postline-runner.log</string>
 </dict></plist>
 ```
+
+## Reading captured links
+
+When no run is waiting, the runner also reads links you captured (the capture button, the Android share sheet, the iPhone Shortcut, or an agent's `capture_idea`). For each link it starts Claude Code on your plan with `routines/enrich-link.md`, which finds the title, author, length, transcript, the first line (hook), the views and the account's usual views, and sends them back to Postline. Ideas then shows "3.2x usual" next to the link, and runs get the transcript with the idea. One link at a time, at most 10 minutes each (`POSTLINE_ENRICH_MINUTES`). Install `yt-dlp` (`brew install yt-dlp`) for transcripts and view counts from Instagram, TikTok and YouTube; without it Claude reads what the page shows. Nothing is posted and nothing logs in.

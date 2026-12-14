@@ -10,7 +10,7 @@ export function useProject() {
 }
 
 /** Open overlays live in the URL so Back closes them: ?post=<id>, ?run=1, ?keys=1. */
-export function useOverlayParam(name: "post" | "run" | "runlog" | "keys" | "find") {
+export function useOverlayParam(name: "post" | "run" | "runlog" | "keys" | "find" | "capture") {
   const [params, setParams] = useSearchParams();
   const value = params.get(name);
   const set = (v: string | null) =>

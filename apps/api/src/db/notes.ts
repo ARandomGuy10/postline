@@ -1,4 +1,4 @@
-import { ulid } from "@postline/shared";
+import { ENRICH_RETRY_MINUTES, ulid, type CaptureKind, type CaptureSource, type EnrichStatus } from "@postline/shared";
 
 // The owner's notes (migration 0010): raw material for posts. A note is "new"
 // until a draft uses it, then "used"; archiving hides it from runs.
@@ -12,11 +12,18 @@ export interface NoteRow {
   used_at: string | null;
   used_post_id: string | null;
   archived_at: string | null;
+  kind: CaptureKind;
+  source: CaptureSource;
+  /** 1 when the note has a photo; the photo itself is read with notePhoto(). */
+  has_photo: number;
+  enrich_status: EnrichStatus | null;
+  enrich_json: string | null;
+  enriched_at: string | null;
 }
 
 export type NoteStatus = "new" | "used" | "archived" | "all";
 
-const COLS = "id, project_id, body, url, created_at, used_at, used_post_id, archived_at";
+const COLS = "id, project_id, body, url, created_at, used_at, used_post_id, archived_at, kind, source, (photo IS NOT NULL) AS has_photo, enrich_status, enrich_json, enriched_at";
 const WHERE: Record<NoteStatus, string> = {
   new: "AND used_at IS NULL AND archived_at IS NULL",
   used: "AND used_at IS NOT NULL AND archived_at IS NULL",
@@ -24,13 +31,63 @@ const WHERE: Record<NoteStatus, string> = {
   all: "",
 };
 
-export async function addNote(db: D1Database, ws: string, projectId: string, body: string, url: string | null): Promise<NoteRow> {
-  const row: NoteRow = { id: ulid(), project_id: projectId, body, url, created_at: new Date().toISOString(), used_at: null, used_post_id: null, archived_at: null };
+export interface NewNote {
+  body: string;
+  url: string | null;
+  kind?: CaptureKind;
+  source?: CaptureSource;
+  /** A small JPEG data URL (capture.ts limits). */
+  photo?: string | null;
+}
+
+export async function addNote(db: D1Database, ws: string, projectId: string, n: NewNote): Promise<NoteRow> {
+  const kind = n.kind ?? (n.photo ? "photo" : n.url && !n.body ? "link" : "text");
+  // A link waits for the runner on the owner's computer to read it.
+  const enrich: EnrichStatus | null = n.url ? "queued" : null;
+  const row: NoteRow = {
+    id: ulid(), project_id: projectId, body: n.body, url: n.url, created_at: new Date().toISOString(), used_at: null, used_post_id: null, archived_at: null,
+    kind, source: n.source ?? "app", has_photo: n.photo ? 1 : 0, enrich_status: enrich, enrich_json: null, enriched_at: null,
+  };
   await db
-    .prepare("INSERT INTO notes (id, workspace_id, project_id, body, url, created_at) VALUES (?, ?, ?, ?, ?, ?)")
-    .bind(row.id, ws, projectId, body, url, row.created_at)
+    .prepare("INSERT INTO notes (id, workspace_id, project_id, body, url, created_at, kind, source, photo, enrich_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)")
+    .bind(row.id, ws, projectId, n.body, n.url, row.created_at, kind, row.source, n.photo ?? null, enrich)
     .run();
   return row;
+}
+
+/** The note's photo as a data URL, or null. */
+export async function notePhoto(db: D1Database, ws: string, id: string): Promise<string | null> {
+  const r = await db.prepare("SELECT photo FROM notes WHERE workspace_id = ? AND id = ?").bind(ws, id).first<{ photo: string | null }>();
+  return r?.photo ?? null;
+}
+
+/**
+ * Hands the runner the oldest captured link nobody has read yet (or one a
+ * runner took but never reported within ENRICH_RETRY_MINUTES). One at a time,
+ * and the UPDATE's WHERE makes sure two runners can't take the same one.
+ */
+export async function claimEnrichment(db: D1Database, ws: string, now = new Date()): Promise<Pick<NoteRow, "id" | "project_id" | "body" | "url"> | null> {
+  const stale = new Date(now.getTime() - ENRICH_RETRY_MINUTES * 60_000).toISOString();
+  const pending = "(enrich_status = 'queued' OR (enrich_status = 'working' AND enrich_claimed_at < ?))";
+  const next = await db
+    .prepare(`SELECT id, project_id, body, url FROM notes WHERE workspace_id = ? AND url IS NOT NULL AND archived_at IS NULL AND ${pending} ORDER BY created_at LIMIT 1`)
+    .bind(ws, stale)
+    .first<Pick<NoteRow, "id" | "project_id" | "body" | "url">>();
+  if (!next) return null;
+  const res = await db
+    .prepare(`UPDATE notes SET enrich_status = 'working', enrich_claimed_at = ? WHERE workspace_id = ? AND id = ? AND ${pending}`)
+    .bind(now.toISOString(), ws, next.id, stale)
+    .run();
+  return res.meta.changes > 0 ? next : null;
+}
+
+/** The runner's report on a link. A failed read keeps the note; the link is still there. */
+export async function saveEnrichment(db: D1Database, ws: string, id: string, status: "done" | "failed", json: string): Promise<boolean> {
+  const res = await db
+    .prepare("UPDATE notes SET enrich_status = ?, enrich_json = ?, enriched_at = ? WHERE workspace_id = ? AND id = ? AND url IS NOT NULL")
+    .bind(status, json, new Date().toISOString(), ws, id)
+    .run();
+  return res.meta.changes > 0;
 }
 
 export async function listNotes(
@@ -54,12 +111,23 @@ export async function listNotes(
 }
 
 /** Notes a run should build on: unused, not archived, newest first. */
-export async function freshNotes(db: D1Database, ws: string, projectId: string, limit = 30): Promise<Pick<NoteRow, "id" | "body" | "url" | "created_at">[]> {
+export async function freshNotes(
+  db: D1Database,
+  ws: string,
+  projectId: string,
+  limit = 30,
+): Promise<(Pick<NoteRow, "id" | "body" | "url" | "created_at" | "kind"> & { link?: Record<string, unknown> })[]> {
   const { results } = await db
-    .prepare(`SELECT id, body, url, created_at FROM notes WHERE workspace_id = ? AND project_id = ? ${WHERE.new} ORDER BY created_at DESC LIMIT ?`)
+    .prepare(`SELECT id, body, url, created_at, kind, enrich_json FROM notes WHERE workspace_id = ? AND project_id = ? ${WHERE.new} ORDER BY created_at DESC LIMIT ?`)
     .bind(ws, projectId, limit)
-    .all<Pick<NoteRow, "id" | "body" | "url" | "created_at">>();
-  return results;
+    .all<Pick<NoteRow, "id" | "body" | "url" | "created_at" | "kind" | "enrich_json">>();
+  // What the runner read from a captured link (title, summary, transcript, views) goes along, so a draft can build on it.
+  return results.map(({ enrich_json, ...n }) => {
+    const link = enrich_json ? (JSON.parse(enrich_json) as Record<string, unknown>) : undefined;
+    if (!link || link.error) return n;
+    if (typeof link.transcript === "string" && link.transcript.length > 2000) link.transcript = `${link.transcript.slice(0, 2000)}…`;
+    return { ...n, link };
+  });
 }
 
 export async function getNote(db: D1Database, ws: string, id: string): Promise<NoteRow | null> {

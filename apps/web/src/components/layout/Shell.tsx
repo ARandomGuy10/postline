@@ -13,6 +13,7 @@ import { CaptureButton } from "../CaptureButton";
 import { visibleNav } from "../../lib/nav";
 import { useParts } from "../../lib/queries";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
+import { CaptureSheet } from "../capture/CaptureSheet";
 import "./Shell.css";
 
 
@@ -134,6 +135,7 @@ export function Overlays() {
       <RunLog />
       <SearchSheet />
       <ShortcutsSheet />
+      <CaptureSheet />
     </>
   );
 }
