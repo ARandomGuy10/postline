@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import type { Stage } from "@postline/shared";
-import { api, type Post } from "./api";
+import { DEFAULT_PARTS, type Parts, type Stage } from "@postline/shared";
+import { api, type Post, type SetupState } from "./api";
 
 export const keys = {
   projects: ["projects"] as const,
@@ -162,6 +162,25 @@ export function useDeletePipeline() {
 }
 
 export const useSetup = () => useQuery({ queryKey: ["setup"], queryFn: api.setup, staleTime: 60_000 });
+/** Which parts of the journey have a tab. Everything is on until the setup answer loads. */
+export function useParts(): Parts {
+  return useSetup().data?.workspace.parts ?? DEFAULT_PARTS;
+}
+/** Switch one part on or off, showing the change at once and rolling back if the save fails. */
+export function useSetPart() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (patch: Partial<Parts>) => api.updateWorkspace({ parts: patch }),
+    onMutate: async (patch) => {
+      await qc.cancelQueries({ queryKey: ["setup"] });
+      const before = qc.getQueryData<SetupState>(["setup"]);
+      if (before) qc.setQueryData<SetupState>(["setup"], { ...before, workspace: { ...before.workspace, parts: { ...before.workspace.parts, ...patch } } });
+      return { before };
+    },
+    onError: (_e, _v, ctx) => { if (ctx?.before) qc.setQueryData(["setup"], ctx.before); },
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["setup"] }),
+  });
+}
 /** Built-in and the owner's skills, for the step Skills picker. */
 export const useSkills = () => useQuery({ queryKey: ["skills"], queryFn: api.skills, select: (d) => d.skills, staleTime: 60_000 });
 export function useAddSkill() {

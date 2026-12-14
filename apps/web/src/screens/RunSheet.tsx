@@ -36,7 +36,7 @@ export function RunSheet() {
           else if (!run.session_url && run.status === "requested") toast("Queued for your computer");
           else toast("Research started", run.session_url ? { action: { label: "Watch", onClick: () => window.open(run.session_url!, "_blank", "noopener") } } : {});
         },
-        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? `${pipeline?.name ?? "This pipeline"} is already running` : e.message, { error: true }),
+        onError: (e) => toast(e instanceof ApiError && e.code === "run_active" ? `${pipeline?.name ?? "This recipe"} is already running` : e.message, { error: true }),
       },
     );
 
@@ -54,8 +54,8 @@ export function RunSheet() {
           </Field>
         )}
         {pipelines.length > 1 && pipeline && (
-          <Field label="Pipeline" htmlFor="run-pipeline">
-            <Select id="run-pipeline" label="Pipeline" value={pipeline.id} onChange={(v) => { setPipelineId(v); setCount(null); setFocus(null); }} options={pipelines.map((p) => ({ value: p.id, label: p.name }))} />
+          <Field label="Recipe" htmlFor="run-pipeline">
+            <Select id="run-pipeline" label="Recipe" value={pipeline.id} onChange={(v) => { setPipelineId(v); setCount(null); setFocus(null); }} options={pipelines.map((p) => ({ value: p.id, label: p.name }))} />
           </Field>
         )}
         <Field label="Ideas">

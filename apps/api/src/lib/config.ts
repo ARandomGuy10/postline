@@ -39,6 +39,8 @@ export const K = {
   mediaStopAt: "media.stopAt",
   /** The workspace's time zone (IANA name): pipeline schedules, Today and the calendar use it. */
   timeZone: "workspace.timeZone",
+  /** Which parts of the journey have a tab (JSON, Parts). All on when absent. */
+  parts: "workspace.parts",
 } as const;
 
 /** Buffer's free plan holds 10 scheduled posts per channel (support.buffer.com, "How many posts can I schedule in advance?"). */
@@ -139,7 +141,7 @@ export async function getSecret(env: Env, ws: string, key: string): Promise<stri
   return stored === null ? null : decryptSetting(env, ws, key, stored);
 }
 
-export { putSetting, deleteSetting };
+export { getSetting, putSetting, deleteSetting };
 
 function envRoutine(env: Env, kind: RoutineKind): { id?: string; token?: string } {
   const map = {

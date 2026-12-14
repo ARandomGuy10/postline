@@ -27,7 +27,7 @@ export function PipelineSwitcher({ project, value, onPick }: { project: Project;
   const full = project.pipelines.length >= PIPELINES_MAX;
   return (
     <>
-      <div className="pl-psw" role="tablist" aria-label="Pipelines in this project">
+      <div className="pl-psw" role="tablist" aria-label="Recipes in this project">
         {project.pipelines.map((p) => {
           const problems = pipelineProblems(p, project.rules);
           const next = p.schedule.enabled ? nextRun(p, new Date(), displayTz()) : null;
@@ -42,9 +42,9 @@ export function PipelineSwitcher({ project, value, onPick }: { project: Project;
             </button>
           );
         })}
-        <button type="button" className="pl-psw__add" disabled={full} title={full ? `A project can have ${PIPELINES_MAX} pipelines` : undefined} onClick={() => setAdding(true)}>
+        <button type="button" className="pl-psw__add" disabled={full} title={full ? `A project can have ${PIPELINES_MAX} recipes` : undefined} onClick={() => setAdding(true)}>
           <Icon name="plus" size={16} />
-          New pipeline
+          New recipe
         </button>
       </div>
       {adding && <NewPipelineSheet project={project} from={value} onClose={() => setAdding(false)} onCreated={(id) => { setAdding(false); onPick(id); }} />}
@@ -77,8 +77,8 @@ export function NewPipelineSheet({ project, from, onClose, onCreated, copy }: { 
     <Sheet
       open
       onClose={onClose}
-      title={copy ? "Duplicate pipeline" : "New pipeline"}
-      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!name.trim() || create.isPending} onClick={submit}>{create.isPending ? "Adding" : copy ? "Duplicate" : "Create pipeline"}</Button></>}
+      title={copy ? "Duplicate recipe" : "New recipe"}
+      footer={<><Button variant="ghost" onClick={onClose}>Cancel</Button><Button variant="primary" disabled={!name.trim() || create.isPending} onClick={submit}>{create.isPending ? "Adding" : copy ? "Duplicate" : "Create recipe"}</Button></>}
     >
       <div className="pl-psw__form">
         <Field label="Name" htmlFor="np-name">
@@ -92,7 +92,7 @@ export function NewPipelineSheet({ project, from, onClose, onCreated, copy }: { 
               onChange={setStart}
               options={[
                 { value: "empty", label: "Empty", detail: "Only Your review and Schedule. You add each step, in your own words if you like" },
-                { value: "copy", label: "A copy", detail: "Same steps and skills as one of this project's pipelines, schedule off" },
+                { value: "copy", label: "A copy", detail: "Same steps and skills as one of this project's recipes, schedule off" },
                 { value: "template", label: "A template", detail: TEMPLATES.map((t) => t.name).join(", ") },
               ]}
             />
@@ -108,7 +108,7 @@ export function NewPipelineSheet({ project, from, onClose, onCreated, copy }: { 
             <Select id="np-tmpl" label="Template" value={template} onChange={setTemplate} options={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))} />
           </Field>
         )}
-        <p className="pl-psw__note">Voice, themes, accounts, guardrails and your score bar come from project settings and are shared. A pipeline holds its own steps and when it starts.</p>
+        <p className="pl-psw__note">Voice, themes, accounts, guardrails and your score bar come from project settings and are shared. A recipe holds its own steps and when it starts.</p>
       </div>
     </Sheet>
   );

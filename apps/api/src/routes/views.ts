@@ -128,14 +128,14 @@ views.get("/today", async (c) => {
       if (settings && askedSettings) continue;
       askedSettings ||= settings;
       needs.push({
-        kind: "pipeline_not_ready", title: pipelines.length > 1 && !settings ? `${p.name}: ${pl.name} isn't ready` : `${p.name}'s pipeline isn't ready`, detail: problem.message,
+        kind: "pipeline_not_ready", title: pipelines.length > 1 && !settings ? `${p.name}: ${pl.name} isn't ready` : `${p.name}'s recipe isn't ready`, detail: problem.message,
         href: `/p/${p.slug}/${settings ? "settings?tab=project" : `make?tab=recipes&pipeline=${pl.id}`}`, action: settings ? "Add" : "Fix",
       });
     }
     if (notReady.length) continue;
     if (!ran.has(p.id) && aiReady(config)) {
       needs.push({
-        kind: "first_run", title: `Try ${p.name}'s pipeline`, detail: "A test run writes one draft, so you see what Claude makes before it runs for real",
+        kind: "first_run", title: `Try ${p.name}'s recipe`, detail: "A test run writes one draft, so you see what Claude makes before it runs for real",
         href: `/p/${p.slug}/make?tab=recipes`, action: "Open",
       });
     }
@@ -170,7 +170,7 @@ views.get("/today", async (c) => {
     needs.unshift({ kind: "setup_scheduler", title: "Connect your scheduler", detail: "Approved posts wait here until a scheduler can post them", href: "/p/all/settings#scheduler", action: "Connect" });
   }
   if (!aiReady(config)) {
-    needs.unshift({ kind: "setup_ai", title: "Connect Claude", detail: "Claude needs a key before it can research and draft posts", href: "/p/all/settings#ai", action: "Connect" });
+    needs.unshift({ kind: "setup_ai", title: "Run Claude on your computer", detail: "Claude researches and drafts on the Claude plan you already have, through the runner on your computer", href: "/p/all/settings#ai", action: "Set up" });
   }
 
   const t = totals!.results[0] as { scheduled: number | null; avg_review: number | null } | undefined;

@@ -62,7 +62,7 @@ export function MediaSection() {
           <FoldRow label="How the limit works">
             <ul className="pl-agents__rules">
               <li>Every upload and every read is counted before it reaches storage</li>
-              <li>At the limit, uploads are refused and pipelines keep the post without the file</li>
+              <li>At the limit, uploads are refused and recipes keep the post without the file</li>
               <li>Files on posted or archived posts are deleted after 30 days; your scheduler keeps its copy</li>
               <li>Counts reset on the 1st of each month (UTC)</li>
             </ul>

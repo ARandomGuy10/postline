@@ -83,7 +83,7 @@ export function ProjectSettings({ project, onArchived }: { project: Project; onA
           {tooLong && <p className="pl-ps__err">Keep each fact under {FACT_MAX} characters</p>}
         </Section>
 
-        <Section id="ps-guard" title="Guardrails" hint="Hard rules every draft is checked against, whatever the pipeline looks like.">
+        <Section id="ps-guard" title="Guardrails" hint="Hard rules every draft is checked against, whatever the recipe looks like.">
           <Field label="Never say">
             <TagInput label="Never say" value={r.banned} onChange={(banned) => set({ banned })} placeholder="Add a banned claim" />
           </Field>
