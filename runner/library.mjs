@@ -189,6 +189,8 @@ export function toItem(f, facts, said) {
   const folder = str(said?.folder, 60);
   if (folder) item.folder = folder;
   for (const k of ["durationS", "width", "height", "thumb", "transcript"]) if (facts[k] != null && facts[k] !== "") item[k] = facts[k];
+  // ffprobe gives a still photo one frame's length; a photo has none.
+  if (f.kind === "photo") delete item.durationS;
   if (facts.moments?.length) item.moments = facts.moments;
   return item;
 }

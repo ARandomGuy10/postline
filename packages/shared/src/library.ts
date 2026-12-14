@@ -39,7 +39,7 @@ export const libraryRootPathSchema = z
   .max(500)
   .regex(/^(~|\/|[A-Za-z]:[\\/])/, "Use a full path, like ~/Movies/Footage or /Volumes/Drive/Clips")
   .refine((p) => !/(^|[\\/])\.\.([\\/]|$)/.test(p), "Use the folder's own path, without ..")
-  .refine((p) => !/[\u0000-\u001f]/.test(p), "That path has characters a folder name can't have");
+  .refine((p) => ![...p].some((ch) => ch.charCodeAt(0) < 32), "That path has characters a folder name can't have");
 
 const tag = z.string().trim().toLowerCase().min(1).max(40).transform((t) => t.replace(/^#/, "").replace(/\s+/g, "-"));
 export const libraryTagsSchema = z.array(tag).max(LIBRARY_TAGS_MAX).transform((ts) => [...new Set(ts.filter(Boolean))]);

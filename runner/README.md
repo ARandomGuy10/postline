@@ -68,3 +68,12 @@ Save as `~/Library/LaunchAgents/app.postline.runner.plist`, change the two paths
 ## Reading captured links
 
 When no run is waiting, the runner also reads links you captured (the capture button, the Android share sheet, the iPhone Shortcut, or an agent's `capture_idea`). For each link it starts Claude Code on your plan with `routines/enrich-link.md`, which finds the title, author, length, transcript, the first line (hook), the views and the account's usual views, and sends them back to Postline. Ideas then shows "3.2x usual" next to the link, and runs get the transcript with the idea. One link at a time, at most 10 minutes each (`POSTLINE_ENRICH_MINUTES`). Install `yt-dlp` (`brew install yt-dlp`) for transcripts and view counts from Instagram, TikTok and YouTube; without it Claude reads what the page shows. Nothing is posted and nothing logs in.
+
+## Cataloguing your footage (Library)
+
+When no run and no link is waiting, the runner scans folders you added under **Library > Add a folder** (`runner/library.mjs`). For each new or changed photo or video it takes stills (three per video, at 15%, 50% and 85%) and a small thumbnail with ffmpeg, reads the length, size and the day it was taken with ffprobe, and transcribes speech with a local Whisper when one is installed (videos up to 10 minutes). Claude Code then looks at the stills on your plan with only file tools, in a temporary folder, and writes a name, a description, tags and a folder for each (`routines/describe-library.md`, 8 files per session). Postline gets that text, the timed lines and the thumbnail; the files and stills never leave this computer, and the stills are deleted after each batch.
+
+- Needs ffmpeg and ffprobe (`brew install ffmpeg`). Whisper is optional: `pip install openai-whisper`, or `POSTLINE_WHISPER=off`.
+- 24 files per batch (`POSTLINE_LIBRARY_BATCH`), newest first; runs and links get a turn between batches. A rescan describes only files whose path, size or modified time changed.
+- Skips hidden folders, `node_modules` and app libraries (`.photoslibrary`, `.fcpbundle`, `.lrlibrary`). For Apple Photos, export the clips you want to a normal folder first.
+- Exact copies (same size and length) are marked as duplicates of the first one.

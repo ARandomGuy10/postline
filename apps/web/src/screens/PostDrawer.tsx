@@ -148,6 +148,13 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
             </div>
           </FoldRow>
         )}
+        {!!data.clips?.length && (
+          <FoldRow label="Uses your footage" value={data.clips.length}>
+            <div className="pl-history">
+              {data.clips.map((c) => <p key={c.id}><Icon name={c.kind === "video" ? "film" : "image"} size={14} /> {c.name}</p>)}
+            </div>
+          </FoldRow>
+        )}
         <FoldRow label="Research" value={research.sources.length ? `${research.sources.length} sources` : "None"}>
           <div className="pl-history">
             {research.angle && <p>{research.angle}</p>}

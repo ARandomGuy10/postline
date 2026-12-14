@@ -69,7 +69,7 @@ The rail follows the creator journey, and every part except Make is optional (sw
 | --- | --- | --- |
 | **Home** | How long you're covered, what needs you, one button into Review | Today |
 | **Ideas** | Your own raw material: a line about something you did, saw or think | Studio > Notes |
-| **Library** | Your own photos and clips, catalogued on your computer (coming soon) | new |
+| **Library** | Your own photos and clips, catalogued on your computer; recipes search it | new |
 | **Make** | Recipes (what a run does, step by step) and Live (watch runs) | Studio > Pipelines and Live |
 | **Plan** | Calendar and Board, one tab with two views | Board, Calendar |
 | **Learn** | How posts did and what the writer learned | Results |
@@ -180,9 +180,19 @@ The post drawer has the same preview under **Preview** (folded), updating as you
 
 ### Library
 
-**Where:** the film icon. Empty for now: the runner on your computer will soon catalogue your own photos and clips there (files stay on your computer), so recipes can cut reels from your footage.
+**Where:** the film icon (switch it off under Settings > Workspace if you don't film anything).
 
-![Library](screens/library.jpg)
+A catalogue of your own photos and videos. Add a folder on your computer (like `~/Movies/Footage`); the runner there walks it, takes a few stills and a small picture of each file with ffmpeg, writes down what's said in a video when a local Whisper is installed, and has Claude on your own plan name, describe, tag and sort each one into a folder (Travel, Working, Talking head...). Postline stores only that text and a picture of about 20 KB per file. **The files never leave your computer**, nothing goes to R2, so years of footage cost nothing.
+
+- **Search by what's in it:** "golden hour beach" finds clips whose name, description, tags, folder or spoken words have every word. Filters for To look at, Approved and Never use, and one chip per folder.
+- **Open a clip** for its picture, length, day, resolution, description and tags, what's said in it with timestamps (kept for cutting reels later), the file's path on your computer, an exact duplicate if there is one, and the post that used it. **Approve for posts** is the one button; **...** has Never use (recipes skip it), Edit (name, description, tags, folder) and Take out of the library.
+- **Recipes use it:** runs see how many items and which folders you have, search with `GET /agent/library`, name the clips they picked in the draft's research notes and mark them **Used in a post** (the post drawer shows **Uses your footage**). Never-use clips are never offered.
+- **Folders on your computer** (folded at the bottom): scan state ("Describing on your computer, 120 to go", "Waiting for your computer: start the runner"), **Scan again** (only new or changed files are described) and Remove (takes the folder's catalogue out of Postline; the files stay).
+- Big folders are done in batches of 24 files, so runs and links get a turn in between.
+
+| Library | A clip | On a phone |
+| --- | --- | --- |
+| ![Library](screens/library.jpg) | ![A clip](screens/library-clip.jpg) | ![Library on a phone](screens/library-phone.jpg) |
 
 ---
 
