@@ -6,7 +6,7 @@ import "./RecipePicker.css";
 export const OUTPUT_ICON: Record<Output, IconName> = { post: "text", script: "script", clips: "film", reel: "clapper" };
 
 /** Short "coming later" lines for recipe cards. */
-export const SOON: Record<Need, string> = { library: "Needs your footage Library, coming later", cutting: "Needs reel cutting, coming later" };
+export const SOON: Record<Need, string> = { cutting: "Needs reel cutting, coming later" };
 
 /** "Makes scripts to film", for one-line summaries. */
 export const makesText = (o: Output) => `Makes ${OUTPUT_INFO[o].name.toLowerCase()}`;

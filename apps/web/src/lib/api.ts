@@ -16,6 +16,21 @@ export interface WorkspaceConfig {
   ai: { engine: AiEngine | null; model: string | null; hasKey: boolean; localSeen: string | null; offlineFallback: boolean; inventory: RunnerInventory | null; routines: Record<RoutineKind, { id: string; hasToken: boolean }> };
 }
 
+export interface LibraryItem {
+  id: string; root_id: string; path: string; kind: "video" | "photo"; name: string; description: string; tags: string[]; folder: string | null;
+  taken_at: string | null; duration_s: number | null; width: number | null; height: number | null; bytes: number | null;
+  status: "review" | "approved" | "never"; duplicate_of: string | null; used_at: string | null; used_post_id: string | null; created_at: string; updated_at: string; has_thumb: number;
+}
+export interface LibraryItemDetail extends LibraryItem { transcript: string | null; moments: { at: number; end?: number; text: string }[]; file: string; duplicate: { id: string; name: string } | null }
+export interface LibraryRoot { id: string; path: string; created_at: string; scan_status: "queued" | "working" | "done" | "failed"; scanned_at: string | null; scan_error: string | null; files_found: number; files_left: number; items: number }
+export interface LibraryOverview {
+  counts: { total: number; videos: number; photos: number; review: number; approved: number; never: number; used: number };
+  folders: { name: string; n: number }[];
+  roots: LibraryRoot[];
+  runner: { lastSeen: string | null; online: boolean };
+}
+export interface LibraryQuery { q?: string; status?: "review" | "approved" | "never" | "all"; kind?: "video" | "photo"; folder?: string; page: number; pageSize: number }
+
 export interface Note {
   id: string;
   project_id: string;
@@ -227,7 +242,7 @@ export const api = {
   accounts: (project?: string) => request<{ accounts: Account[] }>(`/api/accounts${qs({ project })}`),
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>
     request<{ posts: Post[]; total: number; page: number; pageSize: number }>(`/api/posts${qs(o)}`),
-  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; needsMedia?: boolean; notes?: Pick<Note, "id" | "body" | "url">[]; metrics?: MetricsCapture[] }>(`/api/posts/${id}`),
+  post: (id: string) => request<{ post: Post; events: PostEvent[]; media: Media[]; needsMedia?: boolean; notes?: Pick<Note, "id" | "body" | "url">[]; clips?: Pick<LibraryItem, "id" | "name" | "kind">[]; metrics?: MetricsCapture[] }>(`/api/posts/${id}`),
   learnings: (project?: string) => request<{ learnings: Learning[] }>(`/api/learnings?project=${encodeURIComponent(project ?? "all")}`),
   metrics: (o: { project?: string; from?: string; to?: string }) =>
     request<MetricsReport>(`/api/metrics?${new URLSearchParams(Object.entries(o).filter(([, v]) => v) as [string, string][]).toString()}`),
@@ -239,6 +254,22 @@ export const api = {
   capture: (body: CaptureInput) => request<{ note: Note; project: { id: string; slug: string; name: string } }>("/api/capture", { method: "POST", body: JSON.stringify(body) }),
   notePhotoUrl: (id: string) => `/api/notes/${id}/photo`,
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: "DELETE" }),
+  library: (o: LibraryQuery) => {
+    const p = new URLSearchParams({ page: String(o.page), pageSize: String(o.pageSize), status: o.status ?? "all" });
+    if (o.q) p.set("q", o.q);
+    if (o.kind) p.set("kind", o.kind);
+    if (o.folder) p.set("folder", o.folder);
+    return request<{ items: LibraryItem[]; total: number }>(`/api/library?${p}`);
+  },
+  libraryOverview: () => request<LibraryOverview>("/api/library/overview"),
+  libraryItem: (id: string) => request<{ item: LibraryItemDetail }>(`/api/library/${id}`),
+  libraryThumbUrl: (id: string) => `/api/library/${id}/thumb`,
+  updateLibraryItem: (id: string, body: { status?: LibraryItem["status"]; name?: string; description?: string; tags?: string[]; folder?: string | null }) =>
+    request<{ item: LibraryItemDetail }>(`/api/library/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  deleteLibraryItem: (id: string) => request<{ ok: true }>(`/api/library/${id}`, { method: "DELETE" }),
+  addLibraryRoot: (path: string) => request<{ root: LibraryRoot }>("/api/library/roots", { method: "POST", body: JSON.stringify({ path }) }),
+  scanLibraryRoot: (id: string) => request<{ root: LibraryRoot }>(`/api/library/roots/${id}/scan`, { method: "POST" }),
+  removeLibraryRoot: (id: string) => request<{ ok: true }>(`/api/library/roots/${id}`, { method: "DELETE" }),
   skills: () => request<{ skills: SkillItem[] }>("/api/skills"),
   addSkill: (body: SkillSource) => request<{ skill: SkillItem }>("/api/skills", { method: "POST", body: JSON.stringify(body) }),
   deleteSkill: (id: string) => request<{ ok: true }>(`/api/skills/${id}`, { method: "DELETE" }),

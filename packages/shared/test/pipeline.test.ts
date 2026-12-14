@@ -85,11 +85,12 @@ describe("pipeline", () => {
     expect(templateMakes(by("basic"))).toBe("post");
     expect(templateMakes(by("scripts"))).toBe("script");
     expect(templateNeeds(by("scripts"))).toEqual([]);
-    expect(templateNeeds(by("reel"))).toEqual(["library", "cutting"]);
+    expect(templateNeeds(by("reel"))).toEqual(["cutting"]);
+    expect(templateNeeds(by("clips"))).toEqual([]);
     const scripts = { ...DEFAULT_PIPELINE, makes: "script" as const, steps: by("scripts").steps };
     expect(pipelineProblems(scripts, { themes: [] })).toEqual([]);
     const reel = { ...DEFAULT_PIPELINE, makes: "reel" as const, steps: by("reel").steps };
-    expect(pipelineProblems(reel, { themes: [] }).map((p) => p.stepId)).toEqual(["clips", "cut"]);
+    expect(pipelineProblems(reel, { themes: [] }).map((p) => p.stepId)).toEqual(["cut"]);
     // A scripts recipe with no writing step asks for one.
     const bare = { ...DEFAULT_PIPELINE, makes: "script" as const, steps: emptySteps("script") };
     expect(pipelineProblems(bare, { themes: [] })[0]!.message).toBe("Add a Write scripts step");

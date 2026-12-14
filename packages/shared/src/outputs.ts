@@ -12,7 +12,7 @@ export type Output = (typeof OUTPUTS)[number];
 export const outputSchema = z.enum(OUTPUTS);
 
 /** Parts of Postline a recipe or step needs that may not be built or switched on yet. */
-export type Need = "library" | "cutting";
+export type Need = "cutting";
 
 export interface OutputInfo {
   /** Plural, for "Makes ..." lines: "Posts", "Scripts to film". */
@@ -44,20 +44,18 @@ export const OUTPUT_INFO: Record<Output, OutputInfo> = {
     one: "Clip picks",
     desc: "Clips from your own footage for each line of a script, ready to cut",
     approved: "Ready to cut. It stays in Postline",
-    needs: ["library"],
   },
   reel: {
     name: "Reels",
     one: "Reel",
     desc: "A 9:16 reel cut from your footage with captions, made on your computer",
     approved: "Goes to your scheduler once reel posting is in",
-    needs: ["library", "cutting"],
+    needs: ["cutting"],
   },
 };
 
 /** Why a step or recipe that needs this can't run yet. */
 export const NEED_TEXT: Record<Need, string> = {
-  library: "Needs your footage Library, which is coming in a later update",
   cutting: "Needs reel cutting on your computer, which is coming in a later update",
 };
 

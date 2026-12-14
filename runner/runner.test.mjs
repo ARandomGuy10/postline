@@ -102,3 +102,39 @@ test("reads the last JSON object of a link read, and keeps only known fields", (
   assert.equal(parseEnrichment("no json here"), null);
   assert.deepEqual(cleanEnrichment(parseEnrichment('{"error":"Private account"}')), { error: "Private account" });
 });
+
+const lib = await import("./library.mjs");
+
+test("library: knows photos and videos by extension and keys files by path, size and time", () => {
+  assert.equal(lib.kindOf("Clip.MOV"), "video");
+  assert.equal(lib.kindOf("IMG_1.heic"), "photo");
+  assert.equal(lib.kindOf("notes.txt"), null);
+  const k = lib.fileKey("Bali/a.mov", 1000, 1700000000000.7);
+  assert.match(k, /^[a-f0-9]{32}$/);
+  assert.equal(k, lib.fileKey("Bali/a.mov", 1000, 1700000000000.2));
+  assert.notEqual(k, lib.fileKey("Bali/a.mov", 1001, 1700000000000));
+  assert.deepEqual(lib.stillTimes(20), [3, 10, 17]);
+  assert.deepEqual(lib.stillTimes(1), [0]);
+});
+
+test("library: reads ffprobe and Whisper output", () => {
+  const p = lib.parseProbe({
+    format: { duration: "14.2133", tags: { creation_time: "2026-11-03T08:12:00.000000Z" } },
+    streams: [{ codec_type: "video", width: 1920, height: 1080, tags: { rotate: "90" } }, { codec_type: "audio" }],
+  });
+  assert.deepEqual(p, { durationS: 14.21, width: 1080, height: 1920, takenAt: "2026-11-03T08:12:00.000Z", audio: true });
+  const w = lib.parseWhisper({ text: " Hi there. Welcome back. ", segments: [{ start: 0, end: 1.234, text: " Hi there." }, { start: 1.3, end: 2.5, text: " Welcome back." }] });
+  assert.equal(w.transcript, "Hi there. Welcome back.");
+  assert.deepEqual(w.moments[1], { at: 1.3, end: 2.5, text: "Welcome back." });
+  assert.deepEqual(lib.parseWhisper({ text: "", segments: [] }), {});
+});
+
+test("library: takes Claude's descriptions and falls back to the file name", () => {
+  const said = lib.parseDescriptions('Done.\n{"items":[{"key":"abc","name":"Sunset <b>pan</b>","tags":["Golden Hour","#calm"],"folder":"Travel","description":"Warm light"}]}');
+  assert.equal(said.length, 1);
+  const f = { key: "abc", rel: "Bali/IMG_0042_final.mov", kind: "video", size: 10, born: Date.parse("2026-01-02T00:00:00Z") };
+  const it = lib.toItem(f, { durationS: 14, thumb: "data:image/jpeg;base64,AA==" }, said[0]);
+  assert.deepEqual(it, { key: "abc", path: "Bali/IMG_0042_final.mov", kind: "video", name: "Sunset pan", description: "Warm light", tags: ["golden-hour", "calm"], bytes: 10, takenAt: "2026-01-02T00:00:00.000Z", folder: "Travel", durationS: 14, thumb: "data:image/jpeg;base64,AA==" });
+  assert.equal(lib.toItem(f, {}, undefined).name, "IMG 0042 final");
+  assert.deepEqual(lib.parseDescriptions("no json here"), []);
+});

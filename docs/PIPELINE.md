@@ -93,8 +93,10 @@ Only `output = 'post'` is ever sent: the outbox, coverage, "waiting for a
 slot" and `transition()` (which refuses `scheduled` for anything else) all
 check it. Scripts are saved as format `video`: hook = the first line said,
 body = one spoken line per line, `research.notes` = the shot list. Steps with
-`needs` in `GET /api/pipeline/schema` (`clips`, `cut`) block a run with
-"Needs your footage Library ..." until those parts ship. A `custom` step counts
+`needs` in `GET /api/pipeline/schema` (`cut`) block a run with
+"Needs reel cutting ..." until that part ships. Find clips (`clips`) runs
+today: it searches the owner's Library with `GET /agent/library` and puts the
+picked clips' ids in `libraryIds`. A `custom` step counts
 as the making step for any output.
 
 ## Shape

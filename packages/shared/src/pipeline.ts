@@ -98,8 +98,8 @@ export const STEP_INFO: Record<StepType, StepInfo> = {
   review: { kind: "you", name: "Your review", desc: "You approve, edit, send back or reject", who: "you", unique: true, tools: [] },
   schedule: { kind: "publish", name: "Schedule", desc: "Sends approved posts to your scheduler's free slots", who: "postline", unique: true, tools: [] },
   script: { kind: "create", name: "Write scripts", desc: "Scripts to film: a hook, the lines to say and a shot list", who: "claude", tools: ["postline"] },
-  clips: { kind: "create", name: "Find clips", desc: "Picks clips from your own footage for each line", who: "claude", tools: ["postline"], needs: ["library"] },
-  cut: { kind: "create", name: "Cut the reel", desc: "Cuts, captions and exports 9:16 on your computer", who: "computer", tools: [], needs: ["library", "cutting"] },
+  clips: { kind: "create", name: "Find clips", desc: "Picks clips from your own footage for each line", who: "claude", tools: ["postline"] },
+  cut: { kind: "create", name: "Cut the reel", desc: "Cuts, captions and exports 9:16 on your computer", who: "computer", tools: [], needs: ["cutting"] },
   custom: { kind: "create", name: "Your own step", desc: "Describe in your own words what Claude does here", who: "claude", tools: ["search", "read", "postline"] },
 };
 
@@ -591,7 +591,7 @@ export function defaultStepBrief(s: Step, bar: number): string {
     case "script":
       return `Write ${c.perRun ?? 3} scripts to film, each about ${c.seconds ?? 45} seconds spoken${c.style === "voiceover" ? ", as a voiceover over b-roll (the owner isn't on camera)" : ", for the owner to say to camera"}, as rules.persona in rules.tone. Save each one as a draft with format video: hook = the first line said on screen, which has to stop the scroll in two seconds; body = the whole script, one spoken line per line, in plain spoken words; research.notes = a shot list (one shot per line: what's on screen while that line is said) and the on-screen caption for each line. Keep it to things the owner did, saw or thinks (from the notes or the research); never invent experiences, results or numbers.`;
     case "clips":
-      return "For each script line, pick 1 to 3 clips from the owner's footage Library that show what the line says. Add the picks to the draft's research notes, one line per script line: the clip, its in and out time, and why it fits.";
+      return "For each script line, pick 1 to 3 clips from the owner's own footage that show what the line says. Search the Library with GET /agent/library?q=<2 to 4 words>&kind=video (also folder=, tag=, status=approved); prefer approved clips, never invent one, and use a clip's moments (timed lines) or length for the in and out time. Add the picks to the draft's research notes, one line per script line: the clip's name, its in and out time, and why it fits. Put the ids of every clip you picked in libraryIds when you save the draft. If context.library is null, say in the research notes that the Library is empty and leave the picks out.";
     case "cut":
       return "The runner on the owner's computer cuts the picked clips into a 9:16 reel with captions. Claude doesn't do this step.";
     case "slop":

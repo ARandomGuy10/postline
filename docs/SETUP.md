@@ -100,6 +100,10 @@ Postline still checks a key on every call, and only you can hand one out (the Al
 
 Share anything to **Send to Postline**. Links are read later by the runner on your computer (`runner/README.md`). For a photo, put **Resize Image** (width 1280) and **Base64 Encode** before the request and send `photo` = `data:image/jpeg;base64,` plus the encoded text.
 
+### Catalogue your own footage (Library)
+
+The Library is made by the runner on your computer (step 7, "Let runs reach Postline", with the local engine). It needs **ffmpeg** there: `brew install ffmpeg` on a Mac, `winget install ffmpeg` on Windows, `sudo apt install ffmpeg` on Linux. For what's said in videos, also install Whisper (`pip install openai-whisper`); without it clips are still described from their pictures. Then open **Library > Add a folder** and type the folder's path, like `~/Movies/Footage`. Files never leave your computer; Postline stores a description and a small picture per file. Runner settings: `POSTLINE_LIBRARY_BATCH` (files per batch, 24), `POSTLINE_WHISPER` (`whisper`, or `off`), `POSTLINE_WHISPER_MODEL` (`base`), `POSTLINE_WHISPER_MAX_MINUTES` (10), `POSTLINE_DESCRIBE_MINUTES` (10).
+
 ### Store images and video
 
 Pipelines save images and video onto drafts in a Cloudflare R2 bucket. Postline keeps itself inside R2's free tier (10 GB stored, 1M uploads and 10M reads a month): it counts every upload and read and refuses before the share you set in Settings > Media (90% by default). Use a bucket only Postline uses, since it can only count its own traffic.

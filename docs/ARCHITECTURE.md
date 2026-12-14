@@ -117,7 +117,7 @@ Images and video on posts live in an R2 bucket bound as `MEDIA`. Only `lib/media
 
 ## Data
 
-D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0013`). Main tables:
+D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0021`). Main tables:
 
 | Table | Holds |
 | --- | --- |
@@ -129,6 +129,8 @@ D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0013`). Main t
 | `metrics`, `learnings` | Post metrics (one row per read at +24h, +72h, +7d, written by the outbox), weekly learnings |
 | `runs`, `run_events` | Research runs and their live log, including the step each event belongs to |
 | `agent_tokens` | Agent tokens, stored as SHA-256 hashes |
+| `notes` | Ideas: the owner's notes, captured links (with what the runner read) and small photos |
+| `library_roots`, `library_items` | Folders on the owner's computer the runner scans, and the photos and videos it catalogued there: name, description, tags, folder, length, transcript and timed moments, a small JPEG thumbnail (data URL). Never the file |
 
 Every row carries a `workspace_id` (directly, or through its post) taken from the request context. Self-hosted installs have one workspace, `default`. All SQL lives in `apps/api/src/db/`, so a move to Postgres touches one folder. See `docs/PRODUCT.md` for the rules that keep a hosted version cheap.
 
