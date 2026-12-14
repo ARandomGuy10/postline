@@ -8,7 +8,9 @@ export function withDraftCount(p: Pipeline, n: number): Pipeline {
   return {
     ...p,
     steps: p.steps.map((s) => {
-      if (s.type !== "draft" || !s.on) return s;
+      if (!s.on) return s;
+      if (s.type === "script") return { ...s, cfg: { ...s.cfg, perRun: n } };
+      if (s.type !== "draft") return s;
       return { ...s, cfg: { ...s.cfg, perRun: n, mix: scaleMix(s.cfg.mix ?? { text: n, image: 0, video: 0 }, n) } };
     }),
   };
@@ -48,7 +50,8 @@ export async function runPayload(db: D1Database, ws: string, project: ProjectRow
   if (problems.length) throw new ApiError(409, "pipeline_not_ready", `${project.name}: ${pipeline.name} isn't ready: ${problems[0]!.message}`);
   if (opts.count) pipeline = withDraftCount(pipeline, opts.count);
   const focus = opts.focus?.trim() || standingFocus(pipeline) || null;
-  const base = { pipelineId: pipeline.id, pipelineName: pipeline.name, count: draftsPerRun(pipeline), focus };
+  // makes: what the recipe ends in; posts it creates take it as their output (db/posts.ts createPost).
+  const base = { pipelineId: pipeline.id, pipelineName: pipeline.name, makes: pipeline.makes, count: draftsPerRun(pipeline), focus };
   if (!hasLegs(pipeline)) return { ...base, plan: compilePlan(pipeline, project.score_threshold, skills), steps: runSteps(pipeline), toolset: runToolset(pipeline) };
   // Several sessions or checks in Postline: the run goes leg by leg (lib/run-legs.ts). It starts
   // with leg 1's plan and tools; `steps` lists every leg's steps for the live rail.

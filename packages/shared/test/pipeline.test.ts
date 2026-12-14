@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compileLegs, compilePlan, hasLegs, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines } from "../src/pipeline";
+import { compileLegs, compilePlan, hasLegs, defaultStepBrief, isTimeZone, stepBrief, runSteps, runToolset, stepTools, DEFAULT_PIPELINE, draftsPerRun, isDue, localSlot, nextRun, newPipelineId, pipelineProblems, pipelineWarnings, NEEDS_WEB, webSteps, pipelineSchema, pipelineSetSchema, readPipeline, readPipelines, standingFocus, step, TEMPLATES, writePipelines, withMakes, emptySteps, templateMakes, templateNeeds, draftFormats } from "../src/pipeline";
 import { pipelineChanges } from "../src/pipeline-history";
 import { STEP_INFO } from "../src/pipeline";
 
@@ -63,7 +63,46 @@ describe("pipeline", () => {
     expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: steps.filter((s) => s.type !== "review") }).success).toBe(false);
     expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: steps.map((s) => (s.type === "review" ? { ...s, on: false } : s)) }).success).toBe(false);
     expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: [...steps, step("score", "score-2")] }).success).toBe(false);
-    for (const t of TEMPLATES) expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, steps: t.steps }).success).toBe(true);
+    for (const t of TEMPLATES) expect(pipelineSchema.safeParse({ ...DEFAULT_PIPELINE, makes: templateMakes(t), steps: t.steps }).success, t.id).toBe(true);
+  });
+
+  it("lets a recipe make scripts, clip picks or reels, which never schedule", () => {
+    const old = pipelineSchema.parse({ ...DEFAULT_PIPELINE, makes: undefined });
+    expect(old.makes).toBe("post");
+    const scripts = withMakes(DEFAULT_PIPELINE, "script");
+    expect(scripts.steps.some((s) => s.type === "schedule")).toBe(false);
+    expect(pipelineSchema.safeParse(scripts).success).toBe(true);
+    // Schedule can't sneak back into a recipe that doesn't make posts.
+    expect(pipelineSchema.safeParse({ ...scripts, steps: [...scripts.steps, step("schedule", "schedule")] }).success).toBe(false);
+    const back = withMakes(scripts, "post");
+    expect(back.steps.at(-1)!.type).toBe("schedule");
+    expect(pipelineSchema.safeParse(back).success).toBe(true);
+    expect(emptySteps("script").map((s) => s.type)).toEqual(["review"]);
+  });
+
+  it("ships prebuilt recipes for scripts, clips and reels, and says what they still need", () => {
+    const by = (id: string) => TEMPLATES.find((t) => t.id === id)!;
+    expect(templateMakes(by("basic"))).toBe("post");
+    expect(templateMakes(by("scripts"))).toBe("script");
+    expect(templateNeeds(by("scripts"))).toEqual([]);
+    expect(templateNeeds(by("reel"))).toEqual(["library", "cutting"]);
+    const scripts = { ...DEFAULT_PIPELINE, makes: "script" as const, steps: by("scripts").steps };
+    expect(pipelineProblems(scripts, { themes: [] })).toEqual([]);
+    const reel = { ...DEFAULT_PIPELINE, makes: "reel" as const, steps: by("reel").steps };
+    expect(pipelineProblems(reel, { themes: [] }).map((p) => p.stepId)).toEqual(["clips", "cut"]);
+    // A scripts recipe with no writing step asks for one.
+    const bare = { ...DEFAULT_PIPELINE, makes: "script" as const, steps: emptySteps("script") };
+    expect(pipelineProblems(bare, { themes: [] })[0]!.message).toBe("Add a Write scripts step");
+  });
+
+  it("tells Claude what a non-post recipe makes, and leaves post plans as they were", () => {
+    const scripts = { ...DEFAULT_PIPELINE, makes: "script" as const, steps: TEMPLATES.find((t) => t.id === "scripts")!.steps };
+    const plan = compilePlan(scripts, 70);
+    expect(plan.startsWith("This recipe makes scripts to film, not posts")).toBe(true);
+    expect(plan).toContain("Write 3 scripts to film, each about 45 seconds");
+    expect(compilePlan(DEFAULT_PIPELINE, 70).startsWith("1. ")).toBe(true);
+    expect(draftsPerRun(scripts)).toBe(3);
+    expect(draftFormats(scripts)).toEqual(["video"]);
   });
 
   it("lists what stops a run", () => {
@@ -134,6 +173,7 @@ describe("pipeline", () => {
     for (const t of TEMPLATES) {
       const order = t.steps.map((s) => s.type);
       const score = order.indexOf("score");
+      if (score < 0) continue;
       for (const check of ["rules", "facts", "slop", "critic"] as const) if (order.includes(check)) expect(order.indexOf(check), `${t.id}: ${check}`).toBeLessThan(score);
       expect(pipelineWarnings({ ...DEFAULT_PIPELINE, steps: t.steps })).toEqual([]);
     }

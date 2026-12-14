@@ -1,4 +1,4 @@
-import { checkTransition, MEDIA_FORMATS, ulid, type Actor, type Stage } from "@postline/shared";
+import { checkTransition, MEDIA_FORMATS, OUTPUT_INFO, toScheduler, ulid, type Actor, type Output, type Stage } from "@postline/shared";
 import { ApiError, notFound } from "../lib/errors";
 
 export interface PostRow {
@@ -24,6 +24,8 @@ export interface PostRow {
   run_id: string | null;
   /** The pipeline whose run drafted it (null for older posts and hand-written ones). */
   pipeline_id?: string | null;
+  /** What it is: a post, or a script, clip picks or reel a recipe made. Only posts go to the scheduler. */
+  output?: Output;
   version: number;
   created_at: string;
   updated_at: string;
@@ -64,6 +66,9 @@ export async function transition(db: D1Database, input: TransitionInput): Promis
   }
   const check = checkTransition(post.stage, input.to, input.actor, input.note);
   if (!check.ok) throw new ApiError(STATUS[check.code] ?? 400, check.code, check.message);
+  // A script, clip list or reel stays in Postline: it can be approved, never handed to the scheduler.
+  const output = post.output ?? "post";
+  if (input.to === "scheduled" && !toScheduler(output)) throw new ApiError(409, "invalid_transition", `${OUTPUT_INFO[output].one} stays in Postline and never goes to the scheduler`);
 
   const now = new Date().toISOString();
   const note = input.note?.trim() || null;
@@ -106,6 +111,8 @@ export interface NewPost {
   researchJson?: string | null;
   checksJson?: string | null;
   runId?: string | null;
+  /** Hand-made posts say what they are; a run's posts take their recipe's output (the run's makes) when this is absent. */
+  output?: Output | null;
 }
 
 /**
@@ -122,12 +129,15 @@ export async function createPost(db: D1Database, input: NewPost, actor: Actor, v
     db
       .prepare(
         // pipeline_id comes from the run that drafted it, so results can be compared per pipeline.
-        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, checks_json, run_id, pipeline_id, created_at, updated_at)
+        // output: given, else the recipe's (runs started before recipe outputs have no makes: post).
+        `INSERT INTO posts (id, workspace_id, project_id, account_id, stage, format, hook, body, thread_json, alt_text, research_json, checks_json, run_id, pipeline_id, output, created_at, updated_at)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?,
-           (SELECT json_extract(input_json, '$.pipelineId') FROM runs WHERE workspace_id = ? AND id = ?), ?, ?)`,
+           (SELECT json_extract(input_json, '$.pipelineId') FROM runs WHERE workspace_id = ? AND id = ?),
+           COALESCE(?, (SELECT json_extract(input_json, '$.makes') FROM runs WHERE workspace_id = ? AND id = ?), 'post'), ?, ?)`,
       )
       .bind(id, input.workspaceId, input.projectId, input.accountId ?? null, input.stage, input.format, input.hook, input.body,
-        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.checksJson ?? null, input.runId ?? null, input.workspaceId, input.runId ?? null, now, now),
+        input.threadJson ?? null, input.altText ?? null, input.researchJson ?? null, input.checksJson ?? null, input.runId ?? null, input.workspaceId, input.runId ?? null,
+        input.output ?? null, input.workspaceId, input.runId ?? null, now, now),
     db
       .prepare("INSERT INTO post_events (id, post_id, from_stage, to_stage, actor, note, at, via) VALUES (?, ?, NULL, ?, ?, NULL, ?, ?)")
       .bind(ulid(), id, input.stage, actor, now, via),
@@ -192,6 +202,8 @@ export async function postDetail(db: D1Database, ws: string, postId: string) {
 export interface PostListQuery {
   project?: string;
   stages?: Stage[];
+  /** Only these kinds: posts, scripts, clip picks, reels. */
+  outputs?: Output[];
   q?: string;
   page: number;
   pageSize: number;
@@ -207,6 +219,10 @@ export async function listPosts(db: D1Database, ws: string, q: PostListQuery) {
   if (q.stages?.length) {
     where.push(`p.stage IN (${q.stages.map(() => "?").join(",")})`);
     args.push(...q.stages);
+  }
+  if (q.outputs?.length) {
+    where.push(`p.output IN (${q.outputs.map(() => "?").join(",")})`);
+    args.push(...q.outputs);
   }
   if (q.q) {
     where.push("(p.hook LIKE ? OR p.body LIKE ?)");
@@ -253,7 +269,7 @@ export async function sendablePosts(db: D1Database, ws: string, limit = 200): Pr
       `SELECT p.id, p.version, p.format, p.hook, p.body, a.scheduler_channel_id AS channel_id,
               (SELECT GROUP_CONCAT(m.public_url, ' ') FROM media m WHERE m.post_id = p.id) AS media
        FROM posts p JOIN social_accounts a ON a.id = p.account_id
-       WHERE p.workspace_id = ? AND p.stage = 'approved' AND a.active = 1 AND a.scheduler_channel_id IS NOT NULL
+       WHERE p.workspace_id = ? AND p.stage = 'approved' AND p.output = 'post' AND a.active = 1 AND a.scheduler_channel_id IS NOT NULL
          AND p.format <> 'thread'
        ORDER BY p.updated_at, p.id LIMIT ?`,
     )
@@ -282,7 +298,7 @@ export async function approvedNeedingMedia(db: D1Database, ws: string, projectId
   const row = await db
     .prepare(
       `SELECT COUNT(*) AS n, MIN(p.project_id) AS project_id FROM posts p
-       WHERE p.workspace_id = ? AND p.project_id IN (${projectIds.map(() => "?").join(",")}) AND p.stage = 'approved'
+       WHERE p.workspace_id = ? AND p.project_id IN (${projectIds.map(() => "?").join(",")}) AND p.stage = 'approved' AND p.output = 'post'
          AND p.format IN (${MEDIA_FORMATS.map(() => "?").join(",")}) AND NOT EXISTS (SELECT 1 FROM media m WHERE m.post_id = p.id)`,
     )
     .bind(ws, ...projectIds, ...MEDIA_FORMATS)

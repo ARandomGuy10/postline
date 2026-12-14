@@ -15,3 +15,4 @@ export * from "./post-text";
 export * from "./usage";
 export * from "./parts";
 export * from "./capture";
+export * from "./outputs";

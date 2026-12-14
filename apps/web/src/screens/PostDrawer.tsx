@@ -1,6 +1,6 @@
 import { useState } from "react";
-import { PRE_SCHEDULER } from "@postline/shared";
-import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, NeedsMedia, PLATFORM_LIMITS, PlatformPreview, postText, RuleCheck, ScoreBreakdown, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
+import { OUTPUT_INFO, PRE_SCHEDULER } from "@postline/shared";
+import { Button, Drawer, Field, FoldRow, IconButton, Icon, Menu, NeedsMedia, PLATFORM_LIMITS, PlatformPreview, postText, RuleCheck, ScoreBreakdown, ScriptPreview, Select, SlopFlags, SkLines, StageLabel, TextArea, TextField, toast, type MenuItem } from "../components/ui";
 import { ApiError } from "../lib/api";
 import { fmtDayTime } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
@@ -18,7 +18,7 @@ export function PostDrawer() {
   const q = usePost(id);
   const close = () => setId(null);
   return (
-    <Drawer open={!!id} onClose={close} title="Post" headerExtra={q.data && <StageLabel stage={q.data.post.stage} />}>
+    <Drawer open={!!id} onClose={close} title={q.data ? OUTPUT_INFO[q.data.post.output ?? "post"].one : "Post"} headerExtra={q.data && <StageLabel stage={q.data.post.stage} />}>
       {q.isLoading && <SkLines n={8} h={18} />}
       {q.error && <p>{q.error.message}</p>}
       {q.data && <Editor key={`${q.data.post.id}:${q.data.post.version}`} data={q.data} onClose={close} />}
@@ -28,6 +28,8 @@ export function PostDrawer() {
 
 function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost>["data"]>; onClose: () => void }) {
   const { post, events } = data;
+  // A script, clip picks or reel: no feed preview, no media, never sent to the scheduler.
+  const isPost = (post.output ?? "post") === "post";
   const { projects } = useProject();
   const project = projects.find((p) => p.id === post.project_id);
   const accounts = useAccounts(project?.slug);
@@ -93,7 +95,8 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
   return (
     <div className="pl-pd">
       {locked && <p className="pl-pd__locked">This post is in your scheduler, so it can't be edited here.</p>}
-      {!locked && post.stage !== "archived" && <NeedsMedia format={post.format} mediaCount={data.media.length} />}
+      {!isPost && post.stage === "approved" && <p className="pl-pd__locked">{OUTPUT_INFO[post.output!].approved}</p>}
+      {!locked && isPost && post.stage !== "archived" && <NeedsMedia format={post.format} mediaCount={data.media.length} />}
       <Field label="Account" htmlFor="pd-acc">
         <Select
           id="pd-acc"
@@ -111,7 +114,11 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
       {post.format !== "text" && post.format !== "thread" && <TextField label="Alt text" multiline rows={2} value={alt} onChange={setAlt} max={1000} />}
       {post.review_note && <p className="pl-pd__locked">Your note: {post.review_note}</p>}
       <div className="pl-pd__folds">
-        <FoldRow label="Preview" value={account ? `${account.handle} · ${account.platform === "x" ? "X" : account.platform}` : "No account"}>
+        {!isPost ? (
+          <FoldRow label="Preview" value={OUTPUT_INFO[post.output!].one} defaultOpen>
+            <ScriptPreview compact output={post.output!} hook={hook} body={body} shots={parseResearch(post).notes} />
+          </FoldRow>
+        ) : <FoldRow label="Preview" value={account ? `${account.handle} · ${account.platform === "x" ? "X" : account.platform}` : "No account"}>
           <PlatformPreview
             compact
             post={{ ...post, hook, body, alt_text: alt || null }}
@@ -120,7 +127,7 @@ function Editor({ data, onClose }: { data: NonNullable<ReturnType<typeof usePost
             platform={account?.platform}
             media={data.media}
           />
-        </FoldRow>
+        </FoldRow>}
         {post.stage === "posted" && (
           <FoldRow label="Results" value={metricsLine(data.metrics?.at(-1))} defaultOpen>
             <MetricsList captures={data.metrics ?? []} />
