@@ -45,7 +45,7 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 **What it does:** walks you through six short steps: your workspace, **what you'll use Postline for**, your first project (what it is and which themes to post about), your social accounts, your scheduler, and running Claude on your computer. Each key you paste is encrypted before it's saved and can't be read back from the browser.
 
 - **What will you use Postline for:** one card per part of the journey with a switch: Ideas, Library, Plan and post, Learn. Make (recipes) is always on. Parts you switch off leave the menu, and their data stays. With Plan and post off, setup skips the scheduler step. Change it later in **Settings > Workspace > What you use it for**, or have an agent call the MCP tool `set_parts`.
-- **Run Claude on your computer:** the only engine setup offers. Claude Code runs on the Claude plan you already have, through the runner (`runner/README.md`), so there is no API key to pay for. Cloud routines and an API key are under **Settings > Scheduler and AI > Claude > Advanced**.
+- **Run Claude on your computer:** the only engine setup offers. Claude Code runs on the Claude plan you already have, through the runner, so there is no API key to pay for. The step shows two commands to copy: `npm run runner:setup` (installs ffmpeg, yt-dlp and Whisper after asking, and connects the runner) and `npm run runner`, then lists anything the runner reports missing. Cloud routines and an API key are under **Settings > Scheduler and AI > Claude > Advanced**.
 
 **How to use it:** press Get started and fill in each step. Anything you skip becomes a to-do on Home, so you can finish later. With one project and Claude connected, the last screen takes you straight to that project's recipe so you can try a first run.
 
@@ -188,6 +188,7 @@ A catalogue of your own photos and videos. Add a folder on your computer (like `
 - **Open a clip** for its picture, length, day, resolution, description and tags, what's said in it with timestamps (kept for cutting reels later), the file's path on your computer, an exact duplicate if there is one, and the post that used it. **Approve for posts** is the one button; **...** has Never use (recipes skip it), Edit (name, description, tags, folder) and Take out of the library.
 - **Recipes use it:** runs see how many items and which folders you have, search with `GET /agent/library`, name the clips they picked in the draft's research notes and mark them **Used in a post** (the post drawer shows **Uses your footage**). Never-use clips are never offered.
 - **Folders on your computer** (folded at the bottom): scan state ("Describing on your computer, 120 to go", "Waiting for your computer: start the runner"), **Scan again** (only new or changed files are described) and Remove (takes the folder's catalogue out of Postline; the files stay).
+- If the runner reports ffmpeg missing, the Library says so with `npm run runner:setup` to copy.
 - Big folders are done in batches of 24 files, so runs and links get a turn in between.
 
 | Library | A clip | On a phone |

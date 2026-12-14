@@ -637,7 +637,11 @@ export const runnerInventorySchema = z.object({
   at: z.iso.datetime(),
   connectors: z.array(z.object({ name: toolRefSchema, ok: z.boolean() })).max(100),
   skills: z.array(z.object({ name: toolRefSchema, desc: z.string().trim().max(200).default("").transform((d) => d.replace(/<[^>]*>/g, "")) })).max(300),
+  /** Programs the runner uses that are installed (runner/setup.mjs installs them). Older runners don't send it. */
+  tools: z.object({ claude: z.boolean(), ffmpeg: z.boolean(), ytdlp: z.boolean(), whisper: z.boolean() }).partial().optional(),
 });
+/** The command that installs what the runner needs, from the repo folder on the owner's computer. */
+export const RUNNER_SETUP_COMMAND = "npm run runner:setup";
 export type RunnerInventory = z.infer<typeof runnerInventorySchema>;
 
 export interface RunToolset { tools: StepTool[]; connectors: string[]; skills: string[] }

@@ -27,7 +27,7 @@ export interface LibraryOverview {
   counts: { total: number; videos: number; photos: number; review: number; approved: number; never: number; used: number };
   folders: { name: string; n: number }[];
   roots: LibraryRoot[];
-  runner: { lastSeen: string | null; online: boolean };
+  runner: { lastSeen: string | null; online: boolean; tools: { claude?: boolean; ffmpeg?: boolean; ytdlp?: boolean; whisper?: boolean } | null; setup: string };
 }
 export interface LibraryQuery { q?: string; status?: "review" | "approved" | "never" | "all"; kind?: "video" | "photo"; folder?: string; page: number; pageSize: number }
 

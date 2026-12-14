@@ -3,7 +3,7 @@ import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-quer
 import { Button, Chip, EmptyHero, EmptyState, FoldRow, Ghost, Icon, Pager, SearchBox, Sk, type PageSize } from "../components/ui";
 import { ClipGridSkeleton, ClipTile } from "../components/library/ClipTile";
 import { LibraryDrawer } from "../components/library/LibraryDrawer";
-import { AddFolderSheet, LibraryFolders, scanState } from "../components/library/LibraryFolders";
+import { AddFolderSheet, LibraryFolders, MissingTools, scanState } from "../components/library/LibraryFolders";
 import { api, type LibraryQuery } from "../lib/api";
 import { plural } from "../lib/format";
 import { useOverlayParam } from "../lib/project";
@@ -50,6 +50,7 @@ export function Library() {
     return (
       <div className="pl-page pl-lib">
         <h1>Library</h1>
+        <MissingTools runner={o.runner} />
         <EmptyHero
           title={root ? "Your library is on its way" : "Catalogue your own footage"}
           ghost={<div className="pl-lib__ghost">{Array.from({ length: 12 }, (_, i) => <Ghost key={i} h={150} />)}</div>}
@@ -74,6 +75,7 @@ export function Library() {
         <h1>Library</h1>
         <span className="pl-lib__count">{counts}</span>
       </header>
+      <MissingTools runner={o.runner} />
       {busyState && (
         <p className={`pl-lib__scan pl-lib__scan--${busyState.tone}`} role="status">
           <Icon name={busyState.tone === "failed" ? "alert" : busyState.tone === "working" ? "spinner" : "clock"} size={16} />

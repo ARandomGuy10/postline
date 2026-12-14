@@ -57,8 +57,8 @@ curl http://localhost:8787/health
 
 | Command | What it does |
 | --- | --- |
-| `cp runner/.env.example runner/.env` | Then fill in `POSTLINE_API`, `CF_ACCESS_CLIENT_ID`, `CF_ACCESS_CLIENT_SECRET`. |
-| `node --env-file=runner/.env runner/postline-runner.mjs` | Picks up queued runs every 20 seconds. Ctrl+C stops after the current run. |
+| `npm run runner:setup` | Gets the runner ready: checks Node and Claude Code, installs ffmpeg, yt-dlp and Whisper with Homebrew, winget or apt after asking (`-- --yes` skips the question, `-- --no-whisper` leaves Whisper out), and writes `runner/.env` (Postline's address and the service token) if it's missing. Safe to run again. |
+| `npm run runner` | Starts the runner (`node --env-file=runner/.env runner/postline-runner.mjs`). Picks up queued runs every 20 seconds. Ctrl+C stops after the current run. |
 
 See `runner/README.md` for permission modes and keeping it running with launchd.
 

@@ -74,7 +74,7 @@ Claude routines and the runner on your computer talk to `/agent` with a Cloudfla
 2. Your Postline application > Policies > add a policy with action **Service Auth**, include **Service Token** = that token.
 3. Set the Worker variable `ROUTINE_ACCESS_CLIENT_ID` to the Client ID (in `vars` in `wrangler.live.jsonc`) and deploy.
 
-Then follow `routines/README.md` (claude.ai routines) or `runner/README.md` (your computer).
+Then follow `routines/README.md` (claude.ai routines), or for your computer run `npm run runner:setup` in the Postline folder: it checks Claude Code, installs ffmpeg, yt-dlp and Whisper after asking, and writes `runner/.env` with Postline's address and the token. Start the runner with `npm run runner` (`runner/README.md` has the details).
 
 ### Let your own agent in (MCP)
 
@@ -102,7 +102,7 @@ Share anything to **Send to Postline**. Links are read later by the runner on yo
 
 ### Catalogue your own footage (Library)
 
-The Library is made by the runner on your computer (step 7, "Let runs reach Postline", with the local engine). It needs **ffmpeg** there: `brew install ffmpeg` on a Mac, `winget install ffmpeg` on Windows, `sudo apt install ffmpeg` on Linux. For what's said in videos, also install Whisper (`pip install openai-whisper`); without it clips are still described from their pictures. Then open **Library > Add a folder** and type the folder's path, like `~/Movies/Footage`. Files never leave your computer; Postline stores a description and a small picture per file. Runner settings: `POSTLINE_LIBRARY_BATCH` (files per batch, 24), `POSTLINE_WHISPER` (`whisper`, or `off`), `POSTLINE_WHISPER_MODEL` (`base`), `POSTLINE_WHISPER_MAX_MINUTES` (10), `POSTLINE_DESCRIBE_MINUTES` (10).
+The Library is made by the runner on your computer (step 7, "Let runs reach Postline", with the local engine). It needs **ffmpeg** there, and Whisper for what's said in videos (optional; without it clips are described from their pictures). `npm run runner:setup` installs both, after asking (Homebrew on a Mac, winget on Windows, apt on Linux). The Library says so when the runner reports ffmpeg missing. Then open **Library > Add a folder** and type the folder's path, like `~/Movies/Footage`. Files never leave your computer; Postline stores a description and a small picture per file. Runner settings: `POSTLINE_LIBRARY_BATCH` (files per batch, 24), `POSTLINE_WHISPER` (`whisper`, or `off`), `POSTLINE_WHISPER_MODEL` (`base`), `POSTLINE_WHISPER_MAX_MINUTES` (10), `POSTLINE_DESCRIBE_MINUTES` (10).
 
 ### Store images and video
 

@@ -55,3 +55,7 @@
 .pl-roots-wrap .pl-roots { width: 100%; }
 .pl-addroot { display: grid; gap: var(--space-3); }
 .pl-addroot__hint { color: var(--text-sub); font-size: var(--text-sm); }
+.pl-libtools { display: grid; gap: var(--space-2); color: var(--caution); font-size: var(--text-sm); }
+.pl-libtools p { display: flex; gap: var(--space-2); align-items: flex-start; }
+.pl-addroot__hint code { font-size: var(--text-xs); }
+.pl-libtools .pl-copy { max-width: 520px; }

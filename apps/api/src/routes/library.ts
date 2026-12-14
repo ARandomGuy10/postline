@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { LIBRARY_KINDS, LIBRARY_ROOTS_MAX, LIBRARY_STATUSES, libraryFilePath, libraryItemInputSchema, libraryItemPatchSchema, libraryRootPathSchema, readParts } from "@postline/shared";
+import { LIBRARY_KINDS, LIBRARY_ROOTS_MAX, LIBRARY_STATUSES, libraryFilePath, libraryItemInputSchema, libraryItemPatchSchema, libraryRootPathSchema, readParts, RUNNER_SETUP_COMMAND, runnerInventorySchema } from "@postline/shared";
 import type { AppEnv } from "../env";
 import { ownerOnly, requireActor } from "../auth/access";
 import {
@@ -60,8 +60,10 @@ libraryApi.get("/library", async (c) => {
 // Counts, folders, the scanned folders and whether the runner is around to scan them.
 libraryApi.get("/library/overview", async (c) => {
   const ws = c.get("workspaceId");
-  const [overview, roots, seen] = await Promise.all([libraryOverview(c.env.DB, ws), listRoots(c.env.DB, ws), getSetting(c.env.DB, ws, K.localSeen)]);
-  return c.json({ ...overview, roots, runner: { lastSeen: seen, online: !runnerAway(seen, Date.now(), RUNNER_WAIT_MS) } });
+  const [overview, roots, seen, inventory] = await Promise.all([libraryOverview(c.env.DB, ws), listRoots(c.env.DB, ws), getSetting(c.env.DB, ws, K.localSeen), getSetting(c.env.DB, ws, K.localInventory)]);
+  // Which programs the runner has (runner/setup.mjs installs them), so the Library can say ffmpeg is missing before a scan fails.
+  const tools = runnerInventorySchema.shape.tools.safeParse(inventory ? (JSON.parse(inventory) as { tools?: unknown }).tools : undefined);
+  return c.json({ ...overview, roots, runner: { lastSeen: seen, online: !runnerAway(seen, Date.now(), RUNNER_WAIT_MS), tools: (tools.success && tools.data) || null, setup: RUNNER_SETUP_COMMAND } });
 });
 
 libraryApi.post("/library/roots", ownerOnly, async (c) => {
