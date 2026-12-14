@@ -15,7 +15,7 @@ const lines = (s: string) => s.split("\n").map((l) => l.trim()).filter(Boolean);
 /**
  * The project questions. Creates a project when `project` is absent, otherwise edits it.
  * `quick` (setup) asks for the name, what it is, its themes and the website: enough for the
- * first research run. Everything else keeps its defaults and is edited later in Studio.
+ * first research run. Everything else keeps its defaults and is edited later in Settings.
  */
 export function ProjectForm({ project, submitLabel, onSubmit, secondary, quick }: {
   project?: Project;

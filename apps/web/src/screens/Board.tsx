@@ -1,4 +1,4 @@
-import { useState, type DragEvent } from "react";
+import { useState, type DragEvent, type ReactNode } from "react";
 import { BOARD_COLUMNS } from "@postline/shared";
 import { Button, EmptyHero, Ghost, Pager, SearchBox, SkLines, toast, type PageSize } from "../components/ui";
 import { RequestChangesSheet } from "../components/RequestChangesSheet";
@@ -58,7 +58,8 @@ function Column({ col, onDropPost }: { col: Col; onDropPost?: (id: string, col: 
   );
 }
 
-export function Board() {
+/** The posts by stage. `title` is the page heading Plan puts above it (its title and view switch). */
+export function Board({ title }: { title: ReactNode }) {
   const { slug } = useProject();
   const project = slug === "all" ? undefined : slug;
   const review = usePosts({ project, stage: "review", pageSize: 50 });
@@ -88,7 +89,7 @@ export function Board() {
   return (
     <div className="pl-page pl-board-wrap">
       <div className="pl-board-head">
-        <h1>Board</h1>
+        {title}
         {!empty && <Button variant="primary" icon="studio" onClick={() => openRun("1")}>Run research</Button>}
       </div>
       {empty ? (

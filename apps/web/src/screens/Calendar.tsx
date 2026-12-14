@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import { Button, EmptyHero, IconButton, Sk } from "../components/ui";
 import { CalendarGhost, CalendarWeek, postTime, weekStart } from "../components/CalendarWeek";
@@ -8,7 +8,8 @@ import "./Calendar.css";
 
 const rangeFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
 
-export function Calendar() {
+/** The week's posts by day. `title` is the page heading Plan puts above it (its title and view switch). */
+export function Calendar({ title }: { title: ReactNode }) {
   const { slug, projects } = useProject();
   const project = slug === "all" ? undefined : slug;
   const [start, setStart] = useState(() => weekStart(new Date()));
@@ -28,7 +29,7 @@ export function Calendar() {
   return (
     <div className="pl-page pl-cal">
       <div className="pl-cal__head">
-        <h1>Calendar</h1>
+        {title}
         {!empty && (
           <div className="pl-cal__nav">
             <IconButton icon="chevron-left" label="Previous week" onClick={() => shift(-1)} />

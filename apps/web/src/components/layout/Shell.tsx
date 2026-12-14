@@ -9,23 +9,17 @@ import { RunSheet } from "../../screens/RunSheet";
 import { RunLog } from "../../screens/RunLog";
 import { SearchSheet } from "../../screens/SearchSheet";
 import { AgentIsland } from "../AgentIsland";
+import { CaptureButton } from "../CaptureButton";
+import { visibleNav } from "../../lib/nav";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
 import "./Shell.css";
 
-const NAV: { to: string; icon: IconName; label: string }[] = [
-  { to: "today", icon: "home", label: "Today" },
-  { to: "review", icon: "inbox", label: "Review" },
-  { to: "board", icon: "board", label: "Board" },
-  { to: "studio", icon: "studio", label: "Studio" },
-  { to: "calendar", icon: "calendar", label: "Calendar" },
-  { to: "results", icon: "results", label: "Results" },
-];
 
 export function ProjectSwitcher({ compact }: { compact?: boolean }) {
   const { slug, project, projects } = useProject();
   const nav = useNavigate();
   const { pathname } = useLocation();
-  const section = pathname.split("/")[3] ?? "today";
+  const section = pathname.split("/")[3] ?? "home";
   const go = (s: string) => nav(`/p/${s}/${section}`);
   const items: MenuItem[] = [
     { label: "All projects", icon: slug === "all" ? "check" : undefined, onSelect: () => go("all") },
@@ -66,7 +60,7 @@ export function Shell({ children }: { children?: ReactNode }) {
   const [, setFind] = useOverlayParam("find");
   const [, setRun] = useOverlayParam("run");
   const base = `/p/${slug}`;
-  useShortcuts({ "?": () => setKeys("1"), "/": () => setFind("1"), g: () => nav(`${base}/today`) });
+  useShortcuts({ "?": () => setKeys("1"), "/": () => setFind("1"), g: () => nav(`${base}/home`) });
   const openSettings = () => nav(`${base}/settings`);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -77,6 +71,9 @@ export function Shell({ children }: { children?: ReactNode }) {
       {label}
     </button>
   );
+  const items = visibleNav(() => true);
+  // Phones: two tabs, the capture button, one more tab, then More with the rest and Settings.
+  const more = items.slice(3);
   // Review is a focused session: the rail stays, the strip and phone tabs step aside for its own bars.
   const focus = pathname.startsWith(`${base}/review`);
   return (
@@ -84,7 +81,8 @@ export function Shell({ children }: { children?: ReactNode }) {
       <nav className="pl-rail" aria-label="Main" data-menu-anchor>
         <BrandMark />
         <div className="pl-rail__proj"><ProjectSwitcher compact /></div>
-        {NAV.map((n) => <IconLink key={n.to} to={`${base}/${n.to}`} icon={n.icon} label={n.label} />)}
+        <div className="pl-rail__cap"><CaptureButton variant="rail" /></div>
+        {items.map((n) => <IconLink key={n.to} to={`${base}/${n.to}`} icon={n.icon} label={n.label} />)}
         <div className="pl-rail__end">
           <IconButton icon="keyboard" label="Keyboard shortcuts" onClick={() => setKeys("1")} />
           <Menu placement="right-end" items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
@@ -103,24 +101,22 @@ export function Shell({ children }: { children?: ReactNode }) {
           <AgentIsland />
           <div className="pl-strip__acts">
             <IconButton icon="search" label="Search posts" onClick={() => setFind("1")} />
-            <IconButton icon="plus" label="New ideas" onClick={() => setRun("1")} />
+            <IconButton icon="play" label="Start a run" onClick={() => setRun("1")} />
           </div>
         </div>
         {children ?? <Outlet />}
       </main>
       <nav className="pl-tabs" aria-label="Main">
-        {tab("today", "home", "Today")}
-        {tab("review", "inbox", "Review")}
-        {tab("board", "board", "Board")}
+        {items.slice(0, 2).map((n) => tab(n.to, n.icon, n.label))}
+        <CaptureButton variant="tab" />
+        {items[2] && tab(items[2].to, items[2].icon, items[2].label)}
         <Menu
           placement="top-end"
           items={[
-            { label: "Studio", icon: "studio", onSelect: () => nav(`${base}/studio`) },
-            { label: "Calendar", icon: "calendar", onSelect: () => nav(`${base}/calendar`) },
-            { label: "Results", icon: "results", onSelect: () => nav(`${base}/results`) },
+            ...more.map((n): MenuItem => ({ label: n.label, icon: n.icon, onSelect: () => nav(`${base}/${n.to}`) })),
             { label: "Settings", icon: "settings", onSelect: () => nav(`${base}/settings`) },
           ]}
-          trigger={<button type="button" className="pl-tab"><Icon name="more" />More</button>}
+          trigger={<button type="button" className="pl-tab" aria-current={[...more.map((n) => n.to), "settings"].some((t) => pathname.startsWith(`${base}/${t}`)) ? "page" : undefined}><Icon name="more" />More</button>}
         />
       </nav>
       <Overlays />

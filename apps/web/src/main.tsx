@@ -11,12 +11,15 @@ import "./styles/base.css";
 import "./styles/glass.css";
 import { Shell } from "./components/layout/Shell";
 import { Toaster } from "./components/ui";
-import { Today } from "./screens/Today";
+import { Home } from "./screens/Home";
 import { Review } from "./screens/Review";
-import { Board } from "./screens/Board";
-import { Studio } from "./screens/Studio";
-import { Calendar } from "./screens/Calendar";
-import { Results } from "./screens/Results";
+import { Ideas } from "./screens/Ideas";
+import { Library } from "./screens/Library";
+import { Make } from "./screens/Make";
+import { Plan } from "./screens/Plan";
+import { Learn } from "./screens/Learn";
+import { Moved } from "./screens/Moved";
+import { MOVED } from "./lib/nav";
 import { Settings } from "./screens/Settings";
 import { initAppearance } from "./lib/theme";
 import { Setup } from "./screens/Setup";
@@ -31,7 +34,7 @@ const queryClient = new QueryClient({
 });
 
 const router = createBrowserRouter([
-  { path: "/", element: <Navigate to="/p/all/today" replace /> },
+  { path: "/", element: <Navigate to="/p/all/home" replace /> },
   {
     path: "/p/:slug",
     element: (
@@ -40,19 +43,21 @@ const router = createBrowserRouter([
       </SetupGate>
     ),
     children: [
-      { index: true, element: <Navigate to="today" replace /> },
-      { path: "today", element: <Today /> },
+      { index: true, element: <Navigate to="home" replace /> },
+      { path: "home", element: <Home /> },
       { path: "review", element: <Review /> },
-      { path: "board", element: <Board /> },
-      { path: "studio", element: <Studio /> },
-      { path: "calendar", element: <Calendar /> },
-      { path: "results", element: <Results /> },
+      { path: "ideas", element: <Ideas /> },
+      { path: "library", element: <Library /> },
+      { path: "make", element: <Make /> },
+      { path: "plan", element: <Plan /> },
+      { path: "learn", element: <Learn /> },
       { path: "settings", element: <Settings /> },
+      ...MOVED.map((section) => ({ path: section, element: <Moved section={section} /> })),
     ],
   },
   { path: "/setup", element: <Setup /> },
   { path: "/connect/:id", element: <Connect /> },
-  { path: "*", element: <Navigate to="/p/all/today" replace /> },
+  { path: "*", element: <Navigate to="/p/all/home" replace /> },
 ]);
 
 createRoot(document.getElementById("root")!).render(

@@ -54,7 +54,7 @@ export function AgentIsland() {
         )}
         <div className="pl-island__acts">
           {d.reviewCount > 0 && <Link to={`/p/${slug}/review`} onClick={() => setOpen(false)}>Start review<Icon name="chevron-right" size={14} /></Link>}
-          <Link to={`/p/${busy ? run.projectSlug : slug === "all" ? "all" : slug}/studio`} onClick={() => setOpen(false)}>Open Studio<Icon name="chevron-right" size={14} /></Link>
+          <Link to={`/p/${busy ? run.projectSlug : slug === "all" ? "all" : slug}/make?tab=live`} onClick={() => setOpen(false)}>Open Make<Icon name="chevron-right" size={14} /></Link>
         </div>
       </div>}
     </div>

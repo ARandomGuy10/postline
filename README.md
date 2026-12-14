@@ -4,13 +4,13 @@ Your social media manager that never posts without you.
 
 Claude researches, drafts and scores posts for each of your projects. You approve them in a few taps. Approved posts go to your own scheduler (Buffer or Postiz), which posts them at your usual times. Postline runs in your own Cloudflare account, with your own Claude and your own scheduler.
 
-![Today](docs/screens/today.jpg)
+![Home](docs/screens/home.jpg)
 
 ## What it does
 
-- **Today** tells you how many days you're covered and what needs you, with one button to start reviewing.
+- **Home** tells you how many days you're covered and what needs you, with one button to start reviewing. The tabs follow the creator journey (Ideas, Library, Make, Plan, Learn), and you can switch off the parts you don't need.
 - **Review** shows one post at a time as it will look, with a score that explains itself. Approve, edit, send back or reject, with keyboard shortcuts and a phone layout.
-- **Studio** lets you build each project's pipelines (say one for posts and one for reels) from steps, including steps you describe in your own words (web research, trend scan, angles, drafts, fact check, score, guardrails and more), each with the tools Claude may use, and watch runs live.
+- **Make** lets you build each project's recipes (say one for posts and one for reels) from steps, including steps you describe in your own words (web research, trend scan, angles, drafts, fact check, score, guardrails and more), each with the tools Claude may use, and watch runs live.
 - **Scheduler outbox** sends only what you approved to your scheduler's queue, every hour.
 - **Bring your own Claude:** an Anthropic API key, claude.ai routines, or Claude Code on your own computer.
 - **Agents:** drive Postline from your own Claude over MCP, without letting it approve or post.

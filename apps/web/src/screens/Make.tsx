@@ -1,17 +1,15 @@
 import { useCallback, useState, type ReactNode } from "react";
 import { draftsPerRun, standingFocus } from "@postline/shared";
 import { useNavigate, useSearchParams } from "react-router";
-import { NotesPanel } from "../components/notes/NotesPanel";
 import { Button, EmptyState, FoldRow, SectionLabel, Sk, SkLines, Tabs, tabPanelProps, toast, type Tab } from "../components/ui";
 import { PipelineEditor } from "../components/pipeline/PipelineEditor";
-import { ProjectSettings } from "../components/pipeline/ProjectSettings";
 import { PipelineSwitcher, whenText } from "../components/pipeline/PipelineSwitcher";
 import { AgentLine, type AgentNode } from "../components/AgentLine";
 import type { Project, Run, Studio as StudioData } from "../lib/api";
 import { fmtAgo, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useStudio } from "../lib/queries";
-import "./Studio.css";
+import "./Make.css";
 
 const RUN_LABEL: Record<Run["kind"], string> = { create: "Research and drafts", rescore: "Score again", weekly: "Weekly results" };
 const STATUS: Record<Run["status"], string> = { requested: "Starting", running: "Running", done: "Done", failed: "Failed" };
@@ -105,24 +103,22 @@ function describe(key: string, d: StudioData, p: Project, { go, runResearch, edi
         what: "Reads how posts did each week and writes plain learnings that feed the next research run.",
         now: <p>{plural(d.counts.analyst, "post")} measured, {plural(d.learnings, "learning")} so far.</p>,
         settings: settings([["Runs", "Weekly, on the routine in Claude"]]),
-        action: <Button onClick={() => go("results")}>See results</Button>,
+        action: <Button onClick={() => go("learn")}>Open Learn</Button>,
       };
   }
 }
 
-type TabId = "live" | "pipeline" | "notes" | "project";
+type TabId = "live" | "recipes";
 const TABS: readonly Tab<TabId>[] = [
+  { id: "recipes", label: "Recipes", icon: "flow" },
   { id: "live", label: "Live", icon: "activity" },
-  { id: "pipeline", label: "Pipelines", icon: "flow" },
-  { id: "notes", label: "Notes", icon: "note" },
-  { id: "project", label: "Project settings", icon: "settings" },
 ];
 
 /**
- * Studio, for the project picked in the main menu: Live (the agents and runs),
- * Pipeline (build the steps), Notes (your own raw material) and Project settings (who the project is).
+ * Make, for the project picked in the main menu: Recipes (build what a run does; the API calls them pipelines)
+ * and Live (the agents and runs). Ideas and project settings have their own tabs.
  */
-export function Studio() {
+export function Make() {
   const { project, projects, loading } = useProject();
   const nav = useNavigate();
   const current = project ?? projects[0] ?? null;
@@ -130,7 +126,7 @@ export function Studio() {
   const [params, setParams] = useSearchParams();
   const [, openLog] = useOverlayParam("runlog");
   const asked = params.get("tab");
-  const tab: TabId = TABS.some((t) => t.id === asked) ? (asked as TabId) : studio.data?.activeRun ? "live" : "pipeline";
+  const tab: TabId = TABS.some((t) => t.id === asked) ? (asked as TabId) : studio.data?.activeRun ? "live" : "recipes";
   const pick = (id: TabId) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
   // Which of the project's pipelines the editor shows (?pipeline=), the first by default.
   const pipeline = current?.pipelines.find((p) => p.id === params.get("pipeline")) ?? current?.pipelines[0];
@@ -142,37 +138,33 @@ export function Studio() {
     setParams((p) => { if (id) p.set("pipeline", id); else p.delete("pipeline"); return p; }, { replace: true });
   };
 
-  if (!loading && !current) return <div className="pl-page"><EmptyState title="No projects yet">Add a project in Settings to build its pipeline.</EmptyState></div>;
+  if (!loading && !current) return <div className="pl-page"><EmptyState title="No projects yet">Add a project in Settings to build its recipes.</EmptyState></div>;
 
   return (
     <div className="pl-page pl-studio">
       <div className="pl-studio__head">
-        <h1>Studio</h1>
-        <Tabs label="Studio" tabs={TABS} value={tab} onChange={pick} />
+        <h1>Make</h1>
+        <Tabs label="Make" tabs={TABS} value={tab} onChange={pick} />
       </div>
       <div {...tabPanelProps(tab)}>
         {!current ? (
           <Sk h={420} r={14} />
-        ) : tab === "pipeline" && pipeline ? (
+        ) : tab === "recipes" && pipeline ? (
           <div className="pl-studio__pipes">
             <PipelineSwitcher project={current} value={pipeline.id} onPick={pickPipeline} />
             <PipelineEditor
               key={`${current.id}:${pipeline.id}`}
               project={current}
               pipeline={pipeline}
-              onOpenSettings={() => pick("project")}
-              onOpenNotes={() => pick("notes")}
+              onOpenSettings={() => nav(`/p/${current.slug}/settings?tab=project`)}
+              onOpenNotes={() => nav(`/p/${current.slug}/ideas`)}
               onWatch={openLog}
               onSwitch={pickPipeline}
               onDirty={onDirty}
             />
           </div>
-        ) : tab === "notes" ? (
-          <NotesPanel key={current.id} project={current} onEditPipeline={() => pick("pipeline")} />
-        ) : tab === "project" ? (
-          <ProjectSettings key={current.id} project={current} onArchived={() => nav("/p/all/today")} />
         ) : (
-          <LiveTab current={current} studio={studio} onEditPipeline={() => pick("pipeline")} />
+          <LiveTab current={current} studio={studio} onEditPipeline={() => pick("recipes")} />
         )}
       </div>
     </div>
@@ -210,7 +202,7 @@ function LiveTab({ current, studio, onEditPipeline }: { current: Project; studio
           <h2>{name}</h2>
           <p className="pl-panel__what">{view.what}</p>
           <div className="pl-now">{view.now}</div>
-          {view.settings.map((s) => <FoldRow key={s.label} label={s.label} value={s.value} onClick={s.onClick ?? (() => nav(`/p/${current.slug}/studio?tab=project`))} />)}
+          {view.settings.map((s) => <FoldRow key={s.label} label={s.label} value={s.value} onClick={s.onClick ?? (() => nav(`/p/${current.slug}/settings?tab=project`))} />)}
           {view.action && <div className="pl-panel__acts">{view.action}</div>}
         </div>
         <div>

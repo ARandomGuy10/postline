@@ -5,7 +5,7 @@ import { ProjectForm } from "../../components/setup/ProjectForm";
 import { api, type Project } from "../../lib/api";
 import { useAccounts, useProjects, useSetupMutation } from "../../lib/queries";
 
-/** Settings > Projects: every project, and adding one. Each project's own settings live in Studio > Project settings. */
+/** Settings > Projects: every project, and adding one. Each project's own settings live in Settings > Project. */
 export function ProjectsSection() {
   const nav = useNavigate();
   const projects = useProjects();
@@ -35,12 +35,12 @@ export function ProjectsSection() {
           {shown.map((p) => {
             const n = countFor(p.id);
             const perDay = p.rules.cadence?.perDay ?? 0;
-            return <FoldRow key={p.id} label={p.name} value={`${n} ${n === 1 ? "account" : "accounts"}, ${perDay} ${perDay === 1 ? "post" : "posts"} a day`} onClick={() => nav(`/p/${p.slug}/studio?tab=project`)} />;
+            return <FoldRow key={p.id} label={p.name} value={`${n} ${n === 1 ? "account" : "accounts"}, ${perDay} ${perDay === 1 ? "post" : "posts"} a day`} onClick={() => nav(`/p/${p.slug}/settings?tab=project`)} />;
           })}
         </div>
       )}
       {many && <Pager page={page} pageSize={pageSize} total={list.length} onPage={setPage} onPageSize={(s) => { setPageSize(s); setPage(1); }} />}
-      {open && <NewProjectSheet onClose={() => setOpen(null)} onCreated={(p) => nav(`/p/${p.slug}/studio?tab=project`)} />}
+      {open && <NewProjectSheet onClose={() => setOpen(null)} onCreated={(p) => nav(`/p/${p.slug}/settings?tab=project`)} />}
     </section>
   );
 }

@@ -105,7 +105,7 @@ views.get("/today", async (c) => {
       title: r.kind === "weekly"
         ? `The weekly review for ${byProject.get(r.project_id)?.name ?? "a project"} didn't run`
         : `A research run for ${byProject.get(r.project_id)?.name ?? "a project"} failed`,
-      detail: r.error ?? "No reason given", href: `/p/${byProject.get(r.project_id)?.slug ?? "all"}/studio?tab=live&runlog=${r.id}`, action: "Look",
+      detail: r.error ?? "No reason given", href: `/p/${byProject.get(r.project_id)?.slug ?? "all"}/make?tab=live&runlog=${r.id}`, action: "Look",
     })),
   ];
 
@@ -129,14 +129,14 @@ views.get("/today", async (c) => {
       askedSettings ||= settings;
       needs.push({
         kind: "pipeline_not_ready", title: pipelines.length > 1 && !settings ? `${p.name}: ${pl.name} isn't ready` : `${p.name}'s pipeline isn't ready`, detail: problem.message,
-        href: `/p/${p.slug}/studio?tab=${settings ? "project" : `pipeline&pipeline=${pl.id}`}`, action: settings ? "Add" : "Fix",
+        href: `/p/${p.slug}/${settings ? "settings?tab=project" : `make?tab=recipes&pipeline=${pl.id}`}`, action: settings ? "Add" : "Fix",
       });
     }
     if (notReady.length) continue;
     if (!ran.has(p.id) && aiReady(config)) {
       needs.push({
         kind: "first_run", title: `Try ${p.name}'s pipeline`, detail: "A test run writes one draft, so you see what Claude makes before it runs for real",
-        href: `/p/${p.slug}/studio?tab=pipeline`, action: "Open",
+        href: `/p/${p.slug}/make?tab=recipes`, action: "Open",
       });
     }
   }
@@ -144,7 +144,7 @@ views.get("/today", async (c) => {
   if (r0 && r0.n > 0) {
     needs.unshift({
       kind: "send_failed", title: `Your scheduler refused ${r0.n} approved ${r0.n === 1 ? "post" : "posts"}`,
-      detail: `${r0.error ?? "No reason given"}. Trying again every hour`, href: `/p/${c.req.query("project") ?? "all"}/board`, action: "Look",
+      detail: `${r0.error ?? "No reason given"}. Trying again every hour`, href: `/p/${c.req.query("project") ?? "all"}/plan?view=board`, action: "Look",
     });
   }
   // Approved image or video posts with no file never leave: the outbox skips them.
@@ -153,7 +153,7 @@ views.get("/today", async (c) => {
     const slug = projects.length === 1 ? projects[0]!.slug : (byProject.get(noMedia.project_id ?? "")?.slug ?? "all");
     needs.unshift({
       kind: "needs_media", title: `${noMedia.n} approved ${noMedia.n === 1 ? "post needs" : "posts need"} media: won't be sent`,
-      detail: "Image and video posts go to your scheduler only with their file. Add it, or send them back", href: `/p/${slug}/board`, action: "Look",
+      detail: "Image and video posts go to your scheduler only with their file. Add it, or send them back", href: `/p/${slug}/plan?view=board`, action: "Look",
     });
   }
   // Matched, approved posts only leave once the owner turns sending on.

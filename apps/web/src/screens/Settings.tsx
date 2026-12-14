@@ -1,6 +1,8 @@
 import { useEffect } from "react";
-import { useLocation, useSearchParams } from "react-router";
-import { AccentPicker, AngleDial, Icon, SceneTiles, Segmented, SettingGroup, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { AccentPicker, AngleDial, EmptyState, Icon, SceneTiles, Segmented, SettingGroup, Sk, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { ProjectSettings } from "../components/pipeline/ProjectSettings";
+import { useProject } from "../lib/project";
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { WorkspaceSection } from "./settings/WorkspaceSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
@@ -15,8 +17,9 @@ const SURFACE_HINT: Record<Appearance["surface"], string> = {
   solid: "Opaque panels, no frost",
 };
 
-type TabId = "appearance" | "projects" | "connections" | "media" | "agents";
+type TabId = "project" | "appearance" | "projects" | "connections" | "media" | "agents";
 const TABS: readonly Tab<TabId>[] = [
+  { id: "project", label: "Project", icon: "settings" },
   { id: "appearance", label: "Appearance", icon: "palette" },
   { id: "projects", label: "Projects", icon: "layers" },
   { id: "connections", label: "Scheduler and AI", icon: "plug" },
@@ -104,12 +107,24 @@ function AppearanceTab({ a }: { a: Appearance }) {
   );
 }
 
+/** The project picked in the main menu (all projects shows the first): voice, themes, accounts, guardrails, score bar. */
+function ProjectTab() {
+  const { project, projects, loading } = useProject();
+  const nav = useNavigate();
+  const current = project ?? projects[0] ?? null;
+  if (loading) return <Sk h={420} r={14} />;
+  if (!current) return <EmptyState title="No projects yet">Add one under Projects.</EmptyState>;
+  return <ProjectSettings key={current.id} project={current} onArchived={() => nav("/p/all/home")} />;
+}
+
 export function Settings() {
   const a = useAppearance();
   const { hash } = useLocation();
   const [params, setParams] = useSearchParams();
   const fromHash = TAB_OF_HASH[hash.slice(1)];
-  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : fromHash ?? "appearance";
+  const { project } = useProject();
+  // With one project picked, Settings opens on it; across all projects, on the look.
+  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : fromHash ?? (project ? "project" : "appearance");
   const pick = (id: TabId) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
 
   // Links from Today's to-dos point at a section (#scheduler, #ai): open its tab, then scroll to it.
@@ -124,6 +139,7 @@ export function Settings() {
       <h1>Settings</h1>
       <Tabs label="Settings" tabs={TABS} value={tab} onChange={pick} />
       <div className="pl-settings__panel" {...tabPanelProps(tab)}>
+        {tab === "project" && <ProjectTab />}
         {tab === "appearance" && <AppearanceTab a={a} />}
         {tab === "projects" && <div className="pl-settings__stack"><WorkspaceSection /><ProjectsSection /></div>}
         {tab === "agents" && <AgentsSection />}
