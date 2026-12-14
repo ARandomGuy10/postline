@@ -13,6 +13,8 @@
 .pl-psw__card[aria-selected="true"] { background: var(--surface-alt); box-shadow: inset 0 0 0 1.5px var(--accent); }
 .pl-psw__card:focus-visible, .pl-psw__add:focus-visible { outline: none; box-shadow: inset 0 0 0 1.5px var(--focus); }
 .pl-psw__card b { font-weight: var(--weight-bold); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pl-psw__makes { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: var(--text-sm); color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pl-psw__makes svg { flex: none; color: var(--text-sub); }
 .pl-psw__when { font-size: var(--text-sm); color: var(--text-sub); font-variant-numeric: tabular-nums; }
 .pl-psw__state { display: flex; min-width: 0; white-space: nowrap; align-items: center; gap: 6px; font-size: var(--text-sm); color: var(--caution); font-variant-numeric: tabular-nums; }
 .pl-psw__state svg { flex: none; }

@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { nextRun, pipelineProblems, PIPELINES_MAX, TEMPLATES, type Pipeline, type Weekday } from "@postline/shared";
+import { nextRun, OUTPUT_INFO, OUTPUTS, pipelineProblems, PIPELINES_MAX, TEMPLATES, type Output, type Pipeline, type Weekday } from "@postline/shared";
 import { Button, Field, Icon, OptionCards, Select, Sheet, TextInput, toast } from "../ui";
 import type { Project } from "../../lib/api";
 import { displayTz, fmtDayTime } from "../../lib/format";
 import { useCreatePipeline } from "../../lib/queries";
+import { makesText, OUTPUT_ICON, RecipePicker } from "./RecipePicker";
 import "./PipelineSwitcher.css";
 
 const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
@@ -34,6 +35,7 @@ export function PipelineSwitcher({ project, value, onPick }: { project: Project;
           return (
             <button key={p.id} type="button" role="tab" aria-selected={p.id === value} className="pl-psw__card" onClick={() => onPick(p.id)}>
               <b>{p.name}</b>
+              <span className="pl-psw__makes"><Icon name={OUTPUT_ICON[p.makes]} size={14} />{makesText(p.makes)}</span>
               <span className="pl-psw__when">{whenText(p)}</span>
               <span className="pl-psw__state" data-ok={!problems.length}>
                 <Icon name={problems.length ? "alert" : "done"} size={14} />
@@ -54,17 +56,23 @@ export function PipelineSwitcher({ project, value, onPick }: { project: Project;
 
 type Start = "empty" | "copy" | "template";
 
-/** Name it, then start empty, from a copy of one of the project's pipelines, or from a template. */
+/**
+ * Name it, then start from a prebuilt recipe (grouped by what it makes), a copy of one of the
+ * project's recipes, or empty with only Your review (and Schedule, for posts).
+ */
 export function NewPipelineSheet({ project, from, onClose, onCreated, copy }: { project: Project; from: string; onClose: () => void; onCreated: (id: string) => void; copy?: boolean }) {
   const source = project.pipelines.find((p) => p.id === from) ?? project.pipelines[0]!;
-  const [name, setName] = useState(copy ? `${source.name} copy` : "");
-  const [start, setStart] = useState<Start>(copy ? "copy" : "empty");
+  const [name, setName] = useState(copy ? `${source.name} copy` : TEMPLATES[0]!.name);
+  const [start, setStart] = useState<Start>(copy ? "copy" : "template");
   const [copyOf, setCopyOf] = useState(source.id);
   const [template, setTemplate] = useState(TEMPLATES[0]!.id);
+  const [makes, setMakes] = useState<Output>("post");
+  // The name follows the prebuilt recipe picked, until the owner types their own.
+  const [named, setNamed] = useState(!!copy);
   const create = useCreatePipeline();
   const submit = () =>
     create.mutate(
-      { id: project.id, name: name.trim(), ...(start === "copy" ? { copyOf } : { template: start === "empty" ? "empty" : template }) },
+      { id: project.id, name: name.trim(), ...(start === "copy" ? { copyOf } : start === "empty" ? { template: "empty", makes } : { template }) },
       {
         onSuccess: ({ pipeline }) => {
           toast(`${pipeline.name} added. Build its steps, then save`);
@@ -82,7 +90,7 @@ export function NewPipelineSheet({ project, from, onClose, onCreated, copy }: { 
     >
       <div className="pl-psw__form">
         <Field label="Name" htmlFor="np-name">
-          <TextInput id="np-name" value={name} onChange={(v) => setName(v.slice(0, 60))} placeholder="Reels, Weekly thread, Launch posts" autoFocus />
+          <TextInput id="np-name" value={name} onChange={(v) => { setName(v.slice(0, 60)); setNamed(true); }} placeholder="Reels, Weekly thread, Launch posts" autoFocus={!!copy} />
         </Field>
         {!copy && (
           <Field label="Start from">
@@ -91,21 +99,30 @@ export function NewPipelineSheet({ project, from, onClose, onCreated, copy }: { 
               value={start}
               onChange={setStart}
               options={[
-                { value: "empty", label: "Empty", detail: "Only Your review and Schedule. You add each step, in your own words if you like" },
+                { value: "template", label: "A prebuilt recipe", detail: "Posts, scripts to film or reels. You can change every step after" },
                 { value: "copy", label: "A copy", detail: "Same steps and skills as one of this project's recipes, schedule off" },
-                { value: "template", label: "A template", detail: TEMPLATES.map((t) => t.name).join(", ") },
+                { value: "empty", label: "Empty", detail: "Only Your review. You add each step, in your own words if you like" },
               ]}
             />
+          </Field>
+        )}
+        {start === "template" && (
+          <RecipePicker
+            value={template}
+            onPick={(t) => {
+              setTemplate(t.id);
+              if (!named) setName(t.name);
+            }}
+          />
+        )}
+        {start === "empty" && (
+          <Field label="Makes">
+            <OptionCards<Output> label="Makes" value={makes} onChange={setMakes} options={OUTPUTS.map((o) => ({ value: o, label: OUTPUT_INFO[o].name, detail: OUTPUT_INFO[o].desc, tag: OUTPUT_INFO[o].needs ? "Coming later" : undefined }))} />
           </Field>
         )}
         {start === "copy" && project.pipelines.length > 1 && (
           <Field label="Copy" htmlFor="np-copy">
             <Select id="np-copy" label="Copy" value={copyOf} onChange={setCopyOf} options={project.pipelines.map((p) => ({ value: p.id, label: p.name }))} />
-          </Field>
-        )}
-        {start === "template" && (
-          <Field label="Template" htmlFor="np-tmpl">
-            <Select id="np-tmpl" label="Template" value={template} onChange={setTemplate} options={TEMPLATES.map((t) => ({ value: t.id, label: t.name }))} />
           </Field>
         )}
         <p className="pl-psw__note">Voice, themes, accounts, guardrails and your score bar come from project settings and are shared. A recipe holds its own steps and when it starts.</p>

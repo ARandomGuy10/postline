@@ -1,10 +1,10 @@
 import { defaultConfig, STEP_INFO, type Pipeline, type Step, type StepType } from "@postline/shared";
 
-/** Your review has to stay before Schedule; any change that breaks that is refused. */
+/** Your review has to stay before Schedule; any change that breaks that is refused. A recipe that doesn't make posts has no Schedule. */
 export const orderOk = (steps: Step[]) => {
   const r = steps.findIndex((s) => s.type === "review");
   const s = steps.findIndex((x) => x.type === "schedule");
-  return r >= 0 && s >= 0 && r < s;
+  return r >= 0 && (s < 0 || r < s);
 };
 
 export const fixed = (s: Step) => s.type === "review" || s.type === "schedule";

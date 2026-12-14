@@ -1,4 +1,4 @@
-import type { MediaStopAt, MediaUsage, Parts, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage, CaptureKind, CaptureSource, EnrichStatus } from "@postline/shared";
+import type { MediaStopAt, MediaUsage, Parts, Pipeline, RunnerInventory, Platform, PostMetrics, ProjectRules, Skill, Stage, CaptureKind, CaptureSource, EnrichStatus, Output } from "@postline/shared";
 export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
@@ -76,6 +76,8 @@ export interface Post {
   platform_url: string | null;
   /** The pipeline whose run drafted it. */
   pipeline_id?: string | null;
+  /** post, or a script, clip picks or reel a recipe made (those stay in Postline). Absent on old rows means post. */
+  output?: Output;
   version: number;
   created_at: string;
   updated_at: string;

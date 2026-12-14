@@ -51,7 +51,7 @@ agent.get("/context", async (c) => {
   });
 });
 
-const AGENT_POST_FIELDS = ["id", "project_id", "account_id", "stage", "format", "hook", "body", "thread_json", "alt_text", "research_json", "score", "score_json", "review_note", "version"] as const;
+const AGENT_POST_FIELDS = ["id", "project_id", "account_id", "stage", "format", "output", "hook", "body", "thread_json", "alt_text", "research_json", "score", "score_json", "review_note", "version"] as const;
 
 agent.get("/posts/:id", async (c) => {
   const post = await getPost(c.env.DB, c.get("workspaceId"), c.req.param("id"));

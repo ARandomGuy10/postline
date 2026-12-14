@@ -2,13 +2,14 @@ import { useEffect, useMemo, useState, type DragEvent, type ReactNode } from "re
 import { useQuery } from "@tanstack/react-query";
 import {
   BRIEF_FROM_SETTINGS, defaultStepBrief, nextRun, pipelineProblems, pipelineWarnings, pipelineSchema, SCORE_WEIGHTS, SCORE_KEYS, STEP_INFO, STEP_KINDS, STEP_TYPES, stepTools, stepWho, isClaudeStep, isCodeCheck, CODE_MODE_TYPES,
-  TEMPLATES, TOOL_NAME, WEEKDAYS, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
+  TEMPLATES, TOOL_NAME, WEEKDAYS, NEED_TEXT, OUTPUT_INFO, OUTPUTS, templateMakes, toScheduler, withMakes, type Output, type Pipeline, type Step, type StepConfig, type StepKind, type StepType, type Weekday,
 } from "@postline/shared";
-import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, SearchBox, Segmented, Select, Sheet, Switch, SwitchRow, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
+import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, OptionCards, SearchBox, Segmented, Select, Sheet, Switch, SwitchRow, TagInput, TextArea, TextInput, TextList, toast, type IconName } from "../ui";
 import { api, ApiError, type PipelineVersion, type Project } from "../../lib/api";
 import { displayTz, fmtAgo, fmtDayTime, tzCity } from "../../lib/format";
 import { useConfig, useDeletePipeline, useRestorePipelineVersion, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
 import { NewPipelineSheet } from "./PipelineSwitcher";
+import { OUTPUT_ICON, RecipePicker, SOON } from "./RecipePicker";
 import { HistorySheet } from "./HistorySheet";
 import { StepTools } from "./StepTools";
 import { skillNames, StepSkills } from "./StepSkills";
@@ -18,12 +19,13 @@ import "./PipelineEditor.css";
 const ICON: Record<StepType, IconName> = {
   notes: "note", web: "globe", trends: "results", watch: "eye", source: "link", angles: "bulb", calendar: "calendar", draft: "write", repurpose: "split",
   visual: "image", video: "film", slop: "scan", score: "gauge", rules: "safe", facts: "quote", critic: "users", review: "user", schedule: "send", custom: "braces",
+  script: "script", clips: "film", cut: "scissors",
 };
 const KIND_NAME: Record<StepKind, string> = { research: "Research", ideas: "Ideas", create: "Create", check: "Check", you: "You", publish: "Publish" };
 const DAY: Record<Weekday, string> = { mon: "Mon", tue: "Tue", wed: "Wed", thu: "Thu", fri: "Fri", sat: "Sat", sun: "Sun" };
 const HOURS = Array.from({ length: 24 }, (_, h) => ({ value: h, label: `${String(h).padStart(2, "0")}:00` }));
 const HOOKS = [{ value: "number", label: "Number first" }, { value: "question", label: "Question" }, { value: "contrarian", label: "Contrarian" }, { value: "story", label: "Story" }] as const;
-const WHO = { claude: "Claude", you: "You", postline: "Postline" } as const;
+const WHO = { claude: "Claude", you: "You", postline: "Postline", computer: "Your computer" } as const;
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 // "Money data (e.g. ...)" reads as "Money data" in one-line summaries; the inspector shows the rest.
 const themeTitle = (t: string) => t.replace(/\s*\(.+\)$/, "");
@@ -187,7 +189,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
           </>
         ) : (
           <>
-            <Button variant="ghost" disabled={!!problems.length || start.isPending} onClick={() => run(1)}>Test with 1 draft</Button>
+            <Button variant="ghost" disabled={!!problems.length || start.isPending} onClick={() => run(1)}>Test with 1 {toScheduler(p.makes) ? "draft" : OUTPUT_INFO[p.makes].one.toLowerCase()}</Button>
             <Button variant="primary" icon="play" disabled={!!problems.length || start.isPending} onClick={() => run()}>{start.isPending ? "Starting" : "Run now"}</Button>
           </>
         )}
@@ -195,7 +197,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
           trigger={<IconButton icon="more" label="More" />}
           items={[
             { label: "Version history", icon: "history", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "history" })) },
-            { label: "Start from a template", icon: "grid", onSelect: () => setSheet({ kind: "templates" }) },
+            { label: "Start from a prebuilt recipe", icon: "grid", onSelect: () => setSheet({ kind: "templates" }) },
             { label: "Copy as JSON", icon: "copy", hint: "For Claude", onSelect: () => void copy() },
             { label: "Paste a recipe", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
             { label: "Duplicate recipe", icon: "copy", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "duplicate" })) },
@@ -288,6 +290,16 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
                 </li>,
               ];
             })}
+            {/* What the recipe ends in: posts go on to the scheduler, everything else stays in Postline. */}
+            <li className="pl-node pl-node--trigger" data-sel={sel === "makes" || undefined}>
+              <span className="pl-node__grip" />
+              <span className="pl-node__dot"><Icon name={OUTPUT_ICON[p.makes]} size={18} /></span>
+              <button type="button" className="pl-node__card" onClick={() => setSel("makes")}>
+                <b>Makes</b>
+                <span className="pl-node__sum">{toScheduler(p.makes) ? "Posts, sent to your scheduler once you approve them" : `${OUTPUT_INFO[p.makes].name}, kept in Postline once you approve them`}</span>
+              </button>
+              <span className="pl-node__side" />
+            </li>
             <li className="pl-node pl-node--loop">
               <span className="pl-node__grip" />
               <span className="pl-node__dot"><Icon name="book" size={18} /></span>
@@ -300,7 +312,9 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
         </section>
 
         <aside className="pl-glasscard pl-insp" aria-label="Step settings">
-          {sel === "trigger" || !selected ? (
+          {sel === "makes" ? (
+            <MakesPanel p={p} setP={setP} />
+          ) : sel === "trigger" || !selected ? (
             <TriggerPanel p={p} setP={setP} engine={engine} />
           ) : (
             <StepPanel
@@ -311,6 +325,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
               index={p.steps.indexOf(selected)}
               count={p.steps.length}
               rules={rules}
+              makes={p.makes}
               bar={bar}
               setBar={setBar}
               problem={problemOf(selected.id)}
@@ -355,7 +370,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
         <TemplatesSheet
           onClose={() => setSheet(null)}
           onPick={(t) => {
-            setP({ ...p, name: t.name, template: t.id, steps: structuredClone(t.steps) });
+            setP(withMakes({ ...p, name: t.name, template: t.id, steps: structuredClone(t.steps) }, templateMakes(t)));
             setSel(t.steps[0]!.id);
             setSheet(null);
             toast(`${t.name} steps in place. Save to keep them`);
@@ -441,15 +456,39 @@ function TriggerPanel({ p, setP, engine }: { p: Pipeline; setP: (p: Pipeline) =>
             {next && <p className="pl-insp__note">Next run {fmtDayTime(next.toISOString())}</p>}
           </>
         )}
-        <div className="pl-insp__row">
+        {toScheduler(p.makes) && <div className="pl-insp__row">
           <span><b>Keep the calendar covered</b><small>{p.keepDays ? `Also runs when fewer than ${p.keepDays} days of posts are lined up, at most twice a day` : "Also run when you're about to run out of posts"}</small></span>
           <Switch checked={p.keepDays > 0} onChange={(on) => setP({ ...p, keepDays: on ? 7 : 0 })} label="Keep the calendar covered" />
-        </div>
+        </div>}
         {p.keepDays > 0 && (
           <Field label="Days ahead"><NumberStepper label="Days ahead" value={p.keepDays} min={1} max={30} onChange={(keepDays) => setP({ ...p, keepDays })} /></Field>
         )}
         {(sched.enabled || p.keepDays > 0) && engine === "routines" && <p className="pl-insp__note">Postline starts these runs. Turn off the schedule on the routine in Claude so it doesn't run twice.</p>}
         {(sched.enabled || p.keepDays > 0) && engine === "local" && <p className="pl-insp__note">Runs wait for the runner on your computer, so keep it on.</p>}
+      </div>
+    </>
+  );
+}
+
+/** What the recipe ends in. Switching between posts and the rest adds or removes the Schedule step. */
+function MakesPanel({ p, setP }: { p: Pipeline; setP: (p: Pipeline) => void }) {
+  const info = OUTPUT_INFO[p.makes];
+  return (
+    <>
+      <PanelHead icon={OUTPUT_ICON[p.makes]} title="Makes" sub="What this recipe ends in" />
+      <div className="pl-insp__body">
+        <OptionCards<Output>
+          label="Makes"
+          value={p.makes}
+          onChange={(o) => setP(withMakes(p, o))}
+          options={OUTPUTS.map((o) => ({ value: o, label: OUTPUT_INFO[o].name, detail: OUTPUT_INFO[o].desc, tag: OUTPUT_INFO[o].needs ? "Coming later" : undefined }))}
+        />
+        {info.needs?.map((n) => <p key={n} className="pl-insp__err" data-warn><Icon name="clock" size={16} />{NEED_TEXT[n]}</p>)}
+        <p className="pl-insp__note">
+          {toScheduler(p.makes)
+            ? "Every post goes to Your review first. Approved posts go to your scheduler."
+            : `Every ${info.one.toLowerCase()} goes to Your review first, like a post. Approved ones stay in Postline and never go to your scheduler, so this recipe has no Schedule step.`}
+        </p>
       </div>
     </>
   );
@@ -519,8 +558,8 @@ function BriefEditor({ s, bar, onCfg, onChange }: { s: Step; bar: number; onCfg:
   );
 }
 
-function StepPanel({ s, prev, firstClaude, index, count, rules, bar, setBar, problem, warning, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
-  s: Step; prev?: Step; firstClaude: boolean; index: number; count: number; rules: Project["rules"]; bar: number; setBar: (n: number) => void; problem?: string; warning?: string;
+function StepPanel({ s, prev, firstClaude, index, count, rules, makes, bar, setBar, problem, warning, onChange, onCfg, onMove, onRemove, onDuplicate, onOpenSettings, onOpenNotes, projectSlug }: {
+  s: Step; prev?: Step; firstClaude: boolean; index: number; count: number; rules: Project["rules"]; makes: Output; bar: number; setBar: (n: number) => void; problem?: string; warning?: string;
   onChange: (patch: Partial<Step>) => void; onCfg: (patch: StepConfig) => void; onMove: (to: number) => void; onRemove: () => void; onDuplicate: () => void;
   onOpenSettings: () => void; onOpenNotes: () => void; projectSlug: string;
 }) {
@@ -599,6 +638,30 @@ function StepPanel({ s, prev, firstClaude, index, count, rules, bar, setBar, pro
       );
       break;
     }
+    case "script":
+      body = (
+        <>
+          <div className="pl-insp__pair">
+            <Field label="Scripts per run"><NumberStepper label="Scripts per run" value={c.perRun ?? 3} min={1} max={12} onChange={(perRun) => onCfg({ perRun })} /></Field>
+            <Field label="Seconds each"><NumberStepper label="Seconds each" value={c.seconds ?? 45} min={10} max={180} step={5} onChange={(seconds) => onCfg({ seconds })} /></Field>
+          </div>
+          <Field label="On screen">
+            <Segmented label="On screen" value={c.style ?? "talking"} onChange={(style) => onCfg({ style })} options={[{ value: "talking", label: "You, to camera" }, { value: "voiceover", label: "Voiceover on b-roll" }]} />
+          </Field>
+          <p className="pl-insp__note">Each script has a hook, the lines to say and a shot list. Approved scripts stay in Postline for you to film.</p>
+          <Shared label="Voice" onOpenSettings={onOpenSettings}>Writes as {rules.persona.name}: {rules.tone || "no tone set"}</Shared>
+        </>
+      );
+      break;
+    case "clips":
+    case "cut":
+      body = (
+        <>
+          <p className="pl-insp__note">{info.desc}.</p>
+          <p className="pl-insp__note">{s.type === "cut" ? "The runner on your computer will cut the reel with ffmpeg, so your footage never leaves it." : "Claude will search the catalogue the runner makes of your footage; the files stay on your computer."}</p>
+        </>
+      );
+      break;
     case "visual":
     case "video":
       body = <Shared label="Visual style" onOpenSettings={onOpenSettings}>{rules.visuals || "Not set yet"}</Shared>;
@@ -642,9 +705,9 @@ function StepPanel({ s, prev, firstClaude, index, count, rules, bar, setBar, pro
     case "review":
       body = (
         <>
-          <p className="pl-insp__lock"><Icon name="lock" size={16} />This step stays, and always comes before Schedule. Nothing reaches your scheduler without your approval.</p>
+          <p className="pl-insp__lock"><Icon name="lock" size={16} />{toScheduler(makes) ? "This step stays, and always comes before Schedule. Nothing reaches your scheduler without your approval." : `This step stays. You see every ${OUTPUT_INFO[makes].one.toLowerCase()} before it counts as done.`}</p>
           <div className="pl-insp__out">
-            <span>Approve<b>Goes to Schedule</b></span>
+            <span>Approve<b>{toScheduler(makes) ? "Goes to Schedule" : OUTPUT_INFO[makes].approved.split(".")[0]}</b></span>
             <span>Edit, then approve<b>Claude learns from edits</b></span>
             <span>Request changes with a note<b>Rewritten next run</b></span>
             <span>Reject<b>Never posted</b></span>
@@ -757,7 +820,7 @@ function LibrarySheet({ has, onPick, onClose }: { has: Set<StepType>; onPick: (t
                   return (
                     <button key={t} type="button" className="pl-lib__tile" data-kind={STEP_INFO[t].kind} disabled={taken} title={taken ? "Already in this recipe" : undefined} onClick={() => onPick(t)}>
                       <span className="pl-node__dot"><Icon name={ICON[t]} size={18} /></span>
-                      <span><b>{STEP_INFO[t].name}</b><small>{STEP_INFO[t].desc}</small></span>
+                      <span><b>{STEP_INFO[t].name}</b><small>{STEP_INFO[t].needs ? SOON[STEP_INFO[t].needs!.at(-1)!] : STEP_INFO[t].desc}</small></span>
                     </button>
                   );
                 })}
@@ -772,17 +835,10 @@ function LibrarySheet({ has, onPick, onClose }: { has: Set<StepType>; onPick: (t
 
 function TemplatesSheet({ onPick, onClose }: { onPick: (t: (typeof TEMPLATES)[number]) => void; onClose: () => void }) {
   return (
-    <Sheet open onClose={onClose} title="Start from a template">
+    <Sheet open onClose={onClose} title="Start from a prebuilt recipe">
       <div className="pl-lib">
-        <p className="pl-insp__note">Replaces the steps. Project settings and when it starts stay as they are.</p>
-        <div className="pl-lib__tiles">
-          {TEMPLATES.map((t) => (
-            <button key={t.id} type="button" className="pl-lib__tile pl-lib__tmpl" onClick={() => onPick(t)}>
-              <span><b>{t.name}</b><small>{t.desc}</small></span>
-              <span className="pl-lib__flow" aria-hidden="true">{t.steps.filter((s) => s.on).map((s) => <i key={s.id} data-kind={STEP_INFO[s.type].kind} />)}</span>
-            </button>
-          ))}
-        </div>
+        <p className="pl-insp__note">Replaces the steps and what it makes. Project settings and when it starts stay as they are.</p>
+        <RecipePicker onPick={onPick} />
       </div>
     </Sheet>
   );
