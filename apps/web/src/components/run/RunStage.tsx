@@ -174,7 +174,7 @@ function Rail({ view }: { view: RunView }) {
   const rows: RailStep[] = view.rail ?? RUN_STAGES.map((s, i) => ({ ...view.stages[i]!, key: s.key, label: s.label, kind: (["connect", "research", "create", "check", "you"] as const)[i]! }));
   const last = rows.length - 1;
   return (
-    <ol className="pl-rs__rail" aria-label="Pipeline">
+    <ol className="pl-rs__rail" aria-label="Recipe steps">
       {rows.map((st, i) => {
         const state = view.failed && st.state === "now" ? "fail" : st.state;
         const time = st.secs == null ? (st.state === "now" && i === last ? "Now" : "") : fmtClock(st.secs);

@@ -5,6 +5,7 @@ import { ProjectSettings } from "../components/pipeline/ProjectSettings";
 import { useProject } from "../lib/project";
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { WorkspaceSection } from "./settings/WorkspaceSection";
+import { PartsSection } from "./settings/PartsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { AgentsSection } from "./settings/AgentsSection";
 import { MediaSection } from "./settings/MediaSection";
@@ -21,13 +22,13 @@ type TabId = "project" | "appearance" | "projects" | "connections" | "media" | "
 const TABS: readonly Tab<TabId>[] = [
   { id: "project", label: "Project", icon: "settings" },
   { id: "appearance", label: "Appearance", icon: "palette" },
-  { id: "projects", label: "Projects", icon: "layers" },
+  { id: "projects", label: "Workspace", icon: "layers" },
   { id: "connections", label: "Scheduler and AI", icon: "plug" },
   { id: "media", label: "Media", icon: "image" },
   { id: "agents", label: "Agents", icon: "bot" },
 ];
 // Old links point at a section (#scheduler, #ai, #projects); each lives on one tab.
-const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", workspace: "projects", media: "media", agents: "agents" };
+const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "connections", projects: "projects", workspace: "projects", parts: "projects", media: "media", agents: "agents" };
 
 const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
 
@@ -141,7 +142,7 @@ export function Settings() {
       <div className="pl-settings__panel" {...tabPanelProps(tab)}>
         {tab === "project" && <ProjectTab />}
         {tab === "appearance" && <AppearanceTab a={a} />}
-        {tab === "projects" && <div className="pl-settings__stack"><WorkspaceSection /><ProjectsSection /></div>}
+        {tab === "projects" && <div className="pl-settings__stack"><WorkspaceSection /><PartsSection /><ProjectsSection /></div>}
         {tab === "agents" && <AgentsSection />}
         {tab === "media" && <MediaSection />}
         {tab === "connections" && (

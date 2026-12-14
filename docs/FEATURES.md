@@ -42,7 +42,10 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 **Where:** opens by itself the first time you visit, at `/setup`. The app sends you back here until setup is done.
 
-**What it does:** walks you through four short steps: your workspace, your first project (what it is and which themes to post about), your social accounts, your scheduler and how Claude should run. Each key you paste is encrypted before it's saved and can't be read back from the browser.
+**What it does:** walks you through six short steps: your workspace, **what you'll use Postline for**, your first project (what it is and which themes to post about), your social accounts, your scheduler, and running Claude on your computer. Each key you paste is encrypted before it's saved and can't be read back from the browser.
+
+- **What will you use Postline for:** one card per part of the journey with a switch: Ideas, Library, Plan and post, Learn. Make (recipes) is always on. Parts you switch off leave the menu, and their data stays. With Plan and post off, setup skips the scheduler step. Change it later in **Settings > Workspace > What you use it for**, or have an agent call the MCP tool `set_parts`.
+- **Run Claude on your computer:** the only engine setup offers. Claude Code runs on the Claude plan you already have, through the runner (`runner/README.md`), so there is no API key to pay for. Cloud routines and an API key are under **Settings > Scheduler and AI > Claude > Advanced**.
 
 **How to use it:** press Get started and fill in each step. Anything you skip becomes a to-do on Home, so you can finish later. With one project and Claude connected, the last screen takes you straight to that project's recipe so you can try a first run.
 
@@ -50,13 +53,17 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 | --- | --- | --- |
 | ![Welcome](screens/welcome.jpg) | ![Project step](screens/setup-project.jpg) | ![Setup done](screens/setup-done.jpg) |
 
+| What you'll use it for | Your computer | In Settings |
+| --- | --- | --- |
+| ![Pick your parts](screens/setup-parts.jpg) | ![Run on your computer](screens/setup-runner.jpg) | ![Parts in Settings](screens/settings-parts.jpg) |
+
 ---
 
 ## Every day
 
 ### The tabs
 
-The rail follows the creator journey, and every part except Make is optional:
+The rail follows the creator journey, and every part except Make is optional (switch parts in setup or Settings > Workspace; the rail and phone tabs show only what's on):
 
 | Tab | What it's for | Was |
 | --- | --- | --- |
@@ -376,17 +383,15 @@ Open a scheduled post, **...** > **Unschedule**. It's deleted from the scheduler
 
 ## Choosing how Claude runs
 
-**Where:** Settings > **Scheduler and AI** > Claude.
-
-Pick one per workspace:
+**Where:** Settings > **Scheduler and AI** > Claude. The runner on your computer is the default and the only choice in setup; the others sit under **Advanced**.
 
 | Engine | Runs on | Good for |
 | --- | --- | --- |
-| **Anthropic API key** (recommended) | Postline itself | Simplest. Pay per use on your own key. Can't search the web yet, and each post's notes say so. Picking it in Settings names the pipelines with web steps first, and the editor marks those steps. |
-| **Claude Code routines** | claude.ai, on your Claude plan | Scheduled runs on your plan, with web research. Paste the prompts from `routines/`. |
-| **Claude Code on your computer** | Your Mac or PC, on your Claude plan | Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
+| **Claude Code on your computer** (recommended) | Your Mac or PC, on your Claude plan | Runs on the subscription you already have. Full tools, your skills and connectors. Needs the runner open (`runner/README.md`). Settings shows when it last checked in. |
+| **Claude Code routines** (Advanced) | claude.ai, on your Claude plan | Scheduled runs in the cloud, with web research. Paste the prompts from `routines/`. |
+| **Anthropic API key** (Advanced) | Postline itself | Pay per use on your own key. Can't search the web yet, and each post's notes say so. Picking it names the recipes with web steps first, and the editor marks those steps. |
 
-**When your computer is off:** if the runner hasn't checked in for a day, the hourly cron skips scheduled runs instead of queueing runs that would fail two hours later. Each skip shows in the run list (with Retry) and Home says **Runs can't start**, naming the pipeline. Turn on **If the computer is offline, use routines** (under the engine choice, off by default) and those runs go to your Research and draft routine instead; set the routine up first by picking Claude Code routines, saving, then switching back.
+**When your computer is off:** if the runner hasn't checked in for a day, the hourly cron skips scheduled runs instead of queueing runs that would fail two hours later. Each skip shows in the run list (with Retry) and Home says **Runs can't start**, naming the pipeline. Turn on **If the computer is offline, use routines** (under **When your computer is off**, off by default) and those runs go to your Research and draft routine instead; set the routine up first by picking Claude Code routines under Advanced, saving, then switching back.
 
 ![Runs can't start on Home](screens/today-runs-cant-start.jpg)
 

@@ -45,7 +45,7 @@ export function Connect() {
               <p className="pl-setup__lead">It will work as your social media manager. Talk to it from your phone or computer and it changes things here.</p>
               <ul className="pl-connect__list">
                 <li data-tone="ok"><Icon name="check" size={16} />Read what's waiting, edit drafts, add notes</li>
-                <li data-tone="ok"><Icon name="check" size={16} />Start runs, change projects and pipelines</li>
+                <li data-tone="ok"><Icon name="check" size={16} />Start runs, change projects and recipes</li>
                 <li data-tone="no"><Icon name="lock" size={16} />Approve, schedule or post. That stays with you</li>
                 <li data-tone="no"><Icon name="lock" size={16} />See keys or connect the scheduler</li>
               </ul>
