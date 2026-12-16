@@ -77,7 +77,7 @@ The sidebar follows the creator journey, grouped by phase: **Home**, then **Coll
 
 ![Sidebar grouped by phase](screens/sidebar-phases.jpg)
 
-**Catch an idea** under the project switcher (the round **+** on narrower screens, and in the middle of the tab bar on a phone) (in the middle of the tab bar on a phone) catches an idea from anywhere. Project settings moved to **Settings > Project**. The API and MCP tools still say "pipeline" where the app says "recipe", and "notes" where it says "ideas". Old links (`/today`, `/board`, `/calendar`, `/studio`, `/results`) still work and land on the new tab.
+**Catch an idea** under the project switcher (the round **+** on narrower screens, and in the middle of the tab bar on a phone) catches an idea from anywhere. Project settings moved to **Settings > Project**. The API and MCP tools still say "pipeline" where the app says "recipe", and "notes" where it says "ideas". Old links (`/today`, `/board`, `/calendar`, `/studio`, `/results`) still work and land on the new tab.
 
 ### Quick capture
 
@@ -102,7 +102,7 @@ The sidebar follows the creator journey, grouped by phase: **Home**, then **Coll
 
 ### Home
 
-**Where:** the house icon in the rail (or the first tab on a phone). Also the page you land on.
+**Where:** the house icon in the rail (or the first tab on a phone, which has its own simpler Home: see [Phone](#phone)). Also the page you land on.
 
 **What it does:** answers one question in big type, in two tones: "You're covered until Fri 18 Dec." and, quieter under it, "6 drafts take you to Sat 19 Dec." (the days every posting slot on every account is filled, now and once you approve what's waiting). Above it, a small line says the date, the project and, with Claude on your computer, whether the runner is on. Under it:
 
@@ -136,7 +136,7 @@ The sidebar follows the creator journey, grouped by phase: **Home**, then **Coll
 | Next / previous | `J` / `K` | Move through the queue. |
 | Leave | `Esc` | Back to where you were. |
 
-The bottom bar says how far approving everything would cover you. On a phone the actions sit in a bottom bar under your thumb.
+The bottom bar says how far approving everything would cover you. On a phone a thumb bar holds Skip, Change and Approve (see [Phone](#phone)).
 
 ![Review](screens/review.jpg)
 
@@ -273,9 +273,9 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 | --- | --- |
 | ![Make and judge](screens/make-and-judge.jpg) | ![Run legs](screens/run-legs.jpg) |
 
-| Step library | On a phone |
+| Step library | Recipes on a phone |
 | --- | --- |
-| ![Step library](screens/step-library.jpg) | ![Pipelines on a phone](screens/pipelines-phone.jpg) |
+| ![Step library](screens/step-library.jpg) | ![Recipes on a phone](screens/phone-recipes.jpg) |
 
 The step inspector shows shared project settings read-only, as a list: each theme on its own row (a trailing "(e.g. ...)" shows as a quieter line under it) and each banned claim under **Never say**. Change them in Project settings.
 
@@ -506,10 +506,24 @@ Press `?` (or the keyboard icon) for the list. `N` catches an idea and `G` goes 
 
 ### Phone
 
-Everything works at phone width. The tab bar holds Home, Ideas, the **+** to catch an idea, Library and More (Make, Plan, Learn, Settings). Review's actions move to a bottom bar.
+The phone has its own app for quick work: catching ideas, reviewing, small fixes and running recipes. Editing recipe steps, settings and library folders stays on a computer (each says so, with **Open here** if you need it anyway). It works with every Appearance look.
 
-| Home | Review |
+- **Tabs:** Home, Review (with the number waiting), the **+** to catch an idea, Claude, and More. More is a sheet grouped by phase (Collect: Ideas, Library; Create: Recipes, Review; Grow: Plan, Learn) plus Settings, with a count where it helps.
+- **Home:** one answer in big type ("6 drafts waiting. Covered until Fri."), **Start review**, then what needs you, a recipe that's running (tap to watch), empty days this week, up next and what did well. Coverage and the numbers are folded one tap away.
+- **Review:** a thumb bar with **Skip** (it comes round again), **Change** and **Approve**. **Change** opens a quick sheet: fix the hook or text yourself, or tap what's wrong (Shorter, Stronger hook, No emoji, Less salesy, Plainer words) and add a line, typed or held to talk, for Claude to rewrite it on the next run. **Reject post** and the full editor (media, alt text, account) are in the same sheet.
+- **Recipes:** each recipe with when it runs, **Run now** (or **Watch** while it runs) and **Pause** or **Resume** for its schedule.
+- **Settings:** Appearance opens straight away; the other tabs say they're made for a computer, with **Open here**.
+- **Claude:** the tab opens the Claude chat.
+
+| Home | Review | Change this post |
+| --- | --- | --- |
+| ![Home on a phone](screens/phone-home.jpg) | ![Review on a phone](screens/phone-review.jpg) | ![Change this post](screens/phone-change.jpg) |
+
+| Recipes | More |
 | --- | --- |
+| ![Recipes on a phone](screens/phone-recipes.jpg) | ![More on a phone](screens/phone-more.jpg) |
+
+--- | --- |
 | ![Home on a phone](screens/phone-home.jpg) | ![Review on a phone](screens/phone-review.jpg) |
 
 ---

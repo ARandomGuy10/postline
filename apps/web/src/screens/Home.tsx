@@ -6,6 +6,8 @@ import { useConfig, useMetrics, useParts, usePosts, useToday } from "../lib/quer
 import { ReadyCards } from "../components/home/ReadyCards";
 import { WeekStrip, weekOf } from "../components/home/WeekStrip";
 import { DoingWell, standouts } from "../components/home/DoingWell";
+import { usePhone } from "../lib/phone";
+import { PhoneHome } from "../components/phone/PhoneHome";
 import "./Home.css";
 
 const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "alert", sent_back: "back", pipeline_not_ready: "flow", first_run: "play", auto_send_off: "send", send_failed: "alert", runs_cant_start: "terminal" };
@@ -14,8 +16,9 @@ const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "
 const runnerOn = (seen: string | null | undefined) => !!seen && Date.now() - new Date(seen).getTime() < 10 * 60_000;
 const daysAgo = (n: number) => new Date(Date.now() - n * 86_400_000).toISOString().slice(0, 10);
 
+/** Home: the phone gets its own, simpler screen (components/phone/PhoneHome). */
 export function Home() {
-  return <DesktopHome />;
+  return usePhone() ? <PhoneHome /> : <DesktopHome />;
 }
 
 /**

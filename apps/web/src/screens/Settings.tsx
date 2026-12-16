@@ -1,9 +1,11 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { AccentPicker, AngleDial, EmptyState, Icon, SceneTiles, Segmented, SettingGroup, Sk, Slider, StyleCards, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { AccentPicker, AngleDial, Button, EmptyState, Icon, SceneTiles, Segmented, SettingGroup, Sk, Slider, StyleCards, Tabs, tabPanelProps, type Tab } from "../components/ui";
 import { WallpaperPicker } from "../components/WallpaperPicker";
 import { ProjectSettings } from "../components/pipeline/ProjectSettings";
 import { useProject } from "../lib/project";
+import { usePhone } from "../lib/phone";
+import { EditOnComputer } from "../components/phone/EditOnComputer";
 import { ProjectsSection } from "./settings/ProjectsSection";
 import { WorkspaceSection } from "./settings/WorkspaceSection";
 import { PartsSection } from "./settings/PartsSection";
@@ -159,9 +161,13 @@ export function Settings() {
   const [params, setParams] = useSearchParams();
   const fromHash = TAB_OF_HASH[hash.slice(1)];
   const { project } = useProject();
-  // With one project picked, Settings opens on it; across all projects, on the look.
-  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : fromHash ?? (project ? "project" : "appearance");
+  const phone = usePhone();
+  // With one project picked, Settings opens on it; across all projects (and on a phone), on the look.
+  const tab: TabId = TABS.some((t) => t.id === params.get("tab")) ? (params.get("tab") as TabId) : fromHash ?? (project && !phone ? "project" : "appearance");
   const pick = (id: TabId) => setParams((p) => { p.set("tab", id); return p; }, { replace: true });
+  // On a phone only Appearance opens straight away; the rest is set up on a computer, one tap away if needed.
+  const [anyway, setAnyway] = useState(false);
+  const onComputer = phone && tab !== "appearance" && !anyway;
 
   // Links from Today's to-dos point at a section (#scheduler, #ai): open its tab, then scroll to it.
   useEffect(() => {
@@ -175,16 +181,25 @@ export function Settings() {
       <h1>Settings</h1>
       <Tabs label="Settings" tabs={TABS} value={tab} onChange={pick} />
       <div className="pl-settings__panel" {...tabPanelProps(tab)}>
-        {tab === "project" && <ProjectTab />}
-        {tab === "appearance" && <AppearanceTab a={a} />}
-        {tab === "projects" && <div className="pl-settings__stack"><WorkspaceSection /><PartsSection /><ProjectsSection /></div>}
-        {tab === "agents" && <AgentsSection />}
-        {tab === "media" && <MediaSection />}
-        {tab === "connections" && (
-          <div className="pl-setsec__pair">
-            <SchedulerSection />
-            <AiSection />
-          </div>
+        {onComputer && (
+          <EditOnComputer action={<Button size="sm" onClick={() => setAnyway(true)}>Open here</Button>}>
+            {TABS.find((t) => t.id === tab)?.label} settings are made for a computer
+          </EditOnComputer>
+        )}
+        {!onComputer && (
+          <>
+            {tab === "project" && <ProjectTab />}
+            {tab === "appearance" && <AppearanceTab a={a} />}
+            {tab === "projects" && <div className="pl-settings__stack"><WorkspaceSection /><PartsSection /><ProjectsSection /></div>}
+            {tab === "agents" && <AgentsSection />}
+            {tab === "media" && <MediaSection />}
+            {tab === "connections" && (
+              <div className="pl-setsec__pair">
+                <SchedulerSection />
+                <AiSection />
+              </div>
+            )}
+          </>
         )}
       </div>
     </div>
