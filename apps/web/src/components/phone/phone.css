@@ -1,0 +1,60 @@
+/* The phone's own screens (Home, Recipes) and the bits they share. Only shown under 760 px. */
+.pl-oncomputer { display: flex; align-items: center; gap: var(--space-3); color: var(--text-faint); font-size: var(--text-md); }
+.pl-oncomputer > span { flex: 1; }
+
+.pl-ph { display: grid; gap: var(--space-4); padding: var(--space-4) var(--space-4) var(--space-5); }
+.pl-ph__kick { color: var(--text-faint); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.pl-ph__kick b { color: var(--text-sub); font-weight: var(--weight-medium); }
+/* One answer in big type: the fact, then the follow-up in a quieter tone. */
+.pl-ph__head { font-size: 40px; line-height: 1.04; letter-spacing: -0.03em; font-weight: var(--weight-regular); margin: 0 0 var(--space-2); }
+.pl-ph__head span { display: block; color: var(--text-faint); }
+.pl-ph > .pl-btn { width: 100%; height: 56px; font-size: var(--text-lg); border-radius: var(--radius-pill); }
+
+.pl-phonecard { display: grid; gap: var(--space-3); padding: var(--space-4) var(--space-5); border-radius: 22px; background: var(--surface); border: 1px solid var(--border); color: inherit; }
+.pl-phonecard__head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.pl-phonecard__head h2 { font-size: var(--text-lg); font-weight: var(--weight-medium); }
+.pl-phonecard__head span { color: var(--text-faint); font-size: var(--text-sm); }
+.pl-phonecard__sub { color: var(--text-sub); font-size: var(--text-md); }
+.pl-phonecard__acts { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+.pl-phonecard__acts .pl-btn { border-radius: var(--radius-pill); height: 44px; padding: 0 var(--space-5); }
+
+/* Empty days this week: small outlined tiles. */
+.pl-days { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: var(--space-2); }
+.pl-days a { display: grid; gap: 2px; padding: var(--space-3); border: 1px solid var(--border); border-radius: 16px; color: var(--text-sub); text-decoration: none; }
+.pl-days a b { color: var(--accent); font-weight: var(--weight-medium); }
+
+.pl-ph__running { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; text-decoration: none; }
+.pl-ph__running > .pl-more__icon { color: var(--accent); }
+.pl-ph__running p { display: grid; font-weight: var(--weight-medium); }
+.pl-ph__running p span { color: var(--text-sub); font-weight: var(--weight-regular); font-size: var(--text-sm); }
+
+.pl-ph__need { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: var(--space-3); align-items: center; color: inherit; text-decoration: none; padding: var(--space-2) 0; }
+.pl-ph__need + .pl-ph__need { border-top: 1px solid var(--border); }
+.pl-ph__need span { color: var(--text-sub); font-size: var(--text-sm); }
+
+.pl-recipe__state[data-tone="positive"] { color: var(--positive); }
+.pl-recipe__state[data-tone="faint"] { color: var(--text-faint); }
+.pl-ph__spin { animation: pl-ph-spin 1s linear infinite; }
+@keyframes pl-ph-spin { to { rotate: 360deg; } }
+@media (prefers-reduced-motion: reduce) { .pl-ph__spin { animation: none; } }
+.pl-phonecard__head a { color: var(--text-sub); font-size: var(--text-sm); }
+button.pl-phonecard { font: inherit; text-align: left; cursor: pointer; width: 100%; }
+
+/* Quick change sheet */
+.pl-qc { display: grid; gap: var(--space-4); }
+.pl-qc__asks { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pl-qc__say { display: flex; gap: var(--space-2); align-items: center; }
+.pl-qc__say .pl-input { flex: 1; height: 48px; border-radius: var(--radius-pill); padding: 0 var(--space-4); }
+.pl-qc__say .pl-iconbtn { width: 48px; height: 48px; border-radius: 50%; background: var(--surface-alt); }
+.pl-qc__say .pl-iconbtn[data-listening] { background: var(--accent); color: var(--accent-ink); }
+.pl-qc__hint { color: var(--text-sub); font-size: var(--text-sm); }
+
+/* Review thumb bar: Skip, Change, Approve within reach of a thumb. */
+.pl-abar.pl-thumb { display: grid; grid-template-columns: 56px 1fr 1.4fr; gap: var(--space-2); }
+.pl-abar.pl-thumb .pl-btn { height: 56px; border-radius: var(--radius-pill); font-size: var(--text-lg); padding: 0 var(--space-3); order: 0; }
+.pl-abar.pl-thumb .pl-btn .pl-btn__label { display: inline; }
+/* Review.css's phone rules reorder .pl-abar buttons; the thumb bar keeps its own order. */
+.pl-sess .pl-abar.pl-thumb > .pl-btn:nth-child(n) { order: 0; }
+.pl-qc__full { justify-self: start; }
+.pl-ph__need .pl-dot { justify-self: center; }
+.pl-ph__more { display: grid; }

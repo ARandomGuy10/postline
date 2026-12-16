@@ -1,7 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
 import { APP_NAME } from "@postline/shared";
-import { BrandMark, Icon, IconButton, Menu, ProjectDot, SideLink, type IconName, type MenuItem } from "../ui";
+import { BrandMark, Icon, IconButton, Menu, ProjectDot, SideLink, type MenuItem } from "../ui";
 import { useOverlayParam, useProject } from "../../lib/project";
 import { useShortcuts } from "../../lib/shortcuts";
 import { loadAppearance, MODES, setAppearance } from "../../lib/theme";
@@ -15,6 +15,7 @@ import { navGroups, visibleNav } from "../../lib/nav";
 import { useParts, useToday } from "../../lib/queries";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
 import { CaptureSheet } from "../capture/CaptureSheet";
+import { PhoneTabs } from "./PhoneTabs";
 import "./Shell.css";
 
 
@@ -54,7 +55,7 @@ function themeItems(openSettings: () => void): MenuItem[] {
   ];
 }
 
-/** App frame: left rail on laptops, top bar + bottom tabs on phones. Overlays live here so any screen can open them. */
+/** App frame: left rail on laptops; on phones a top bar and the phone's own tab bar (PhoneTabs). Overlays live here so any screen can open them. */
 export function Shell({ children }: { children?: ReactNode }) {
   const { slug } = useProject();
   const nav = useNavigate();
@@ -68,17 +69,9 @@ export function Shell({ children }: { children?: ReactNode }) {
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [pathname]);
-  const tab = (to: string, icon: IconName, label: string) => (
-    <button type="button" className="pl-tab" aria-current={pathname.startsWith(`${base}/${to}`) ? "page" : undefined} onClick={() => nav(`${base}/${to}`)}>
-      <Icon name={icon} />
-      {label}
-    </button>
-  );
   const parts = useParts();
   const items = visibleNav((p) => p === "make" || parts[p]);
   const reviewCount = useToday(slug).data?.reviewCount ?? 0;
-  // Phones: two tabs, the capture button, one more tab, then More with the rest and Settings.
-  const more = items.slice(3);
   // Review is a focused session: the rail stays, the strip and phone tabs step aside for its own bars.
   const focus = pathname.startsWith(`${base}/review`);
   return (
@@ -118,19 +111,7 @@ export function Shell({ children }: { children?: ReactNode }) {
         </div>
         {children ?? <Outlet />}
       </main>
-      <nav className="pl-tabs" aria-label="Main">
-        {items.slice(0, 2).map((n) => tab(n.to, n.icon, n.label))}
-        <CaptureButton variant="tab" />
-        {items[2] && tab(items[2].to, items[2].icon, items[2].label)}
-        <Menu
-          placement="top-end"
-          items={[
-            ...more.map((n): MenuItem => ({ label: n.label, icon: n.icon, onSelect: () => nav(`${base}/${n.to}`) })),
-            { label: "Settings", icon: "settings", onSelect: () => nav(`${base}/settings`) },
-          ]}
-          trigger={<button type="button" className="pl-tab" aria-current={[...more.map((n) => n.to), "settings"].some((t) => pathname.startsWith(`${base}/${t}`)) ? "page" : undefined}><Icon name="more" />More</button>}
-        />
-      </nav>
+      <PhoneTabs />
       <Overlays />
     </div>
   );

@@ -9,6 +9,8 @@ import type { Project, Run, Studio as StudioData } from "../lib/api";
 import { fmtAgo, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useStudio } from "../lib/queries";
+import { usePhone } from "../lib/phone";
+import { PhoneRecipes } from "../components/phone/PhoneRecipes";
 import "./Make.css";
 
 const RUN_LABEL: Record<Run["kind"], string> = { create: "Research and drafts", rescore: "Score again", weekly: "Weekly results" };
@@ -119,6 +121,12 @@ const TABS: readonly Tab<TabId>[] = [
  * and Live (the agents and runs). Ideas and project settings have their own tabs.
  */
 export function Make() {
+  const phone = usePhone();
+  const [editor, setEditor] = useState(false);
+  return phone && !editor ? <PhoneRecipes onOpenEditor={() => setEditor(true)} /> : <DesktopMake />;
+}
+
+function DesktopMake() {
   const { project, projects, loading } = useProject();
   const nav = useNavigate();
   const current = project ?? projects[0] ?? null;

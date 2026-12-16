@@ -3,11 +3,18 @@ import { Button, Coverage, EmptyState, Icon, ProjectDot, SectionLabel, Sk, SkLin
 import { fmtDay, fmtDayTime, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useParts, useToday } from "../lib/queries";
+import { usePhone } from "../lib/phone";
+import { PhoneHome } from "../components/phone/PhoneHome";
 import "./Home.css";
 
 const NEED_ICON: Record<string, IconName> = { unconnected: "plug", run_failed: "alert", sent_back: "back", pipeline_not_ready: "flow", first_run: "play", auto_send_off: "send", send_failed: "alert", runs_cant_start: "terminal" };
 
+/** Home: the phone gets its own, simpler screen (components/phone/PhoneHome). */
 export function Home() {
+  return usePhone() ? <PhoneHome /> : <DesktopHome />;
+}
+
+function DesktopHome() {
   const { slug, project, projects } = useProject();
   const today = useToday(slug);
   const parts = useParts();

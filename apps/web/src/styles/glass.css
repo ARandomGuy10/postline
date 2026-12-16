@@ -28,16 +28,16 @@
 }
 
 /* Frosted panel: tint + sheen + lit rim + soft shadow. */
-[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-full, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post) {
+[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-full, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post, .pl-phonecard) {
   background: var(--glass-sheen), var(--glass-tint);
   box-shadow: var(--glass-shadow);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
   border-color: transparent;
 }
-[data-theme^="glass"] :is(.pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar, .pl-week__post) { position: relative; }
+[data-theme^="glass"] :is(.pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-tally div, .pl-why, .pl-paper, .pl-sess__bar, .pl-week__post, .pl-phonecard) { position: relative; }
 @media (min-width: 761px) { [data-theme^="glass"] .pl-abar { position: relative; } }
-[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-full, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post)::before {
+[data-theme^="glass"] :is(.pl-rail, .pl-look__controls, .pl-stat, .pl-strip__acts, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-full, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-paper, .pl-sess__bar, .pl-ehero__card, .pl-week__post, .pl-phonecard)::before {
   content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1px; pointer-events: none;
   background: var(--glass-rim);
   -webkit-mask: linear-gradient(var(--mask-solid) 0 0) content-box, linear-gradient(var(--mask-solid) 0 0);
@@ -116,7 +116,7 @@
 }
 
 /* Solid surfaces: panels go opaque, the wallpaper stays. */
-[data-solid="true"] :is(.pl-rail, .pl-look__controls, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-full, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-sess__bar, .pl-ehero__card, .pl-week__post) { background: var(--glass-tint); }
+[data-solid="true"] :is(.pl-rail, .pl-look__controls, .pl-today__cov, .pl-today__side > section, .pl-foot, .pl-panel, .pl-card, .pl-pop, .pl-sheet, .pl-drawer, .pl-full, .pl-tally div, .pl-abar, .pl-tabs, .pl-why, .pl-sess__bar, .pl-ehero__card, .pl-week__post, .pl-phonecard) { background: var(--glass-tint); }
 
 /* Search and new ideas sit in one glass pill; their buttons are round. */
 [data-theme^="glass"] .pl-strip__acts .pl-iconbtn { border-radius: 50%; }
