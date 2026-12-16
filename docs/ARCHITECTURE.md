@@ -137,7 +137,7 @@ Every row carries a `workspace_id` (directly, or through its post) taken from th
 ## The dashboard
 
 - Screens in `apps/web/src/screens`, composites in `src/components`, the UI kit in `src/components/ui`. Screens may not use raw HTML controls; they compose the kit, so changing a component changes it everywhere (ESLint enforces this).
-- Colours and fonts live only in `src/styles/themes.css`, spacing and motion in `tokens.css`, the Glass look in `styles/glass.css`. Appearance settings switch `data-theme` attributes; nothing is hardcoded.
+- Colours and fonts live only in `src/styles/themes.css`, spacing and motion in `tokens.css`, the Glass look in `styles/glass.css`, the photo styles (Full wallpaper, Window, Desk, Duotone) in `styles/wallpaper.css` drawn by one fixed `.pl-wall` layer. Appearance settings switch `data-theme`, `data-look`, `data-wp` and `data-accent` attributes; nothing is hardcoded. An uploaded wallpaper is a shrunk JPEG in the D1 `wallpapers` table (one per workspace), served by `GET /api/wallpaper?v=<save time>`.
 - Data comes from `/api` through TanStack Query, with optimistic updates for Approve, Reject and Unschedule.
 
 ## MCP server

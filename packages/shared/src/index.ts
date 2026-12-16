@@ -17,3 +17,4 @@ export * from "./parts";
 export * from "./capture";
 export * from "./library";
 export * from "./outputs";
+export * from "./wallpaper";

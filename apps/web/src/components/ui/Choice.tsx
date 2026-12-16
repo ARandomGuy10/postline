@@ -86,12 +86,58 @@ export function AccentPicker<T extends string>({ value, options, onChange, label
           aria-label={o.label}
           title={o.label}
           className="pl-accent"
-          style={{ "--sw": `var(--acc-${o.id})`, "--sw-ink": `var(--acc-${o.id}-ink)` } as CSSProperties}
+          style={{ "--sw": `var(--acc-${o.id})`, "--sw-ink": `var(--acc-${o.id}-ink)`, ...(o.id === "auto" ? { "--sw-ring": "var(--text)" } : {}) } as CSSProperties}
           onClick={() => onChange(o.id)}
         >
-          {o.id === value && <Icon name="check" size={16} />}
+          {o.id === "auto" ? <span className="pl-accent__auto">Auto</span> : o.id === value && <Icon name="check" size={16} />}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** A wallpaper choice: a picture (thumbnail address), or an icon for Upload your own and None. */
+export interface WallTile<T extends string> { id: T; label: string; src?: string; icon?: "upload" | "x" }
+
+/** Photo tiles for the wallpaper, one selected (radio group). */
+export function WallpaperTiles<T extends string>({ value, options, onChange, label }: { value: T; options: readonly WallTile<T>[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="pl-walls" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.id} type="button" role="radio" aria-checked={o.id === value} className="pl-wallt" onClick={() => onChange(o.id)}>
+          <span className="pl-wallt__pic" data-empty={o.src ? undefined : ""} style={o.src ? { backgroundImage: `url("${o.src}")` } : undefined}>
+            {!o.src && o.icon && <Icon name={o.icon} size={18} />}
+            {o.id === value && <span className="pl-wallt__check"><Icon name="check" size={12} /></span>}
+          </span>
+          <span>{o.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Style cards: a name and one line each, one selected (radio group). */
+export function StyleCards<T extends string>({ value, options, onChange, label }: { value: T; options: readonly { value: T; label: string; detail: string }[]; onChange: (v: T) => void; label: string }) {
+  return (
+    <div className="pl-styles" role="radiogroup" aria-label={label}>
+      {options.map((o) => (
+        <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className="pl-stylec" onClick={() => onChange(o.value)}>
+          <span>{o.label}</span>
+          <small>{o.detail}</small>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** A labelled range slider with its value shown on the right (format it with `show`). */
+export function Slider({ label, value, min, max, step = 1, onChange, show }: { label: string; value: number; min: number; max: number; step?: number; onChange: (v: number) => void; show?: (v: number) => string }) {
+  const id = useId();
+  return (
+    <div className="pl-slider">
+      <label htmlFor={id}>{label}</label>
+      <input id={id} type="range" min={min} max={max} step={step} value={value} onChange={(e) => onChange(Number(e.target.value))} />
+      <span className="pl-slider__val">{show ? show(value) : value}</span>
     </div>
   );
 }

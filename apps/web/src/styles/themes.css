@@ -95,7 +95,10 @@
      data-gradient   mesh | linear | radial | solid
      data-accent     coral | blue | violet | pink | green | graphite
      data-glass      tinted | clear  (from Surface: Clear or Frosted)
-     data-solid      true            (Surface: Solid, no frost)
+     data-solid      true            (Surface: Solid, no frost; always for Window, Desk, Duotone)
+     data-look       full | window | desk | duotone | glass | lightbox  (the Style setting)
+     data-wp         darkroom | paper | window-light | dunes | coast | night-desert | glass | concrete | upload
+                     (only when a wallpaper style shows a photo; wallpaper.css draws it)
    --------------------------------------------------------------------------- */
 
 :root {
@@ -125,7 +128,10 @@
   --island: var(--surface-alt);
   --island-ink: var(--text);
   --island-sub: var(--text-sub);
+  --wall-dim-ink: #000;      /* what Dim mixes into the wallpaper: black in dark mode, white in light */
+  --wall-text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45); /* headlines sitting straight on a photo */
 }
+[data-theme$="-light"] { --wall-dim-ink: #fff; --wall-text-shadow: 0 1px 2px rgba(255, 255, 255, 0.35); }
 
 [data-theme="glass-dark"] {
   color-scheme: dark;
@@ -365,6 +371,21 @@
 [data-accent="pink"] { --accent: var(--acc-pink); --accent-ink: var(--acc-pink-ink); }
 [data-accent="green"] { --accent: var(--acc-green); --accent-ink: var(--acc-green-ink); }
 [data-accent="graphite"] { --accent: var(--acc-graphite); --accent-ink: var(--acc-graphite-ink); --switch-on: var(--positive); }
+
+/* Auto accent: the colour of the wallpaper (picked by eye for the built-in photos; an upload's hue is
+   measured in the browser and set as --wp-hue). With no wallpaper showing, Auto is coral. */
+[data-wp="darkroom"] { --wp-accent: #ff5a3c; --wp-accent-ink: #160b08; }
+[data-wp="paper"] { --wp-accent: #f0a35e; --wp-accent-ink: #1a1108; }
+[data-wp="window-light"] { --wp-accent: #ff8a3d; --wp-accent-ink: #1a0f07; }
+[data-wp="dunes"] { --wp-accent: #ff7b47; --wp-accent-ink: #1a0d07; }
+[data-wp="coast"] { --wp-accent: #f3a582; --wp-accent-ink: #1a100c; }
+[data-wp="night-desert"] { --wp-accent: #9fb0ff; --wp-accent-ink: #0d1020; }
+[data-wp="glass"] { --wp-accent: #4fd1b5; --wp-accent-ink: #07170f; }
+[data-wp="concrete"] { --wp-accent: #e8b36b; --wp-accent-ink: #1a1308; }
+[data-wp="upload"] { --wp-accent: hsl(var(--wp-hue, 14) 88% 64%); --wp-accent-ink: #141518; }
+[data-accent="auto"] { --accent: var(--wp-accent, var(--acc-coral)); --accent-ink: var(--wp-accent-ink, var(--acc-coral-ink)); }
+/* The Auto swatch in Settings: a soft rainbow, so it reads as "picked for you". */
+:root { --acc-auto: conic-gradient(from 200deg, #ff7a59, #f2c14e, #5ee2a0, #6ea8ff, #b892ff, #ff7a59); --acc-auto-ink: #141518; }
 
 /* Clear glass shows more of the wallpaper. */
 [data-theme="glass-dark"][data-glass="clear"] { --glass-tint: rgba(255, 255, 255, 0.02); }

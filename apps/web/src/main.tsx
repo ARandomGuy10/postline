@@ -9,7 +9,9 @@ import "./styles/themes.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
 import "./styles/glass.css";
+import "./styles/wallpaper.css";
 import { Shell } from "./components/layout/Shell";
+import { Wallpaper } from "./components/layout/Wallpaper";
 import { Toaster } from "./components/ui";
 import { Home } from "./screens/Home";
 import { Review } from "./screens/Review";
@@ -66,6 +68,7 @@ const router = createBrowserRouter([
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
+      <Wallpaper />
       <RouterProvider router={router} />
       <Toaster />
     </QueryClientProvider>

@@ -1,0 +1,44 @@
+/* The wallpaper styles (Full wallpaper, Window, Desk, Duotone). components/layout/Wallpaper.tsx puts
+   one .pl-wall behind the app; it shows only while <html> has data-wp (lib/theme.ts sets it).
+   Underneath they are the Glass themes, so every colour role comes from themes.css. */
+
+.pl-wall { display: none; }
+html[data-wp] .pl-wall { display: block; position: fixed; inset: 0; z-index: -1; overflow: hidden; pointer-events: none; }
+.pl-wall__img {
+  position: absolute; inset: calc(var(--wp-blur, 0px) * -2);
+  background: var(--wp-img) center / cover no-repeat;
+  filter: blur(var(--wp-blur, 0px));
+}
+.pl-wall__tone { display: none; position: absolute; inset: 0; }
+.pl-wall__dim { position: absolute; inset: 0; background: var(--wall-dim-ink); opacity: var(--wp-dim, 0.3); }
+
+/* The photo replaces the gradient wallpaper of Glass. */
+html[data-wp] body { background: var(--bg); }
+
+/* Headlines that sit straight on the photo stay readable. */
+html[data-wp]:is([data-look="full"], [data-look="window"], [data-look="duotone"]) .pl-page :is(h1, .pl-hero__kick, .pl-hero__sub) { text-shadow: var(--wall-text-shadow); }
+
+/* Window: the photo is a band at the top of the page that fades into a calm sheet. */
+html[data-wp][data-look="window"] .pl-wall { position: absolute; bottom: auto; height: 420px; -webkit-mask-image: linear-gradient(var(--mask-solid) 55%, transparent); mask-image: linear-gradient(var(--mask-solid) 55%, transparent); }
+
+/* Duotone: the photo in greys, recoloured with the accent. */
+html[data-wp][data-look="duotone"] .pl-wall__img { filter: grayscale(1) contrast(1.15) blur(var(--wp-blur, 0px)); }
+html[data-wp][data-look="duotone"] .pl-wall__tone { display: block; background: var(--accent); mix-blend-mode: color; opacity: 0.85; }
+
+/* Desk: the app is a window lying on the wallpaper. */
+@media (min-width: 761px) {
+  html[data-wp][data-look="desk"] .pl-shell {
+    margin: 28px; min-height: calc(100dvh - 56px); border-radius: 24px; overflow: clip;
+    background: var(--bg); box-shadow: var(--glass-shadow), 0 40px 120px -40px var(--wall-dim-ink);
+  }
+  html[data-wp][data-look="desk"] .pl-rail { top: 40px; height: calc(100dvh - 80px); }
+  html[data-wp][data-look="desk"] .pl-shell[data-focus] .pl-sess { min-height: calc(100dvh - 56px); }
+}
+
+@media (max-width: 760px) {
+  html[data-wp][data-look="window"] .pl-wall { height: 300px; }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  html[data-wp] .pl-wall__img { filter: none; }
+}

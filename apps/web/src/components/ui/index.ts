@@ -10,8 +10,8 @@ export { ScoreBar, ScoreBreakdown, NeedsMedia, RuleCheck, SlopFlags } from "./Sc
 export { PlatformPreview, postText, LIMITS as PLATFORM_LIMITS } from "./PlatformPreview";
 export { Coverage } from "./Coverage";
 export { Toaster, toast } from "./Toast";
-export { IconLink } from "./IconLink";
-export { Switch, SwitchRow, SettingGroup, MiniApp, SceneTiles, AccentPicker } from "./Choice";
+export { IconLink, SideLink } from "./IconLink";
+export { Switch, SwitchRow, SettingGroup, MiniApp, SceneTiles, AccentPicker, WallpaperTiles, StyleCards, Slider, type WallTile } from "./Choice";
 export { StatTiles, StatTile } from "./StatTile";
 export { OptionCards, IconTiles, NumberStepper, SecretField, StepBars } from "./Options";
 export { EmptyHero, Ghost } from "./EmptyHero";
