@@ -26,6 +26,12 @@ html[data-wp]:is([data-look="full"], [data-look="drawn"], [data-look="window"], 
 html[data-wp] :is(.pl-home__title2, .pl-home__meta) { color: var(--text-sub); }
 html[data-wp] .pl-home__meta span:nth-child(2), html[data-wp][data-theme$="-light"] .pl-home__meta { color: var(--text); }
 html[data-wp] .pl-home__link { color: var(--text-sub); }
+/* The Live line of agents would sit straight on the photo, so it gets its own glass. */
+html[data-wp][data-solid="false"] .pl-line {
+  padding: 8px 8px 34px; border-radius: var(--radius-card);
+  background: var(--glass-tint); box-shadow: var(--glass-shadow);
+  backdrop-filter: var(--glass-blur); -webkit-backdrop-filter: var(--glass-blur);
+}
 
 /* Drawn: the first Home mockup. Film grain over the drawn wallpaper, rounder panels, a light
    two-tone headline and small mono labels. Colours and the grain live in themes.css. */
