@@ -327,7 +327,7 @@ Your review). Every new project starts from
 - `POST /api/projects/{id}/pipelines` with `{ "name": "Reels", "template": "trends" }`
   or `{ "name": "Reels", "copyOf": "main" }` adds a pipeline, with its schedule off.
   `"template": "empty"` starts with only Your review and Schedule, to build step by step.
-- `DELETE /api/projects/{id}/pipelines/{pipelineId}` removes one; a project keeps at least one.
+- `DELETE /api/projects/{id}/pipelines/{pipelineId}` removes one. Removing the last leaves the project with none (`pipelines: []`); runs then return 409 `no_pipeline` until you create one.
 - `POST /api/runs` with `{ "kind": "create", "projectId": "...", "pipelineId": "reels", "count": 1 }`
   starts a test run with one draft; leave `count` out for the pipeline's own and
   `pipelineId` out for the first pipeline.

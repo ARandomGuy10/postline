@@ -269,8 +269,9 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 
 **How to use it:**
 
-- **Pick a pipeline** from the cards above the editor. Each card shows when it starts and whether it's ready. Two pipelines of one project can run at the same time.
-- **New recipe:** name it and start from **a prebuilt recipe**, grouped by what it makes (Posts: Research to post, From your notes, Trend jacking, Repurpose a link, Evergreen series, Make and judge. Scripts to film: Write me scripts. Clip picks: Pick clips for a script. Reels: Cut a reel from my footage), from **a copy** of one you have, or **empty** (pick what it makes; only Your review, plus Schedule for posts). Clip picks search your Library (see Library). Reels say "Needs reel cutting, coming later" and won't run until reel cutting ships. A new pipeline starts with its schedule off. **... > Duplicate pipeline** and **Delete pipeline** are in the menu; a project keeps at least one, and deleting one keeps its posts and runs.
+- **The list:** Recipes opens on a list of the project's recipes, one row each: what it makes, when it starts (or "Schedule off"), whether it's ready ("Ready, next Thu 08:00", "1 step to finish" or "Running now") and its last run. Search and a pager sit on the list. Click a row to open that recipe on its own page; **All recipes** takes you back (it asks you to save or discard first if you changed something). Two recipes of one project can run at the same time.
+- **No recipes yet:** a project with no recipes shows a short page that says what a recipe is, with **New recipe** and one-tap starts for Research to post and Write me scripts. Runs of a project with no recipes are refused with "has no recipes yet. Make one in Recipes first".
+- **New recipe** (the one main button on the list) opens its own page: on the left, start from **a prebuilt recipe**, grouped by what it makes (Posts: Research to post, From your notes, Trend jacking, Repurpose a link, Evergreen series, Make and judge. Scripts to film: Write me scripts. Clip picks: Pick clips for a script. Reels: Cut a reel from my footage), from **a copy** of one you have, or **empty** (pick what it makes; only Your review, plus Schedule for posts); on the right, its name and **Create recipe**, which opens the new recipe. Clip picks search your Library (see Library). Reels say "Needs reel cutting, coming later" and won't run until reel cutting ships. A new pipeline starts with its schedule off. **... > Duplicate recipe** and **Delete recipe** are in the menu of an open recipe. Deleting one keeps its posts and runs; deleting the last leaves the project with none until you make another.
 
 - **Turn steps on or off** with the switch (on shows a check), **drag** by the handle on the left to reorder, tap a step to edit its settings on the right (for example searches per run, how fresh, sites to prefer or skip).
 - **What Claude does** (every Claude step): the step's prompt, in a box you can edit. Your version replaces the default for that step; **Reset to default** brings it back. For steps whose prompt is built from their settings (Web research, Watch accounts, From a link, Pick angles, Write drafts, Score), your version stops following those settings, and the panel says so.
@@ -293,9 +294,13 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 
 ![Version history](screens/pipeline-history.jpg)
 
-| Pipelines | New recipe: prebuilt recipes by what they make |
+| Recipes: the list | No recipes yet |
 | --- | --- |
-| ![Recipes](screens/make-recipes.jpg) | ![New recipe](screens/new-pipeline.jpg) |
+| ![Recipes](screens/make-recipes.jpg) | ![No recipes yet](screens/recipes-empty.jpg) |
+
+| One recipe, opened | New recipe: prebuilt recipes by what they make |
+| --- | --- |
+| ![One recipe](screens/recipe-open.jpg) | ![New recipe](screens/new-pipeline.jpg) |
 
 | A recipe that makes scripts | A script in Review |
 | --- | --- |
@@ -544,7 +549,7 @@ The phone has its own app for quick work: catching ideas, reviewing, small fixes
 - **Tabs:** Home, Review (with the number waiting), the **+** to catch an idea, Claude, and More. More is a sheet grouped by phase (Collect: Ideas, Library; Create: Recipes, Review; Grow: Plan, Learn) plus Settings, with a count where it helps.
 - **Home:** one answer in big type ("6 drafts waiting. Covered until Fri."), **Start review**, then what needs you, a recipe that's running (tap to watch), empty days this week, up next and what did well. Coverage and the numbers are folded one tap away.
 - **Review:** a thumb bar with **Skip** (it comes round again), **Change** and **Approve**. **Change** opens a quick sheet: fix the hook or text yourself, or tap what's wrong (Shorter, Stronger hook, No emoji, Less salesy, Plainer words) and add a line, typed or held to talk, for Claude to rewrite it on the next run. **Reject post** and the full editor (media, alt text, account) are in the same sheet.
-- **Recipes:** each recipe with when it runs, **Run now** (or **Watch** while it runs) and **Pause** or **Resume** for its schedule.
+- **Recipes:** each recipe with when it runs, **Run now** (or **Watch** while it runs) and **Pause** or **Resume** for its schedule. A project with no recipes says to make one on a computer.
 - **Settings:** Appearance opens straight away; the other tabs say they're made for a computer, with **Open here**.
 - **Claude:** the tab opens the [Claude chat](#claude-chat) full screen, with the tab bar still below it. **Done** closes it.
 

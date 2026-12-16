@@ -157,14 +157,13 @@ api.post("/projects/:id/pipelines/:pipelineId/versions/:versionId/restore", asyn
   return c.json(await pipelineOut(c.env.DB, ws, await projectBy(c.env.DB, ws, project.id), pipelineId));
 });
 
-// Removes a pipeline. Its past runs and drafts stay. A project keeps at least one.
+// Removes a pipeline. Its past runs and drafts stay. Removing the last leaves the project with none.
 api.delete("/projects/:id/pipelines/:pipelineId", async (c) => {
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, c.req.param("id"));
   const all = readPipelines(project.pipeline_json);
   const id = c.req.param("pipelineId");
   if (!all.some((p) => p.id === id)) throw notFound("Pipeline");
-  if (all.length === 1) throw new ApiError(409, "last_pipeline", "A project needs at least one pipeline");
   await setPipeline(c.env.DB, ws, project.id, writePipelines(all.filter((p) => p.id !== id)));
   return c.json({ ok: true, pipelines: all.filter((p) => p.id !== id) });
 });

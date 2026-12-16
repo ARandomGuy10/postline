@@ -1,6 +1,6 @@
 import { nextRun, OUTPUT_INFO, type Pipeline } from "@postline/shared";
 import { Button, EmptyState, Sk, toast } from "../ui";
-import { whenText } from "../pipeline/PipelineSwitcher";
+import { whenText } from "../pipeline/NewRecipe";
 import { ApiError, type Project, type Run } from "../../lib/api";
 import { displayTz, fmtAgo, fmtTime, plural } from "../../lib/format";
 import { useOverlayParam, useProject } from "../../lib/project";
@@ -30,6 +30,16 @@ export function PhoneRecipes({ onOpenEditor }: { onOpenEditor: () => void }) {
 
   if (loading) return <div className="pl-ph" aria-busy="true"><Sk w={220} h={84} /><Sk h={150} r={22} /><Sk h={150} r={22} /></div>;
   if (!shown.length) return <div className="pl-ph"><EmptyState title="No projects yet">Add a project on a computer to build its recipes.</EmptyState></div>;
+
+  if (!total)
+    return (
+      <div className="pl-ph">
+        <p className="pl-ph__kick">Recipes · <b>{project?.name ?? "All projects"}</b></p>
+        <EmptyState title="No recipes yet" action={<Button size="sm" onClick={onOpenEditor}>Open here</Button>}>
+          A recipe is what a run does: research, write, check, then hand the results to you. Make one on a computer, where there's room to pick its steps.
+        </EmptyState>
+      </div>
+    );
 
   return (
     <div className="pl-ph">
