@@ -230,7 +230,7 @@ export async function listPosts(db: D1Database, ws: string, q: PostListQuery) {
   }
   const w = `WHERE ${where.join(" AND ")}`;
   const [rows, count] = await db.batch<PostRow | { n: number }>([
-    db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM media m WHERE m.post_id = p.id) AS media_count FROM posts p ${w} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`).bind(...args, q.pageSize, (q.page - 1) * q.pageSize),
+    db.prepare(`SELECT p.*, (SELECT COUNT(*) FROM media m WHERE m.post_id = p.id) AS media_count, (SELECT m.public_url FROM media m WHERE m.post_id = p.id AND m.mime LIKE 'image/%' ORDER BY m.created_at LIMIT 1) AS thumb_url FROM posts p ${w} ORDER BY p.updated_at DESC LIMIT ? OFFSET ?`).bind(...args, q.pageSize, (q.page - 1) * q.pageSize),
     db.prepare(`SELECT COUNT(*) AS n FROM posts p ${w}`).bind(...args),
   ]);
   return { posts: rows!.results as PostRow[], total: (count!.results[0] as { n: number } | undefined)?.n ?? 0 };

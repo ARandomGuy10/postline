@@ -67,6 +67,11 @@ export const SURFACES = [
   { value: "solid", label: "Solid" },
 ] as const;
 
+export const SIDEBARS = [
+  { value: "labels", label: "Names" },
+  { value: "icons", label: "Icons only" },
+] as const;
+
 export const RUN_VISUALS = [
   { value: "symbiote", label: "Symbiote" },
   { value: "reactor", label: "Reactor" },
@@ -80,6 +85,7 @@ export type Gradient = (typeof GRADIENTS)[number]["id"];
 export type Accent = (typeof ACCENTS)[number]["id"];
 export type Surface = (typeof SURFACES)[number]["value"];
 export type RunVisual = (typeof RUN_VISUALS)[number]["value"];
+export type Sidebar = (typeof SIDEBARS)[number]["value"];
 
 export interface Appearance {
   style: Style;
@@ -100,12 +106,14 @@ export interface Appearance {
   blur: number;
   /** The uploaded wallpaper's version (cache key) and the hue Auto takes from it; null when none is uploaded here. */
   upload: { v: string; hue: number | null } | null;
+  /** Wide screens: the sidebar with names and phase headings, or the slim icon rail. */
+  sidebar: Sidebar;
 }
 
 /** New installs: Full wallpaper over Darkroom, accent taken from it. */
 export const DEFAULT_APPEARANCE: Appearance = {
   style: "full", mode: "dark", palette: "graphite", gradient: "mesh", accent: "auto", surface: "frosted", angle: 150, runVisual: "symbiote",
-  wallpaper: "darkroom", dim: 30, blur: 0, upload: null,
+  wallpaper: "darkroom", dim: 30, blur: 0, upload: null, sidebar: "labels",
 };
 /** What the app looked like before wallpapers shipped; workspaces from before then keep it (see keepOldLook). */
 export const LEGACY_APPEARANCE: Appearance = { ...DEFAULT_APPEARANCE, style: "glass", accent: "coral" };
@@ -160,6 +168,7 @@ export function loadAppearance(): Appearance {
         dim: clamp(a.dim, 0, 80, d.dim),
         blur: clamp(a.blur, 0, 24, d.blur),
         upload: readUpload(a.upload),
+        sidebar: oneOf(a.sidebar, SIDEBARS, d.sidebar),
       };
     }
     const old = localStorage.getItem("pl-theme");
@@ -232,6 +241,7 @@ export function appearanceAttrs(a: Appearance, systemDark?: boolean): { data: Re
     glass: a.surface === "clear" ? "clear" : "tinted",
     solid: String(solid),
     wp: wp ?? "",
+    sidebar: a.sidebar === "icons" ? "icons" : "",
   };
   const vars: Record<string, string | null> = {
     ...angleVars(a.angle),

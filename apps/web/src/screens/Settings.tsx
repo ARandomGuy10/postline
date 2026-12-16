@@ -10,7 +10,7 @@ import { PartsSection } from "./settings/PartsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { AgentsSection } from "./settings/AgentsSection";
 import { MediaSection } from "./settings/MediaSection";
-import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, setAppearance, STYLES, SURFACES, useAppearance, WALL_STYLES, WALLPAPERS, wallpaperOf, type Appearance } from "../lib/theme";
+import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, SIDEBARS, setAppearance, STYLES, SURFACES, useAppearance, WALL_STYLES, WALLPAPERS, wallpaperOf, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
 const SURFACE_HINT: Record<Appearance["surface"], string> = {
@@ -132,6 +132,9 @@ function AppearanceTab({ a }: { a: Appearance }) {
             <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
           </SettingGroup>
         )}
+        <SettingGroup title="Sidebar" hint={a.sidebar === "icons" ? "Slim icons, names on hover" : "Names grouped by phase on wide screens"}>
+          <Segmented label="Sidebar" value={a.sidebar} options={[...SIDEBARS]} onChange={(sidebar) => setAppearance({ sidebar })} />
+        </SettingGroup>
         <SettingGroup title="Run visual" hint="What moves while you watch a run">
           <Segmented label="Run visual" value={a.runVisual} options={[...RUN_VISUALS]} onChange={(runVisual) => setAppearance({ runVisual })} />
         </SettingGroup>

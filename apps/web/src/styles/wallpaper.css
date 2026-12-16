@@ -16,7 +16,7 @@ html[data-wp] .pl-wall { display: block; position: fixed; inset: 0; z-index: -1;
 html[data-wp] body { background: var(--bg); }
 
 /* Headlines that sit straight on the photo stay readable. */
-html[data-wp]:is([data-look="full"], [data-look="window"], [data-look="duotone"]) .pl-page :is(h1, .pl-hero__kick, .pl-hero__sub) { text-shadow: var(--wall-text-shadow); }
+html[data-wp]:is([data-look="full"], [data-look="window"], [data-look="duotone"]) .pl-page :is(h1, .pl-hero__kick, .pl-hero__sub, .pl-home__meta) { text-shadow: var(--wall-text-shadow); }
 
 /* Window: the photo is a band at the top of the page that fades into a calm sheet. */
 html[data-wp][data-look="window"] .pl-wall { position: absolute; bottom: auto; height: 420px; -webkit-mask-image: linear-gradient(var(--mask-solid) 55%, transparent); mask-image: linear-gradient(var(--mask-solid) 55%, transparent); }

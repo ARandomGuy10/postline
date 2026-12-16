@@ -84,6 +84,8 @@ export interface Post {
   review_note: string | null;
   /** Files on the post (list results only). */
   media_count?: number;
+  /** The first image on the post (list results only), for cards. */
+  thumb_url?: string | null;
   /** The run that wrote it; null for a post written by hand. */
   run_id?: string | null;
   scheduled_at: string | null;

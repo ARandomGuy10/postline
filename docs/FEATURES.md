@@ -104,15 +104,18 @@ The sidebar follows the creator journey, grouped by phase: **Home**, then **Coll
 
 **Where:** the house icon in the rail (or the first tab on a phone). Also the page you land on.
 
-**What it does:** answers one question in big type: how long are you covered? "You're covered until Fri 11 Dec" counts the days every posting slot on every account is filled. Under it:
+**What it does:** answers one question in big type, in two tones: "You're covered until Fri 18 Dec." and, quieter under it, "6 drafts take you to Sat 19 Dec." (the days every posting slot on every account is filled, now and once you approve what's waiting). Above it, a small line says the date, the project and, with Claude on your computer, whether the runner is on. Under it:
 
-- **Four numbers:** posts ready to review, posts in your scheduler, the average score of what's waiting, and empty slots in the next 14 days.
+- **Ready for you:** the drafts waiting for review as picture cards (the post's first image, or a wash in its project's colour), each with what it is (Post, Thread, Image, Video, Carousel, Script, Reel), its score and hook. Tap one to open it; **Start review** (the one primary button) goes through them one by one. With nothing waiting, the button is **Run research**.
+- **Next 7 days:** one tile per day with how many posts go out across your accounts; a day with an empty slot says **+ Fill** and starts a run. **Plan** opens the calendar.
+- **Doing well:** up to two recent posts that beat your usual views (or impressions), like "2.4x your usual views", once a few posts have numbers. Tap to open; **Learn** has the rest.
 - **Coverage, next 14 days:** one row per account. Filled squares are in your scheduler, outlined ones are approved and waiting, striped ones are empty slots.
 - **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused, and **Runs can't start** when the runner on your computer is off while a run waits for it (10 minutes) or while a schedule is on (a day). It names the scheduled run it skipped and links to Settings > Claude.
 - **Up next:** what goes out soonest.
+- **Four numbers:** posts ready to review, posts in your scheduler, the average score of what's waiting, and empty slots in the next 14 days. Last week's learning sits at the bottom.
 - **The pill at the top** shows a run while Claude is working. Tap it to watch.
 
-**How to use it:** press **Start review** (the one primary button). Use the **+** top right to start a research run by hand, and the magnifier to search.
+**How to use it:** press **Start review**. Use the play button top right to start a research run by hand, and the magnifier to search.
 
 ![Home](screens/home.jpg)
 
@@ -474,6 +477,8 @@ Agents can't approve, schedule, see or change keys, connect the scheduler or tur
 **Wallpaper** (the four photo styles): Darkroom, Paper, Window light, Dunes, Coast, Night desert, Glass and Concrete, **Upload your own** (JPEG, PNG or WebP; the browser shrinks it to about 1 MB and it is kept with your workspace in the database, so every device that picks it gets the same picture and it needs no paid storage; Replace or Remove it under the tiles) and **None** (the palette colour instead). **Dim** darkens the photo (washes it out in light mode) and **Blur** softens it.
 
 **Accent.** **Auto** takes the colour from the wallpaper (picked for each built-in photo, measured from your own upload); or pick Coral, Blue, Violet, Pink, Green or Graphite.
+
+**Sidebar:** **Names** (grouped by phase on wide screens) or **Icons only** (the slim rail, names on hover).
 
 Also: mode (light, dark, auto), palette (Graphite, Ocean, Plum, Forest, Dune, Ember; the page and panel colours), and for Glass the background (mesh, linear, radial, solid, with a direction) and surface (clear, frosted, solid; Full wallpaper has surface too, the other photo styles always use solid panels so the photo never fights the text). The preview on the left draws the real wallpaper and updates as you choose.
 
