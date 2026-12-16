@@ -1,0 +1,55 @@
+/* Home's own pieces: draft cards, the 7-day strip and Doing well. Colours from themes.css roles. */
+
+.pl-ready { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(170px, 1fr); gap: var(--space-3); overflow-x: auto; padding-bottom: 2px; scroll-snap-type: x mandatory; }
+.pl-ready__card {
+  display: grid; grid-template-rows: auto 1fr; min-width: 0; padding: 0; border: 0; border-radius: 16px; overflow: hidden; text-align: left;
+  font: inherit; color: var(--text); cursor: pointer; scroll-snap-align: start;
+  background: var(--well); box-shadow: var(--well-shadow), inset 0 0 0 1px var(--border);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.pl-ready__card:active { transform: scale(0.98); }
+.pl-ready__card:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pl-ready__pic {
+  position: relative; display: block; aspect-ratio: 4 / 3;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--dot) 18%, var(--surface-alt)) 0%, color-mix(in srgb, var(--dot) 62%, var(--surface)) 100%);
+}
+.pl-ready__pic[data-photo] { background-size: cover; background-position: center; }
+.pl-ready__tag {
+  position: absolute; left: 10px; bottom: 10px; padding: 3px 8px; border-radius: 8px; font-size: var(--text-xs);
+  background: color-mix(in srgb, var(--bg) 78%, transparent); color: var(--text);
+}
+.pl-ready__text { display: grid; align-content: start; gap: 2px; padding: var(--space-3); font-size: var(--text-md); }
+.pl-ready__text b { font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.pl-ready__hook { color: var(--text-sub); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+@media (hover: hover) { .pl-ready__card:hover { background: var(--lift); box-shadow: var(--lift-shadow); } }
+
+.pl-week7 { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.pl-week7__day {
+  display: grid; gap: 2px; padding: var(--space-2); border: 0; border-radius: 12px; text-align: left; font: inherit; color: var(--text);
+  background: var(--well); box-shadow: var(--well-shadow), inset 0 0 0 1px var(--border); font-variant-numeric: tabular-nums; min-width: 0;
+}
+.pl-week7__day small { color: var(--text-faint); font-size: var(--text-xs); }
+.pl-week7__day span { font-size: var(--text-sm); white-space: nowrap; }
+.pl-week7__day[data-today] { background: var(--lift); box-shadow: var(--lift-shadow); }
+.pl-week7__day[data-gap] { cursor: pointer; }
+.pl-week7__day[data-gap] span { color: var(--accent); }
+.pl-week7__day[data-gap]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@media (hover: hover) { .pl-week7__day[data-gap]:hover { background: color-mix(in srgb, var(--accent) 14%, var(--well)); } }
+
+.pl-well { display: grid; gap: var(--space-2); }
+.pl-well__row {
+  display: grid; grid-template-columns: 44px auto minmax(0, 1fr); gap: var(--space-4); align-items: center; padding: 4px; margin: 0 -4px;
+  border: 0; border-radius: 12px; background: transparent; text-align: left; font: inherit; color: var(--text); cursor: pointer;
+}
+.pl-well__row:focus-visible { outline: 2px solid var(--focus); }
+@media (hover: hover) { .pl-well__row:hover { background: color-mix(in srgb, var(--text) 6%, transparent); } }
+.pl-well__swatch { width: 44px; height: 44px; border-radius: 10px; background: linear-gradient(150deg, color-mix(in srgb, var(--dot) 25%, var(--surface-alt)), color-mix(in srgb, var(--dot) 70%, var(--surface))); }
+.pl-well__row b { font-size: var(--text-xl); font-weight: var(--weight-bold); font-variant-numeric: tabular-nums; }
+.pl-well__what { display: grid; min-width: 0; font-size: var(--text-sm); }
+.pl-well__what small { color: var(--text-faint); font-size: var(--text-xs); }
+.pl-well__what span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--text-sub); }
+
+@media (max-width: 760px) {
+  .pl-week7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+.pl-week7__day span small { color: var(--text-sub); font-size: var(--text-xs); }
