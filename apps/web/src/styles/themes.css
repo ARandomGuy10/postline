@@ -96,8 +96,9 @@
      data-accent     coral | blue | violet | pink | green | graphite
      data-glass      tinted | clear  (from Surface: Clear or Frosted)
      data-solid      true            (Surface: Solid, no frost; always for Window, Desk, Duotone)
-     data-look       full | window | desk | duotone | glass | lightbox  (the Style setting)
-     data-wp         darkroom | paper | window-light | dunes | coast | night-desert | glass | concrete | upload
+     data-look       full | drawn | window | desk | duotone | glass | lightbox  (the Style setting)
+     data-wp         darkroom | paper | window-light | dunes | coast | night-desert | glass | concrete
+                     | dusk-hills | fjord | shore | contours | upload
                      (only when a wallpaper style shows a photo; wallpaper.css draws it)
    --------------------------------------------------------------------------- */
 
@@ -131,7 +132,7 @@
   --wall-dim-ink: #000;      /* what Dim mixes into the wallpaper: black in dark mode, white in light */
   --wall-text-shadow: 0 2px 18px rgba(0, 0, 0, 0.45); /* headlines sitting straight on a photo */
 }
-[data-theme$="-light"] { --wall-dim-ink: #fff; --wall-text-shadow: 0 1px 2px rgba(255, 255, 255, 0.35); }
+[data-theme$="-light"] { --wall-dim-ink: #fff; --wall-text-shadow: 0 0 24px rgba(255, 255, 255, 0.55); }
 
 [data-theme="glass-dark"] {
   color-scheme: dark;
@@ -384,12 +385,76 @@
 [data-wp="concrete"] { --wp-accent: #e8b36b; --wp-accent-ink: #1a1308; }
 [data-wp="upload"] { --wp-accent: hsl(var(--wp-hue, 14) 88% 64%); --wp-accent-ink: #141518; }
 [data-accent="auto"] { --accent: var(--wp-accent, var(--acc-coral)); --accent-ink: var(--wp-accent-ink, var(--acc-coral-ink)); }
+/* The wallpaper accents are picked for dark mode; in light mode Auto takes a deeper shade of the same
+   colour so accent text (gaps, links) stays readable on milky glass. */
+[data-theme$="-light"][data-accent="auto"][data-wp] { --accent: color-mix(in oklab, var(--wp-accent) 58%, #000); --accent-ink: #ffffff; }
+/* The run island is black in both modes, so it keeps the bright wallpaper accent. */
+[data-theme$="-light"][data-accent="auto"][data-wp] .pl-island { --accent: var(--wp-accent); }
 /* The Auto swatch in Settings: a soft rainbow, so it reads as "picked for you". */
 :root { --acc-auto: conic-gradient(from 200deg, #ff7a59, #f2c14e, #5ee2a0, #6ea8ff, #b892ff, #ff7a59); --acc-auto-ink: #141518; }
 
 /* Clear glass shows more of the wallpaper. */
 [data-theme="glass-dark"][data-glass="clear"] { --glass-tint: rgba(255, 255, 255, 0.02); }
 [data-theme="glass-light"][data-glass="clear"] { --glass-tint: rgba(255, 255, 255, 0.3); }
+
+/* Glass over a wallpaper is smoked, not milky. A white 5% tint let bright photos shine straight
+   through the text; a dark tint (light mode: a milky one) keeps body text at WCAG AA over any photo,
+   with a stronger blur so the picture behind reads as colour, not detail. Same idea as Ask Studio:
+   rgba(12-18, 19-22, 28-30, .38-.46) under blur(28-30px) saturate(145-150%). Only the see-through
+   wallpaper styles (data-solid="false"); Glass over its gradient keeps its own tint. */
+[data-theme="glass-dark"][data-wp][data-solid="false"] {
+  --glass-tint: rgba(14, 17, 23, 0.6);
+  --glass-blur: blur(32px) saturate(145%) contrast(1.05);
+  --text-sub: #b9bcc3;
+  --text-faint: #a3a7af;
+  --glass-sheen: linear-gradient(165deg, rgba(255, 255, 255, 0.05), transparent 40%);
+  --well: rgba(0, 0, 0, 0.18);
+}
+[data-theme="glass-dark"][data-wp][data-solid="false"][data-glass="clear"] { --glass-tint: rgba(14, 17, 23, 0.42); }
+[data-theme="glass-light"][data-wp][data-solid="false"] {
+  --glass-tint: rgba(250, 250, 252, 0.76);
+  --glass-blur: blur(32px) saturate(150%);
+  --text-sub: #474b53;
+  --text-faint: #575b63;
+}
+[data-theme="glass-light"][data-wp][data-solid="false"][data-glass="clear"] { --glass-tint: rgba(250, 250, 252, 0.62); }
+
+/* Drawn: the first Home mockup. Smoked glass with a thin inset rim (no gradient rim, no sheen),
+   Instrument Sans with small mono labels, a film grain over the drawn wallpaper. */
+[data-look="drawn"] {
+  --font-sans: "Instrument Sans Variable", "Instrument Sans", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, monospace;
+  --drawn-grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence baseFrequency='.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  --drawn-radius: 26px;
+}
+[data-theme="glass-dark"][data-look="drawn"][data-solid="false"] {
+  --glass-tint: rgba(16, 18, 22, 0.6);
+  --glass-blur: blur(28px) saturate(150%);
+  --glass-sheen: none;
+  --glass-rim: none;
+  --glass-shadow: inset 1px 1px 1px -1px rgba(255, 255, 255, 0.5), inset -1px -1px 1px -1px rgba(255, 255, 255, 0.35), 0 20px 60px rgba(0, 0, 0, 0.25);
+  --lift: rgba(255, 255, 255, 0.1);
+  --lift-shadow: inset 1px 1px 1px -1px rgba(255, 255, 255, 0.5), inset -1px -1px 1px -1px rgba(255, 255, 255, 0.35);
+  --well: rgba(255, 255, 255, 0.05);
+  --well-shadow: inset 1px 1px 1px -1px rgba(255, 255, 255, 0.4), inset -1px -1px 1px -1px rgba(255, 255, 255, 0.25);
+  --border: rgba(255, 255, 255, 0.1);
+  --text: rgba(244, 240, 234, 0.96);
+  --text-sub: #c9c6c1;
+  --gloss: none;
+  --gloss-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 35%, transparent);
+  --drawn-tag: rgba(0, 0, 0, 0.45);
+}
+[data-theme="glass-dark"][data-look="drawn"][data-solid="false"][data-glass="clear"] { --glass-tint: rgba(16, 18, 22, 0.44); }
+[data-theme="glass-light"][data-look="drawn"][data-solid="false"] {
+  --glass-sheen: none;
+  --glass-rim: none;
+  --glass-shadow: inset 1px 1px 1px -1px rgba(255, 255, 255, 0.95), inset -1px -1px 1px -1px rgba(255, 255, 255, 0.7), 0 20px 60px rgba(30, 35, 50, 0.16);
+  --drawn-tag: rgba(255, 255, 255, 0.7);
+}
+[data-wp="dusk-hills"] { --wp-accent: #ff7a59; --wp-accent-ink: #1a0d08; }
+[data-wp="fjord"] { --wp-accent: #8fd0c8; --wp-accent-ink: #0b1a1a; }
+[data-wp="shore"] { --wp-accent: #f2b08a; --wp-accent-ink: #1a100c; }
+[data-wp="contours"] { --wp-accent: #9fd0b4; --wp-accent-ink: #0b1712; }
 
 /* Reduce transparency: solid surfaces, no frost. Keep last so it wins. */
 [data-theme][data-solid="true"] { --glass-tint: var(--surface); --glass-blur: none; }

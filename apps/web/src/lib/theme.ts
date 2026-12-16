@@ -5,6 +5,7 @@ import { useSyncExternalStore } from "react";
 
 export const STYLES = [
   { value: "full", label: "Full wallpaper", detail: "Glass over a full-screen photo" },
+  { value: "drawn", label: "Drawn", detail: "Smoked glass over a drawn landscape" },
   { value: "window", label: "Window", detail: "Wallpaper on top, calm below" },
   { value: "desk", label: "Desk", detail: "The app as a window on your desk" },
   { value: "duotone", label: "Duotone", detail: "Wallpaper in your accent colour" },
@@ -13,7 +14,9 @@ export const STYLES = [
 ] as const;
 
 /** Styles drawn over a wallpaper photo. Glass and Lightbox use the palette gradient instead. */
-export const WALL_STYLES: readonly string[] = ["full", "window", "desk", "duotone"];
+export const WALL_STYLES: readonly string[] = ["full", "drawn", "window", "desk", "duotone"];
+/** Wallpaper styles whose panels are see-through glass; the others always use solid panels. */
+export const GLASS_WALL_STYLES: readonly string[] = ["full", "drawn"];
 
 /**
  * Wallpapers that ship with the app, in apps/web/public/wallpapers (WebP, ~1600 px wide;
@@ -29,7 +32,14 @@ export const WALLPAPERS = [
   { id: "night-desert", label: "Night desert" },
   { id: "glass", label: "Glass" },
   { id: "concrete", label: "Concrete" },
+  // Drawn in code (the first Home mockups), the default set for the Drawn style.
+  { id: "dusk-hills", label: "Dusk", drawn: true },
+  { id: "fjord", label: "Fjord", drawn: true },
+  { id: "shore", label: "Shore", drawn: true },
+  { id: "contours", label: "Contours", drawn: true },
 ] as const;
+/** The drawn wallpapers; picking the Drawn style over a photo switches to the first of these. */
+export const DRAWN_WALLPAPERS: readonly string[] = WALLPAPERS.filter((w) => "drawn" in w).map((w) => w.id);
 export type BuiltInWallpaper = (typeof WALLPAPERS)[number]["id"];
 export type Wallpaper = BuiltInWallpaper | "upload" | "none";
 const WALLPAPER_IDS: readonly string[] = [...WALLPAPERS.map((w) => w.id), "upload", "none"];
@@ -231,7 +241,7 @@ export function wallpaperUrl(id: BuiltInWallpaper | "upload", upload: Appearance
 export function appearanceAttrs(a: Appearance, systemDark?: boolean): { data: Record<string, string>; vars: Record<string, string | null> } {
   const wp = wallpaperOf(a);
   // Window, Desk and Duotone use solid panels so the photo never fights the text.
-  const solid = a.surface === "solid" || (wp !== null && a.style !== "full");
+  const solid = a.surface === "solid" || (wp !== null && !GLASS_WALL_STYLES.includes(a.style));
   const data: Record<string, string> = {
     theme: resolveTheme(a, systemDark),
     look: a.style,
@@ -269,6 +279,15 @@ export function applyAppearance(a: Appearance) {
 let current: Appearance | null = null;
 function get(): Appearance {
   return (current ??= loadAppearance());
+}
+
+/**
+ * The change for picking a style. Drawn is made for the drawn wallpapers, so picking it over a photo
+ * (or none) switches to Dusk with a light dim, like the mockup; every other style keeps the wallpaper.
+ */
+export function styleChange(a: Appearance, style: Style): Partial<Appearance> {
+  if (style === "drawn" && !DRAWN_WALLPAPERS.includes(a.wallpaper)) return { style, wallpaper: "dusk-hills", dim: 15 };
+  return { style };
 }
 
 export function setAppearance(patch: Partial<Appearance>) {

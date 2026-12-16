@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { APP_NAME } from "@postline/shared";
 import "@fontsource-variable/instrument-sans";
 import "@fontsource-variable/geist";
+import "@fontsource-variable/jetbrains-mono";
 import "./styles/themes.css";
 import "./styles/tokens.css";
 import "./styles/base.css";
