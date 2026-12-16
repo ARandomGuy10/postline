@@ -239,7 +239,35 @@ const qs = (o: Record<string, string | number | undefined>) => {
   return s ? `?${s}` : "";
 };
 
+export type ChatStatus = "queued" | "running" | "done" | "failed" | "stopped";
+export type ChatRunner = "online" | "update" | "offline";
+/** One change Claude made for a chat request, shown as a card. before/after depend on the kind. */
+export interface ChatAction {
+  id: string;
+  kind: "edit" | "move" | "rule" | "run" | "note" | "post";
+  refId: string;
+  projectId: string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  undone: boolean;
+  canUndo: boolean;
+  at: string;
+}
+/** One request to Claude in the chat, with its answer and what it changed. */
+export interface ChatJob {
+  id: string; projectId: string | null; screen: string | null; postId: string | null; text: string; status: ChatStatus;
+  activity: string | null; reply: string | null; next: string[]; error: string | null; createdAt: string; startedAt: string | null; finishedAt: string | null;
+  actions: ChatAction[];
+}
+export interface ChatState { jobs: ChatJob[]; runner: { state: ChatRunner; lastSeen: string | null } }
+
 export const api = {
+  chat: () => request<ChatState>("/api/chat"),
+  ask: (body: { text: string; project?: string; screen?: string; postId?: string }) =>
+    request<{ job: ChatJob; runner: ChatState["runner"] }>("/api/chat", { method: "POST", body: JSON.stringify(body) }),
+  stopChat: (id: string) => request<object>(`/api/chat/${id}/stop`, { method: "POST" }),
+  clearChat: () => request<object>("/api/chat", { method: "DELETE" }),
+  undoChat: (actionId: string) => request<object>(`/api/chat/actions/${actionId}/undo`, { method: "POST" }),
   projects: () => request<{ projects: Project[] }>("/api/projects"),
   accounts: (project?: string) => request<{ accounts: Account[] }>(`/api/accounts${qs({ project })}`),
   posts: (o: { project?: string; stage?: string; q?: string; page?: number; pageSize?: number }) =>

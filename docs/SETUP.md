@@ -126,6 +126,8 @@ npm install
 npm run deploy:live
 ```
 
+After an update that changes the runner (the release notes or `docs/FEATURES.md` say so, like the Claude chat), also update the computer that runs it: `git pull` in its Postline folder, then stop the runner (Ctrl+C) and start it again with `npm run runner`.
+
 To deploy on every push instead, connect the repo in Cloudflare > Workers > your Worker > Settings > **Builds**, with build command `npm ci` and deploy command `npm run deploy:live`.
 
 ## Running it locally (for development)

@@ -100,6 +100,8 @@ An agent acts as you otherwise; stage changes it makes are recorded with `post_e
 
 Only a SHA-256 of each token is stored (`agent_tokens`, migration 0009).
 
+The Claude chat in the app uses this same server: the runner on your computer gets a token for each chat request (not listed in Settings > Agents, gone after 15 minutes or when the request ends) and Claude Code calls these tools with it, so the chat has exactly an agent's rights.
+
 ## Tools
 
 Every tool is a thin wrapper over one `/api` route, so the same validation and rules apply. Grouped as in the app:

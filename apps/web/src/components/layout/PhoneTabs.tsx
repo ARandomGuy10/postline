@@ -58,7 +58,7 @@ export function PhoneTabs() {
         {tab("home", "home", "Home", at("home") && !claude, () => nav(`${base}/home`))}
         {tab("review", "review", "Review", at("review"), () => nav(`${base}/review`), reviewCount)}
         <CaptureButton variant="tab" />
-        {tab("claude", "studio", "Claude", !!claude, () => setClaude("1"))}
+        {tab("claude", "sparkle", "Claude", !!claude, () => setClaude("1"))}
         {tab("more", "more", "More", more || (!claude && [...inMore.map((n) => n.to), "settings"].some(at) && !at("review")), () => setMore(true))}
       </nav>
       <Sheet open={more} onClose={() => setMore(false)} title="More">

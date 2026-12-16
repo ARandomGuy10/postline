@@ -24,6 +24,7 @@ import { getMedia, listPostMedia } from "../db/media";
 import { latestMetrics, metricsForPost, metricsReport } from "../db/metrics";
 import { listLearnings } from "../db/learnings";
 import { itemsForPost } from "../db/library";
+import { noteChat } from "../lib/chat-actions";
 
 // Routes for the owner's browser, and for the owner's agents (agent tokens, /mcp)
 // with fewer rights: an agent can't approve or schedule (see AGENT_FORBIDDEN).
@@ -307,6 +308,7 @@ api.post("/posts", async (c) => {
       mediaErrors.push({ url, error: e instanceof Error ? e.message : "Couldn't add the file" });
     }
   }
+  await noteChat(c, { kind: "post", refId: post.id, projectId: project.id, after: { hook: post.hook, stage: post.stage } });
   return c.json({ post, media, checks, ...(mediaErrors.length ? { mediaErrors } : {}) }, 201);
 });
 
@@ -329,6 +331,7 @@ api.post("/posts/:id/transition", async (c) => {
     return c.json({ post: await unschedule(c.env, ws, current.id, body.version, scheduler) });
   }
   const post = await transition(c.env.DB, { workspaceId: ws, postId: c.req.param("id"), actor: "me", via: viaOf(c), ...body });
+  if (current) await noteChat(c, { kind: "move", refId: post.id, projectId: post.project_id, before: { stage: current.stage }, after: { stage: post.stage, version: post.version, hook: post.hook, note: body.note ?? null } });
   return c.json({ post });
 });
 
@@ -371,6 +374,13 @@ api.patch("/posts/:id", async (c) => {
     threadJson: body.thread ? JSON.stringify(body.thread) : undefined,
     checksJson,
   });
+  await noteChat(c, {
+    kind: "edit",
+    refId: id,
+    projectId: current.project_id,
+    before: { hook: current.hook, body: current.body, thread_json: current.thread_json },
+    after: { hook: post.hook, body: post.body, thread_json: post.thread_json, version: post.version, stage: post.stage, scheduled_at: post.scheduled_at },
+  });
   return c.json({ post });
 });
 
@@ -396,6 +406,7 @@ api.post("/runs", async (c) => {
     if (body.kind === "create") payload = await runPayload(c.env.DB, ws, project, { count: body.count, focus: body.focus, pipelineId: body.pipelineId });
   }
   const run = await startRun(c.env, { workspaceId: ws, projectId, kind: body.kind, requestedBy: c.get("actor") === "agent" ? viaOf(c)! : "me", payload });
+  await noteChat(c, { kind: "run", refId: run.id, projectId, after: { kind: body.kind, focus: body.kind === "create" ? (body.focus ?? null) : null } });
   return c.json({ run }, 201);
 });
 
@@ -471,7 +482,9 @@ api.post("/notes", async (c) => {
   const body = parse(z.object({ project: z.string().min(1), body: plainText(2000).pipe(z.string().min(1, "Write something first")), url: noteUrl }), await c.req.json().catch(() => ({})));
   const ws = c.get("workspaceId");
   const project = await projectBy(c.env.DB, ws, body.project);
-  return c.json({ note: await addNote(c.env.DB, ws, project.id, { body: body.body, url: body.url ?? null, source: viaOf(c) ? "agent" : "app" }) }, 201);
+  const note = await addNote(c.env.DB, ws, project.id, { body: body.body, url: body.url ?? null, source: viaOf(c) ? "agent" : "app" });
+  await noteChat(c, { kind: "note", refId: note.id, projectId: project.id, after: { body: note.body, url: note.url } });
+  return c.json({ note }, 201);
 });
 
 // Quick capture: one idea from the capture sheet, the Android share sheet, the
@@ -506,6 +519,7 @@ api.post("/capture", async (c) => {
   // Agents say they are agents; an agent token can't pass itself off as the app.
   const source = viaOf(c) ? (b.source === "shortcut" ? "shortcut" : "agent") : (b.source ?? "app");
   const note = await addNote(c.env.DB, ws, project.id, { body: text, url, photo: b.photo ?? null, kind: b.kind, source });
+  await noteChat(c, { kind: "note", refId: note.id, projectId: project.id, after: { body: note.body, url: note.url } });
   return c.json({ note, project: { id: project.id, slug: project.slug, name: project.name } }, 201);
 });
 

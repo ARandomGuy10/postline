@@ -51,7 +51,7 @@ async function agentFrom(req: Request, env: Env): Promise<Caller | null | undefi
   const row = await agentTokenFor(env.DB, auth.slice("Bearer ".length).trim());
   if (!row) return null; // presented a token, but it's wrong or revoked: fail closed
   await touchAgentToken(env.DB, row.id);
-  return { actor: "agent", workspaceId: row.workspace_id, agent: { id: row.id, name: row.name } };
+  return { actor: "agent", workspaceId: row.workspace_id, agent: { id: row.id, name: row.name, ...(row.chat_job_id ? { chatJobId: row.chat_job_id } : {}) } };
 }
 
 async function resolveCaller(req: Request, env: Env): Promise<Caller | null> {

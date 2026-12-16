@@ -149,3 +149,26 @@ test("setup: builds one install command per package manager", () => {
   assert.equal(setup.installCommand("brew", []), null);
   assert.deepEqual(setup.TOOLS.map((t) => t.id), ["claude", "ffmpeg", "ytdlp", "whisper"]);
 });
+
+test("chat: plain-words activity, sealed arguments, prompt and answer", async () => {
+  const { activityOf, chatArgs, chatPrompt, chatAnswer } = await import("./postline-runner.mjs");
+  assert.equal(activityOf("mcp__postline__edit_post"), "Editing a post");
+  assert.equal(activityOf("mcp__postline__something_new"), "Working in Postline");
+  assert.equal(activityOf("WebSearch"), "Searching the web");
+  assert.equal(activityOf("Bash"), null);
+
+  const args = chatArgs("hi", "/tmp/x.json");
+  assert.ok(args.includes("--strict-mcp-config"));
+  assert.equal(args[args.indexOf("--tools") + 1], "WebSearch,WebFetch");
+  assert.equal(args[args.indexOf("--permission-mode") + 1], "dontAsk");
+  assert.ok(args.includes("mcp__postline"));
+
+  const p = chatPrompt("{{PROJECT}} | {{SCREEN}} | {{POST}} | {{HISTORY}} | {{REQUEST}} | {{OTHER}}", {
+    text: "Fill the weekend", screen: "review", postId: null, project: { name: "NetWorthTrackr", slug: "nwt" }, history: [{ you: "Hi", claude: "Hello" }],
+  });
+  assert.equal(p, "NetWorthTrackr (nwt) | review | none | - You: Hi\n  Claude: Hello | Fill the weekend | {{OTHER}}");
+
+  assert.deepEqual(chatAnswer('Done.\n{"reply": "Edited Tuesday\'s post.", "next": ["Fill Sunday too", 3, ""]}'), { reply: "Edited Tuesday's post.", next: ["Fill Sunday too"] });
+  assert.deepEqual(chatAnswer("Just text"), { reply: "Just text", next: [] });
+  assert.equal(chatAnswer("Key s3cr3t-value-0123456789").reply, "Key [hidden]");
+});

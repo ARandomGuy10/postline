@@ -2,8 +2,9 @@ import { Hono } from "hono";
 import { z } from "zod";
 import { MEDIA_STOP_AT, PLATFORMS, isTimeZone, partsPatchSchema, readParts, PROJECT_ACCENTS, defaultProjectRules, projectRulesSchema, readPipeline, readPipelines, ulid, type ProjectRules } from "@postline/shared";
 import type { AppEnv } from "../env";
-import { AGENT_TOKEN_PREFIX, ownerOnly, requireActor } from "../auth/access";
-import { createAgentToken, listAgentTokens, revokeAgentToken } from "../db/agent-tokens";
+import { ownerOnly, requireActor } from "../auth/access";
+import { noteChat, ruleChanges } from "../lib/chat-actions";
+import { createAgentToken, listAgentTokens, newAgentSecret, revokeAgentToken } from "../db/agent-tokens";
 import { completeSetup, getWorkspace, renameWorkspace, setupCounts } from "../db/workspaces";
 import {
   accountExists,
@@ -122,13 +123,21 @@ setup.get("/projects/:id", async (c) => {
 setup.patch("/projects/:id", async (c) => {
   const body = parse(projectPatch, await json(c));
   const ws = c.get("workspaceId");
-  const id = (await projectBy(c.env.DB, ws, c.req.param("id"))).id;
-  const project = await updateProject(c.env.DB, ws, id, {
+  const old = await projectBy(c.env.DB, ws, c.req.param("id"));
+  const project = await updateProject(c.env.DB, ws, old.id, {
     name: body.name,
     accent: body.accent,
     scoreThreshold: body.scoreThreshold,
     rulesJson: body.rules ? JSON.stringify(body.rules) : undefined,
   });
+  if (body.rules) {
+    const before = JSON.parse(old.rules_json) as Record<string, unknown>;
+    const after = JSON.parse(project.rules_json) as Record<string, unknown>;
+    // Compare like with like: the stored rules may predate defaults the schema now fills in.
+    const normal = projectRulesSchema.safeParse(before);
+    const changes = ruleChanges(normal.success ? (normal.data as Record<string, unknown>) : before, after);
+    if (changes.length) await noteChat(c, { kind: "rule", refId: project.id, projectId: project.id, before: { rules: before }, after: { rules: after, changes } });
+  }
   return c.json({ project: projectOut(project) });
 });
 
@@ -297,8 +306,7 @@ setup.get("/agent-tokens", ownerOnly, async (c) => c.json({ tokens: await listAg
 
 setup.post("/agent-tokens", ownerOnly, async (c) => {
   const body = parse(z.object({ name: plainText(40).pipe(z.string().min(1)) }), await json(c));
-  const bytes = crypto.getRandomValues(new Uint8Array(32));
-  const token = AGENT_TOKEN_PREFIX + btoa(String.fromCharCode(...bytes)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+  const token = newAgentSecret();
   const row = await createAgentToken(c.env.DB, c.get("workspaceId"), body.name, token);
   return c.json({ token: row, secret: token }, 201);
 });

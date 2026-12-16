@@ -6,6 +6,7 @@ import { useConfig, useMetrics, useParts, usePosts, useToday } from "../lib/quer
 import { ReadyCards } from "../components/home/ReadyCards";
 import { WeekStrip, weekOf } from "../components/home/WeekStrip";
 import { DoingWell, standouts } from "../components/home/DoingWell";
+import { AskBar } from "../components/chat/AskBar";
 import { usePhone } from "../lib/phone";
 import { PhoneHome } from "../components/phone/PhoneHome";
 import "./Home.css";
@@ -74,6 +75,8 @@ function DesktopHome() {
           </h1>
         </div>
       </section>
+
+      <AskBar />
 
       <div className="pl-home__row">
         <section className="pl-panel pl-home__ready" aria-label="Ready for you">
