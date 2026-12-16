@@ -42,7 +42,9 @@ export function scaleMix(mix: Mix, n: number): Mix {
  * filling in, so a half-built pipeline never runs.
  */
 export async function runPayload(db: D1Database, ws: string, project: ProjectRow, opts: { count?: number; focus?: string | null; pipelineId?: string | null } = {}) {
-  if (opts.pipelineId && !readPipelines(project.pipeline_json).some((p) => p.id === opts.pipelineId)) throw new ApiError(404, "not_found", "Pipeline not found");
+  const all = readPipelines(project.pipeline_json);
+  if (!all.length) throw new ApiError(409, "no_pipeline", `${project.name} has no recipes yet. Make one in Recipes first`);
+  if (opts.pipelineId && !all.some((p) => p.id === opts.pipelineId)) throw new ApiError(404, "not_found", "Pipeline not found");
   let pipeline = readPipeline(project.pipeline_json, opts.pipelineId);
   const rules = projectRulesSchema.parse(JSON.parse(project.rules_json));
   const skills = await skillLookup(db, ws);

@@ -380,7 +380,7 @@ const legacySchema = z.object({
 
 /** What projects.pipeline_json holds since several pipelines: every pipeline of the project, in the owner's order. */
 export const pipelineSetSchema = z
-  .object({ pipelines: z.array(pipelineSchema).min(1).max(PIPELINES_MAX, `At most ${PIPELINES_MAX} pipelines per project`) })
+  .object({ pipelines: z.array(pipelineSchema).max(PIPELINES_MAX, `At most ${PIPELINES_MAX} pipelines per project`) })
   .superRefine((v, ctx) => {
     if (new Set(v.pipelines.map((p) => p.id)).size !== v.pipelines.length) ctx.addIssue({ code: "custom", message: "Pipeline ids must be unique", path: ["pipelines"] });
   });
@@ -388,12 +388,13 @@ export const pipelineSetSchema = z
 /**
  * Every pipeline of a project. Reads both shapes: `{ pipelines: [...] }`, and
  * a single pipeline saved before projects could have several (it becomes the only one).
- * A pipeline that no longer parses falls back to the default, so a project always has one.
+ * A project never saved (null) starts with the default; `{ pipelines: [] }` means the owner
+ * deleted them all, so it has none. A pipeline that no longer parses falls back to the default.
  */
 export function readPipelines(json: string | null | undefined): Pipeline[] {
   const raw = json ? safeJson(json) : undefined;
   const set = raw && typeof raw === "object" ? (raw as { pipelines?: unknown }).pipelines : undefined;
-  if (!Array.isArray(set) || !set.length) return [parsePipeline(raw)];
+  if (!Array.isArray(set)) return [parsePipeline(raw)];
   const seen = new Set<string>();
   return set
     .map(parsePipeline)
@@ -401,10 +402,13 @@ export function readPipelines(json: string | null | undefined): Pipeline[] {
     .slice(0, PIPELINES_MAX);
 }
 
-/** One pipeline of a project by id; without an id (or an unknown one), the first. */
+/**
+ * One pipeline of a project by id; without an id (or an unknown one), the first. A project
+ * with no pipelines gives the default, for read-only summaries; runs check `readPipelines` first.
+ */
 export function readPipeline(json: string | null | undefined, id?: string | null): Pipeline {
   const all = readPipelines(json);
-  return all.find((p) => p.id === id) ?? all[0]!;
+  return all.find((p) => p.id === id) ?? all[0] ?? DEFAULT_PIPELINE;
 }
 
 /** The JSON stored in projects.pipeline_json for these pipelines. */

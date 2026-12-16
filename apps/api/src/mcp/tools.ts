@@ -282,7 +282,7 @@ export const TOOLS: Tool[] = [
   {
     name: "delete_pipeline",
     title: "Remove a pipeline",
-    description: "Removes one of a project's pipelines. Its past runs and drafts stay. A project keeps at least one.",
+    description: "Removes one of a project's pipelines. Its past runs and drafts stay. Removing the last leaves the project with none until you create one.",
     input: z.object({ project, pipeline: z.string().min(1).max(40) }),
     run: (a, api) => api("DELETE", `/api/projects/${enc(String(a.project))}/pipelines/${enc(String(a.pipeline))}`),
   },

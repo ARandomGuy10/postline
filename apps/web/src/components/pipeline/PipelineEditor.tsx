@@ -8,7 +8,7 @@ import { Button, Chip, Field, FoldRow, Icon, IconButton, Menu, NumberStepper, Op
 import { api, ApiError, type PipelineVersion, type Project } from "../../lib/api";
 import { displayTz, fmtAgo, fmtDayTime, tzCity } from "../../lib/format";
 import { useConfig, useDeletePipeline, useRestorePipelineVersion, useSavePipeline, useSkills, useStartRun } from "../../lib/queries";
-import { NewPipelineSheet } from "./PipelineSwitcher";
+import { NewPipelineSheet } from "./NewRecipe";
 import { OUTPUT_ICON, RecipePicker, SOON } from "./RecipePicker";
 import { HistorySheet } from "./HistorySheet";
 import { StepTools } from "./StepTools";
@@ -77,8 +77,8 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
   onOpenSettings: () => void;
   onOpenNotes: () => void;
   onWatch: (runId: string) => void;
-  /** Shows another of the project's pipelines, after a duplicate or delete. */
-  onSwitch: (pipelineId: string | null) => void;
+  /** Shows another of the project's pipelines after a duplicate, or the list (null) after a delete; force skips the unsaved-changes check. */
+  onSwitch: (pipelineId: string | null, force?: boolean) => void;
   onDirty?: (dirty: boolean) => void;
 }) {
   const [p, setP] = useState<Pipeline>(pipeline);
@@ -201,7 +201,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
             { label: "Copy as JSON", icon: "copy", hint: "For Claude", onSelect: () => void copy() },
             { label: "Paste a recipe", icon: "paste", onSelect: () => setSheet({ kind: "paste" }) },
             { label: "Duplicate recipe", icon: "copy", onSelect: () => (dirty ? toast("Save or discard your changes first", { error: true }) : setSheet({ kind: "duplicate" })) },
-            ...(project.pipelines.length > 1 ? [{ label: "Delete recipe", icon: "trash" as const, onSelect: () => setSheet({ kind: "delete" }) }] : []),
+            { label: "Delete recipe", icon: "trash", onSelect: () => setSheet({ kind: "delete" }) },
           ]}
         />
       </div>
@@ -405,7 +405,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
                 onClick={() =>
                   remove.mutate(
                     { id: project.id, pipelineId: p.id },
-                    { onSuccess: () => { toast(`${p.name} deleted`); setSheet(null); onSwitch(null); }, onError: (e) => toast(e.message, { error: true }) },
+                    { onSuccess: () => { toast(`${p.name} deleted`); setSheet(null); onSwitch(null, true); }, onError: (e) => toast(e.message, { error: true }) },
                   )
                 }
               >
@@ -414,7 +414,7 @@ export function PipelineEditor({ project, pipeline, onOpenSettings, onOpenNotes,
             </>
           }
         >
-          <p className="pl-insp__note">Its steps and schedule go. Posts and runs it made stay, and so do the project's other recipes.</p>
+          <p className="pl-insp__note">Its steps and schedule go. Posts and runs it made stay, and so do the project's other recipes.{project.pipelines.length === 1 ? " It's this project's only recipe, so nothing will run until you make another." : ""}</p>
         </Sheet>
       )}
     </div>
