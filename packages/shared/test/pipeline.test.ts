@@ -39,7 +39,11 @@ describe("pipeline", () => {
     expect(readPipelines(JSON.stringify({ pipelines: [reels, { ...reels, name: "Dup" }] }))).toEqual([reels]);
     expect(readPipelines(JSON.stringify({ pipelines: [{ id: "x", steps: [] }] }))).toEqual([DEFAULT_PIPELINE]);
     expect(pipelineSetSchema.safeParse({ pipelines: [on, on] }).success).toBe(false);
-    expect(pipelineSetSchema.safeParse({ pipelines: [] }).success).toBe(false);
+    // Every pipeline deleted: none, while a project never saved starts with the default.
+    expect(pipelineSetSchema.safeParse({ pipelines: [] }).success).toBe(true);
+    expect(readPipelines(writePipelines([]))).toEqual([]);
+    expect(readPipelines(null)).toEqual([DEFAULT_PIPELINE]);
+    expect(readPipeline(writePipelines([]))).toEqual(DEFAULT_PIPELINE);
   });
 
   it("makes a free pipeline id from a name", () => {

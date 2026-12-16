@@ -199,12 +199,18 @@ describe("several pipelines per project", () => {
     expect(need.href).toContain("pipeline=reels");
   });
 
-  it("removes one, but never the last", async () => {
+  it("removes one, and the last leaves none: runs then say to make a recipe", async () => {
     await add({ name: "Reels" });
     const del = (id: string) => call(`/api/projects/${NWT}/pipelines/${id}`, { method: "DELETE" });
     expect((await del("reels")).status).toBe(200);
     expect((await del("reels")).status).toBe(404);
-    expect((await del("main")).status).toBe(409);
+    expect((await del("main")).status).toBe(200);
+    const { project } = (await (await call(`/api/projects/${NWT}`)).json()) as { project: { pipelines: unknown[] } };
+    expect(project.pipelines).toEqual([]);
+    const run = await call("/api/runs", { method: "POST", body: JSON.stringify({ kind: "create", projectId: NWT }) });
+    expect(run.status).toBe(409);
+    expect(((await run.json()) as { error: { code: string } }).error.code).toBe("no_pipeline");
+    expect((await add({ name: "Posts" })).status).toBe(201);
   });
 
   it("runs the pipeline asked for, one run at a time per pipeline, and schedules each on its own", async () => {
