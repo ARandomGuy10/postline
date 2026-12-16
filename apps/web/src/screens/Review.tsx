@@ -6,7 +6,9 @@ import { RequestChangesSheet } from "../components/RequestChangesSheet";
 import type { Post } from "../lib/api";
 import { fmtDay, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
-import { useAccounts, usePost, usePosts, useToday, useTransition } from "../lib/queries";
+import { useAccounts, useEditPost, usePost, usePosts, useToday, useTransition } from "../lib/queries";
+import { usePhone } from "../lib/phone";
+import { QuickChangeSheet, type QuickChange } from "../components/phone/QuickChangeSheet";
 import { parseResearch, parseScore, ruleCheckOf, verdict, weakestPart } from "../lib/score";
 import { useShortcuts } from "../lib/shortcuts";
 import "./Review.css";
@@ -29,6 +31,8 @@ export function Review() {
   const [index, setIndex] = useState(0);
   const [tally, setTally] = useState<Tally>({ approved: 0, changes: 0, rejected: 0 });
   const [changesFor, setChangesFor] = useState<Post | null>(null);
+  const phone = usePhone();
+  const edit = useEditPost();
 
   // Posts leave the list as soon as they're acted on, so the current index points at the next one.
   const posts = useMemo(() => (queue.data?.posts ?? []).filter((p) => p.stage === "review"), [queue.data]);
@@ -62,6 +66,31 @@ export function Review() {
   const confirmChanges = (note: string) => {
     if (changesFor) void act(changesFor, "draft", "Changes requested. Claude rewrites it on the next run", "changes", null, note);
     setChangesFor(null);
+  };
+
+  // Phone: Skip moves to the next post and leaves this one waiting; it comes round again at the end.
+  const skip = () => setIndex((i) => (posts.length ? (Math.min(i, posts.length - 1) + 1) % posts.length : 0));
+  // Phone quick change: save edited words, and/or send it back to Claude with a note.
+  const quickChange = async (c: QuickChange) => {
+    const p = changesFor;
+    setChangesFor(null);
+    if (!p) return;
+    let current = p;
+    if (c.hook !== undefined || c.body !== undefined) {
+      try {
+        current = (await edit.mutateAsync({ id: p.id, version: p.version, hook: c.hook, body: c.body })).post;
+        if (!c.note) toast("Saved");
+      } catch (e) {
+        toast((e as Error).message, { error: true });
+        return;
+      }
+    }
+    if (c.note) void act(current, "draft", "Sent to Claude. It rewrites it on the next run", "changes", null, c.note);
+  };
+  const rejectFromSheet = () => {
+    const p = changesFor;
+    setChangesFor(null);
+    if (p) void act(p, "archived", "Rejected", "rejected", "review");
   };
 
   useShortcuts(
@@ -173,16 +202,28 @@ export function Review() {
           </div>
         </aside>
       </div>
-      <div className="pl-abar">
-        <Button variant="primary" icon="check" kbd="A" onClick={approve}>Approve</Button>
-        <Button icon="edit" kbd="E" aria-label="Edit" onClick={() => openPost(post.id)}>Edit</Button>
-        <Button icon="changes" kbd="R" aria-label="Request changes" onClick={() => setChangesFor(post)}>Request changes</Button>
-        <Button variant="ghost" icon="x" kbd="X" aria-label="Reject" onClick={reject}>Reject</Button>
-        {today.data?.ifApproved && isPost(post) && (
-          <span className="pl-abar__effect">{plural(left, "post")} left. Approving all covers you until <b>{fmtDay(today.data.ifApproved)}</b></span>
-        )}
-      </div>
-      <RequestChangesSheet open={!!changesFor} onClose={() => setChangesFor(null)} onConfirm={confirmChanges} />
+      {phone ? (
+        <div className="pl-abar pl-thumb">
+          <Button variant="ghost" icon="skip" aria-label="Skip for now" disabled={left < 2} onClick={skip} />
+          <Button icon="edit" onClick={() => setChangesFor(post)}>Change</Button>
+          <Button variant="primary" icon="check" onClick={approve}>Approve</Button>
+        </div>
+      ) : (
+        <div className="pl-abar">
+          <Button variant="primary" icon="check" kbd="A" onClick={approve}>Approve</Button>
+          <Button icon="edit" kbd="E" aria-label="Edit" onClick={() => openPost(post.id)}>Edit</Button>
+          <Button icon="changes" kbd="R" aria-label="Request changes" onClick={() => setChangesFor(post)}>Request changes</Button>
+          <Button variant="ghost" icon="x" kbd="X" aria-label="Reject" onClick={reject}>Reject</Button>
+          {today.data?.ifApproved && isPost(post) && (
+            <span className="pl-abar__effect">{plural(left, "post")} left. Approving all covers you until <b>{fmtDay(today.data.ifApproved)}</b></span>
+          )}
+        </div>
+      )}
+      {phone ? (
+        <QuickChangeSheet post={changesFor} onClose={() => setChangesFor(null)} onSave={(c) => void quickChange(c)} onReject={rejectFromSheet} onFullEdit={() => { const p = changesFor; setChangesFor(null); if (p) openPost(p.id); }} />
+      ) : (
+        <RequestChangesSheet open={!!changesFor} onClose={() => setChangesFor(null)} onConfirm={confirmChanges} />
+      )}
     </div>
   );
 }
