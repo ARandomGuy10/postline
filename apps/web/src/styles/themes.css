@@ -428,7 +428,7 @@
   --drawn-radius: 26px;
 }
 [data-theme="glass-dark"][data-look="drawn"][data-solid="false"] {
-  --glass-tint: rgba(16, 18, 22, 0.6);
+  --glass-tint: rgba(16, 18, 22, 0.46);
   --glass-blur: blur(28px) saturate(150%);
   --glass-sheen: none;
   --glass-rim: none;
@@ -438,13 +438,27 @@
   --well: rgba(255, 255, 255, 0.05);
   --well-shadow: inset 1px 1px 1px -1px rgba(255, 255, 255, 0.4), inset -1px -1px 1px -1px rgba(255, 255, 255, 0.25);
   --border: rgba(255, 255, 255, 0.1);
+  /* The mockup's warm white at three strengths; the faintest is .56, not the mockup's .38, so it still passes AA. */
   --text: rgba(244, 240, 234, 0.96);
-  --text-sub: #c9c6c1;
+  --text-sub: rgba(244, 240, 234, 0.66);
+  --text-faint: rgba(244, 240, 234, 0.56);
+  --drawn-gap-edge: inset 0 0 0 1px rgba(255, 255, 255, 0.14);
+  --drawn-today: rgba(255, 255, 255, 0.14);
+  --drawn-day: rgba(255, 255, 255, 0.06);
+  /* The mockup's thumbnails: a different dusk gradient per card when a draft has no picture. */
+  --drawn-g1: linear-gradient(135deg, #2c3e50, #8e5a4d);
+  --drawn-g2: linear-gradient(135deg, #3b2f4a, #c58a5a);
+  --drawn-g3: linear-gradient(135deg, #1e2a33, #4f7a7a);
+  --drawn-g4: linear-gradient(135deg, #2a2230, #a2624d);
+  --drawn-go: rgba(244, 240, 234, 0.96);
+  --drawn-go-ink: #111111;
   --gloss: none;
   --gloss-shadow: 0 6px 24px color-mix(in srgb, var(--accent) 35%, transparent);
   --drawn-tag: rgba(0, 0, 0, 0.45);
 }
-[data-theme="glass-dark"][data-look="drawn"][data-solid="false"][data-glass="clear"] { --glass-tint: rgba(16, 18, 22, 0.44); }
+[data-theme="glass-dark"][data-look="drawn"][data-solid="false"][data-glass="clear"] { --glass-tint: rgba(16, 18, 22, 0.34); }
+/* Fjord and Shore are brighter than Dusk and Contours, so their glass is a little darker to keep AA. */
+[data-theme="glass-dark"][data-look="drawn"][data-solid="false"]:is([data-wp="fjord"], [data-wp="shore"]) { --glass-tint: rgba(16, 18, 22, 0.58); }
 [data-theme="glass-light"][data-look="drawn"][data-solid="false"] {
   --glass-sheen: none;
   --glass-rim: none;
