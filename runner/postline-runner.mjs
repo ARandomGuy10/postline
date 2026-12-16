@@ -9,6 +9,8 @@
 // blocks connectors and skills no step picked and anything that posts or sends.
 // No dependencies; needs Node 20+ and Claude Code.
 //
+// It also answers the Claude chat in the app (routines/chat.md), every few seconds.
+//
 //   node --env-file=runner/.env runner/postline-runner.mjs
 //
 // See runner/README.md for the .env values.
@@ -401,6 +403,130 @@ async function reportInventory() {
   }
 }
 
+
+// The Claude chat in the app: requests wait in Postline and this runner does them
+// with Claude Code on this computer, one at a time, alongside runs. Claude only
+// gets Postline's MCP tools (with a token made for that one request, which can't
+// approve, schedule or send) plus web search and reading pages.
+const CHAT_POLL_MS = Number(env.POSTLINE_CHAT_POLL_SECONDS ?? 5) * 1000;
+
+/** A plain-words line for what Claude is doing, from a tool it calls. */
+const ACTIVITY = {
+  get_today: "Checking what needs you", get_activity: "Checking what's running", list_posts: "Looking through your posts", get_post: "Reading a post",
+  edit_post: "Editing a post", move_post: "Moving a post", request_changes: "Sending a post back", create_post: "Adding a post",
+  get_project: "Reading the project's rules", update_project: "Saving a rule", list_projects: "Finding the project",
+  start_run: "Starting a run", retry_run: "Retrying a run", list_runs: "Checking runs", get_run: "Checking a run",
+  add_note: "Saving an idea", capture_idea: "Saving an idea", list_notes: "Reading your ideas",
+  get_metrics: "Reading how posts did", get_learnings: "Reading what worked", search_library: "Searching your library", get_library: "Looking at your library",
+  get_pipeline: "Reading the recipe", save_pipeline: "Saving the recipe", get_studio: "Looking at the project",
+};
+export function activityOf(toolName) {
+  if (toolName === "WebSearch") return "Searching the web";
+  if (toolName === "WebFetch") return "Reading a page";
+  const m = /^mcp__postline__(\w+)$/.exec(toolName ?? "");
+  if (!m) return null;
+  return ACTIVITY[m[1]] ?? "Working in Postline";
+}
+
+/** Claude Code's arguments for a chat request: Postline's MCP server only, no shell, no files, nothing of the owner's own setup. */
+export function chatArgs(prompt, mcpConfigPath) {
+  const args = [
+    "-p", prompt, "--output-format", "stream-json", "--verbose",
+    "--tools", "WebSearch,WebFetch",
+    "--mcp-config", mcpConfigPath, "--strict-mcp-config",
+    "--setting-sources", "project",
+    "--permission-mode", "dontAsk",
+    "--allowedTools", "mcp__postline", "WebSearch", "WebFetch",
+    "--disallowedTools", "Skill", "Bash",
+  ];
+  if (env.CLAUDE_MODEL) args.push("--model", env.CLAUDE_MODEL);
+  return args;
+}
+
+/** The chat prompt with the request and where the owner is filled in. */
+export function chatPrompt(template, job) {
+  const history = (job.history ?? []).map((h) => `- You: ${h.you}\n  Claude: ${h.claude}`).join("\n") || "(nothing yet)";
+  const fill = { PROJECT: job.project ? `${job.project.name} (${job.project.slug})` : "all projects", SCREEN: job.screen || "home", POST: job.postId || "none", HISTORY: history, REQUEST: job.text };
+  return template.replace(/\{\{(\w+)\}\}/g, (all, k) => (k in fill ? fill[k] : all));
+}
+
+/** Claude's reply and next steps from its final answer. Without the JSON, the answer's text is the reply. */
+export function chatAnswer(text) {
+  const v = parseEnrichment(text);
+  const reply = typeof v?.reply === "string" && v.reply.trim() ? v.reply : String(text ?? "").replace(/\{[\s\S]*\}\s*$/, "");
+  const next = Array.isArray(v?.next) ? v.next.filter((x) => typeof x === "string" && x.trim()).map((x) => clip(x.trim(), 60)).slice(0, 3) : [];
+  return { reply: clip(redact(reply).trim() || "Done.", 1500), next };
+}
+
+async function doChat(job, token) {
+  const cwd = await mkdtemp(join(tmpdir(), "postline-chat-"));
+  const mcpConfig = join(cwd, "postline-mcp.json");
+  await writeFile(mcpConfig, JSON.stringify({
+    mcpServers: { postline: { type: "http", url: `${API}/mcp`, headers: { Authorization: `Bearer ${token}`, "CF-Access-Client-Id": env.CF_ACCESS_CLIENT_ID, "CF-Access-Client-Secret": env.CF_ACCESS_CLIENT_SECRET } } },
+  }), { mode: 0o600 });
+  const minutes = Number(env.POSTLINE_CHAT_MINUTES ?? 10);
+  log(`Chat: ${clip(job.text, 80)}`);
+  try {
+    const template = await readFile(join(here, "..", "routines", "chat.md"), "utf8");
+    const result = await new Promise((resolve) => {
+      const child = spawn(CLAUDE, chatArgs(chatPrompt(template, job), mcpConfig), { cwd, env: { ...env, POSTLINE_API: API }, stdio: ["ignore", "pipe", "pipe"] });
+      let final = null;
+      let failed = false;
+      let stderr = "";
+      let sent = "";
+      let pending = null;
+      // Tell Postline what Claude is doing, at most every 2 seconds; stop Claude if the owner pressed Stop.
+      const ticker = setInterval(async () => {
+        if (!pending || pending === sent) return;
+        sent = pending;
+        const r = await api("PATCH", `/agent/chat/${job.id}`, { activity: pending }).catch(() => null);
+        if (r?.status === "stopped") child.kill("SIGTERM");
+      }, 2000);
+      createInterface({ input: child.stdout }).on("line", (line) => {
+        let msg;
+        try { msg = JSON.parse(line); } catch { return; }
+        if (msg.type === "assistant") for (const c of msg.message?.content ?? []) if (c.type === "tool_use") pending = activityOf(c.name) ?? pending;
+        if (msg.type === "result") { final = msg.result ?? ""; failed = !!msg.is_error; }
+      });
+      child.stderr.on("data", (d) => (stderr = (stderr + d).slice(-1500)));
+      const timer = setTimeout(() => child.kill("SIGTERM"), minutes * 60_000);
+      const end = (out) => { clearTimeout(timer); clearInterval(ticker); resolve(out); };
+      child.on("error", (err) => end({ error: `Could not start Claude Code (${err.message}). Is it installed and signed in?` }));
+      child.on("close", (code, signal) => {
+        if (final !== null && !failed) end({ text: final });
+        else end({ error: signal ? `Stopped${signal === "SIGTERM" ? "" : ` (${signal})`}` : redact(final || stderr.trim() || `Claude Code exited with ${code}`) });
+      });
+    });
+    if (result.error) {
+      await api("PATCH", `/agent/chat/${job.id}`, { status: "failed", error: clip(result.error, 1500) }).catch(() => {});
+      log(`Chat failed: ${clip(result.error, 200)}`);
+    } else {
+      await api("PATCH", `/agent/chat/${job.id}`, { status: "done", ...chatAnswer(result.text) });
+      log("Chat answered");
+    }
+  } finally {
+    await rm(cwd, { recursive: true, force: true });
+  }
+}
+
+async function chatLoop(isStopping) {
+  while (!isStopping()) {
+    try {
+      const { job, token } = await api("POST", "/agent/chat/claim");
+      if (job && token) {
+        await doChat(job, token).catch(async (err) => {
+          log(`Chat: ${err.message}`);
+          await api("PATCH", `/agent/chat/${job.id}`, { status: "failed", error: clip(err.message, 1500) }).catch(() => {});
+        });
+        continue;
+      }
+    } catch {
+      // The main loop reports when Postline can't be reached.
+    }
+    await new Promise((r) => setTimeout(r, CHAT_POLL_MS));
+  }
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   for (const k of ["POSTLINE_API", "CF_ACCESS_CLIENT_ID", "CF_ACCESS_CLIENT_SECRET"]) {
     if (!env[k]) {
@@ -416,6 +542,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   });
 
   log(`Postline runner watching ${API} (${MODE} mode)`);
+  // Chat requests run next to runs, so a long run doesn't keep the chat waiting.
+  chatLoop(() => stopping);
   let lastInventory = 0;
   while (!stopping) {
     if (Date.now() - lastInventory > INVENTORY_MS) {

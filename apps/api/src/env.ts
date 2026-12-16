@@ -31,6 +31,11 @@ export type RequestActor = "me" | "routine" | "agent";
 export const DEFAULT_WORKSPACE = "default";
 
 /** The agent token a request came with, when actor = agent. */
-export interface AgentCaller { id: string; name: string }
+export interface AgentCaller {
+  id: string;
+  name: string;
+  /** Set when the token belongs to one Claude chat job: what it changes is recorded for the chat's cards and Undo. */
+  chatJobId?: string;
+}
 
 export type AppEnv = { Bindings: Env; Variables: { actor: RequestActor; workspaceId: string; agent?: AgentCaller } };

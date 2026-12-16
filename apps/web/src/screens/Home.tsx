@@ -3,6 +3,7 @@ import { Button, Coverage, EmptyState, Icon, ProjectDot, SectionLabel, Sk, SkLin
 import { fmtDay, fmtDayTime, plural } from "../lib/format";
 import { useOverlayParam, useProject } from "../lib/project";
 import { useParts, useToday } from "../lib/queries";
+import { AskBar } from "../components/chat/AskBar";
 import { usePhone } from "../lib/phone";
 import { PhoneHome } from "../components/phone/PhoneHome";
 import "./Home.css";
@@ -57,6 +58,8 @@ function DesktopHome() {
           <Button variant="primary" size="lg" icon="studio" onClick={() => openRun("1")}>Run research</Button>
         )}
       </section>
+
+      <AskBar />
 
       <StatTiles label="At a glance">
         <StatTile label="Ready to review" value={d.stats.review} />

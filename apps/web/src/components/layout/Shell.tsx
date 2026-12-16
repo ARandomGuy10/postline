@@ -15,6 +15,7 @@ import { navGroups, visibleNav } from "../../lib/nav";
 import { useParts, useToday } from "../../lib/queries";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
 import { CaptureSheet } from "../capture/CaptureSheet";
+import { ClaudeChat } from "../chat/ClaudeChat";
 import { PhoneTabs } from "./PhoneTabs";
 import "./Shell.css";
 
@@ -64,7 +65,9 @@ export function Shell({ children }: { children?: ReactNode }) {
   const [, setFind] = useOverlayParam("find");
   const [, setRun] = useOverlayParam("run");
   const base = `/p/${slug}`;
-  useShortcuts({ "?": () => setKeys("1"), "/": () => setFind("1"), g: () => nav(`${base}/home`) });
+  // "/" opens Claude (ClaudeChat); search moved to F.
+  useShortcuts({ "?": () => setKeys("1"), f: () => setFind("1"), g: () => nav(`${base}/home`) });
+  const [, setClaude] = useOverlayParam("claude");
   const openSettings = () => nav(`${base}/settings`);
   useEffect(() => {
     window.scrollTo(0, 0);
@@ -89,6 +92,7 @@ export function Shell({ children }: { children?: ReactNode }) {
           </div>
         ))}
         <div className="pl-rail__end">
+          <IconButton icon="sparkle" label="Claude (/)" onClick={() => setClaude("1")} />
           <IconButton icon="keyboard" label="Keyboard shortcuts" onClick={() => setKeys("1")} />
           <Menu placement="right-end" items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
           <SideLink to={`${base}/settings`} icon="settings" label="Settings" />
@@ -105,8 +109,9 @@ export function Shell({ children }: { children?: ReactNode }) {
         <div className="pl-strip">
           <AgentIsland />
           <div className="pl-strip__acts">
-            <IconButton icon="search" label="Search posts" onClick={() => setFind("1")} />
+            <IconButton icon="search" label="Search posts (F)" onClick={() => setFind("1")} />
             <IconButton icon="play" label="Start a run" onClick={() => setRun("1")} />
+            <IconButton icon="sparkle" label="Claude (/)" onClick={() => setClaude("1")} />
           </div>
         </div>
         {children ?? <Outlet />}
@@ -126,6 +131,7 @@ export function Overlays() {
       <SearchSheet />
       <ShortcutsSheet />
       <CaptureSheet />
+      <ClaudeChat />
     </>
   );
 }

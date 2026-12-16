@@ -8,6 +8,7 @@ import {
   GripVertical, Trash2, Copy, Zap, User, Lightbulb, Repeat, Split, Film, Quote, Users, ClipboardPaste, LayoutGrid, Braces, ArrowUp, ArrowDown, Globe, FileText, Database, Folder, SquareTerminal, WandSparkles, Bot, KeyRound, NotebookPen, ScanText, Archive, ArchiveRestore, Smartphone, History, Mic,
   Heart, Bookmark, Share2, ThumbsUp, ChartNoAxesColumn, MessageSquare, Repeat2, MessageSquareReply,
   Scissors, ScrollText, Clapperboard, Upload, ListChecks,
+  Sparkle,
   Laptop, Pause, SkipForward,
   type LucideIcon,
 } from "lucide-react";
@@ -30,6 +31,8 @@ const ICONS = {
   // Recipe outputs: scripts, clip picks, reels
   scissors: Scissors, script: ScrollText, clapper: Clapperboard,
   upload: Upload, review: ListChecks,
+  // The Claude chat
+  sparkle: Sparkle,
   // Phone: desktop-only notes, pause a recipe, skip a post in Review
   laptop: Laptop, pause: Pause, skip: SkipForward,
 } satisfies Record<string, LucideIcon>;

@@ -19,6 +19,7 @@ import { getMedia } from "../db/media";
 import { addLearnings, resultsTable, weekOf } from "../db/learnings";
 import { readParts, readPipelines } from "@postline/shared";
 import { libraryAgentRoutes } from "./library";
+import { chatAgentRoutes } from "./chat";
 import { libraryOverview, markItemsUsed } from "../db/library";
 
 // Routes for Claude routines (Access service token). A routine can create and
@@ -31,7 +32,7 @@ export const agent = new Hono<AppEnv>();
 const hits: number[] = [];
 agent.use("*", requireActor("routine"), async (c, next) => {
   // The runner's log uploads don't count: they would starve Claude's own calls.
-  if (c.req.path.endsWith("/events")) return next();
+  if (c.req.path.endsWith("/events") || c.req.path.endsWith("/chat/claim")) return next();
   const now = Date.now();
   while (hits.length && hits[0]! < now - 60_000) hits.shift();
   if (hits.length >= 60) throw new ApiError(429, "rate_limited", "Slow down: 60 requests a minute");
@@ -229,6 +230,7 @@ agent.post("/runs/claim", async (c) => {
 // account's usual) and reports back. One at a time, oldest first. Only ever
 // writes the note's enrichment, never a post.
 libraryAgentRoutes(agent);
+chatAgentRoutes(agent);
 
 agent.post("/notes/enrich/claim", async (c) => {
   const note = await claimEnrichment(c.env.DB, c.get("workspaceId"));

@@ -1,0 +1,104 @@
+/* The Claude panel: right side on laptops, no scrim so the app stays usable beside it; full screen on phones. */
+.pl-drawer.pl-chat {
+  inset: var(--space-3) var(--space-3) var(--space-3) auto; width: min(460px, calc(100vw - var(--space-6)));
+  z-index: 39; border-radius: var(--radius-card); overflow: hidden; background: var(--pop-tint);
+  border: 1px solid var(--border);
+}
+.pl-chat__head { display: flex; align-items: flex-start; gap: var(--space-2); padding: var(--space-5) var(--space-4) var(--space-3) var(--space-5); }
+.pl-chat__head > div:first-child { margin-right: auto; display: grid; gap: 2px; }
+.pl-chat__title { font-size: var(--text-lg); font-weight: var(--weight-bold); }
+.pl-chat__status { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-sub); }
+.pl-chat__status i { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
+.pl-chat__status[data-tone="on"] i, .pl-chat__status[data-tone="busy"] i { background: var(--positive); }
+.pl-chat__status[data-tone="busy"] i { animation: pl-chat-pulse 1.4s ease-in-out infinite; }
+@keyframes pl-chat-pulse { 50% { opacity: 0.35; } }
+.pl-chat__done { display: none; }
+
+.pl-chat__body { flex: 1; overflow: auto; padding: var(--space-2) var(--space-5) var(--space-5); display: grid; align-content: start; gap: var(--space-6); overscroll-behavior: contain; }
+.pl-chat__turn { display: grid; gap: var(--space-3); }
+.pl-chat__meta { font-size: var(--text-xs); color: var(--text-faint); font-variant-numeric: tabular-nums; }
+.pl-chat__ask { font-size: var(--text-xl); line-height: 1.3; font-weight: var(--weight-medium); white-space: pre-wrap; overflow-wrap: anywhere; }
+.pl-chat__reply { font-size: var(--text-md); line-height: 1.5; color: var(--text-sub); }
+.pl-chat__work { display: flex; align-items: center; gap: var(--space-2); color: var(--text-sub); font-size: var(--text-md); }
+.pl-chat__work > span { margin-right: auto; }
+.pl-chat__work[data-tone="negative"] { color: var(--negative); }
+.pl-chat__spin { animation: pl-spin 1s linear infinite; }
+@keyframes pl-spin { to { rotate: 360deg; } }
+.pl-chat__note { display: flex; gap: var(--space-2); align-items: flex-start; padding: var(--space-3) var(--space-4); border-radius: var(--radius-control); background: var(--surface-alt); color: var(--text-sub); font-size: var(--text-sm); line-height: 1.45; }
+.pl-chat__note svg { flex: none; margin-top: 2px; }
+.pl-chat__empty { display: grid; gap: var(--space-4); }
+.pl-chat__empty .pl-chat__ask { font-size: var(--text-lg); color: var(--text-sub); font-weight: var(--weight-regular); }
+.pl-chat__next { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.pl-chat__nextwrap { display: grid; gap: var(--space-2); margin-top: var(--space-2); }
+
+/* Result cards: quiet wells inside the panel, not cards on cards. */
+.pl-chat__card { display: flex; gap: var(--space-4); padding: var(--space-4); border-radius: var(--radius-control); background: var(--surface-alt); border: 1px solid var(--border); }
+.pl-chat__thumb { flex: none; width: 56px; height: 72px; border-radius: 10px; display: grid; place-items: center; color: var(--accent-ink); background: linear-gradient(160deg, var(--surface), var(--accent)); }
+.pl-chat__cbody { flex: 1; min-width: 0; display: grid; gap: var(--space-2); }
+.pl-chat__card .pl-progress { background: color-mix(in srgb, var(--text) 12%, transparent); }
+.pl-chat__cmeta { font-size: var(--text-xs); color: var(--text-faint); }
+.pl-chat__ctitle { font-size: var(--text-md); font-weight: var(--weight-medium); line-height: 1.4; overflow-wrap: anywhere; }
+.pl-chat__key { color: var(--text-sub); font-weight: var(--weight-regular); margin-right: var(--space-2); }
+.pl-chat__cline { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--text-sub); font-variant-numeric: tabular-nums; }
+.pl-chat__cline[data-tone="negative"] { color: var(--negative); }
+.pl-chat__was { color: var(--text-faint); text-decoration: line-through; font-size: var(--text-sm); line-height: 1.45; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.pl-chat__now { font-size: var(--text-md); line-height: 1.45; white-space: pre-wrap; display: -webkit-box; -webkit-line-clamp: 6; -webkit-box-orient: vertical; overflow: hidden; }
+.pl-chat__acts { display: flex; gap: var(--space-2); margin-top: var(--space-1); }
+.pl-chat__undone { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--text-sm); color: var(--text-faint); }
+
+/* The composer */
+.pl-chat__composer { padding: var(--space-3) var(--space-4) var(--space-4); display: grid; gap: var(--space-2); }
+.pl-chat__field {
+  display: flex; align-items: flex-end; gap: var(--space-2); padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: 22px; background: var(--surface-alt); border: 1px solid var(--border);
+}
+.pl-chat__field:focus-within { border-color: var(--focus); }
+.pl-chat__input {
+  flex: 1; min-height: 36px; max-height: 160px; resize: none; border: 0; outline: 0; background: transparent; color: var(--text);
+  font: inherit; font-size: var(--text-md); line-height: 1.45; padding: 6px 0;
+}
+.pl-chat__input::placeholder { color: var(--text-faint); }
+.pl-chat__mic, .pl-chat__send {
+  flex: none; width: 36px; height: 36px; border-radius: 50%; border: 0; display: grid; place-items: center; cursor: pointer;
+  background: var(--accent); color: var(--accent-ink); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+.pl-chat__send { background: var(--primary); color: var(--primary-ink); }
+.pl-chat__send:disabled { opacity: 0.4; cursor: default; }
+.pl-chat__mic:active, .pl-chat__mic[aria-pressed="true"] { transform: scale(1.12); }
+.pl-chat__mic:focus-visible, .pl-chat__send:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.pl-chat__ctx { display: flex; flex-wrap: wrap; gap: var(--space-2); padding: 0 var(--space-2); font-size: var(--text-xs); color: var(--text-faint); }
+.pl-chat__ctx span + span::before { content: "·"; margin-right: var(--space-2); }
+.pl-chat__ctx .pl-chat__err { color: var(--negative); }
+.pl-chat__ctx .pl-chat__err::before { content: none; }
+
+/* Phones: the Claude tab. Full screen above the page, with the tab bar left showing below it. */
+@media (max-width: 760px) {
+  .pl-drawer.pl-chat { inset: 0; width: 100%; border-radius: 0; border: 0; z-index: 29; padding: env(safe-area-inset-top) 0 calc(72px + env(safe-area-inset-bottom)); animation-name: pl-chat-up; }
+  .pl-shell[data-focus] .pl-drawer.pl-chat { padding-bottom: env(safe-area-inset-bottom); }
+  .pl-chat__x { display: none; }
+  .pl-chat__done { display: inline-flex; }
+  .pl-chat__head { padding-top: var(--space-6); }
+  .pl-chat__ask { font-size: var(--text-lg); }
+  .pl-chat__input { font-size: 16px; } /* no zoom on focus in iOS Safari */
+}
+@media (prefers-reduced-motion: reduce) {
+  .pl-chat, .pl-chat__status i, .pl-chat__spin { animation: none; }
+}
+
+/* Home's ask bar */
+.pl-askbar {
+  display: flex; align-items: center; gap: var(--space-3); max-width: 760px; padding: var(--space-2) var(--space-2) var(--space-2) var(--space-4);
+  border-radius: 999px; background: var(--surface-alt); border: 1px solid var(--border); color: var(--text-sub);
+}
+.pl-askbar:focus-within { border-color: var(--focus); }
+.pl-askbar__input { flex: 1; min-width: 0; height: 40px; border: 0; outline: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--text-md); }
+.pl-askbar__input::placeholder { color: var(--text-faint); }
+.pl-askbar__where { font-size: var(--text-sm); color: var(--text-faint); white-space: nowrap; }
+.pl-askbar__go { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; display: grid; place-items: center; background: var(--primary); color: var(--primary-ink); cursor: pointer; }
+.pl-askbar__go:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+@keyframes pl-chat-up { from { transform: translateY(16px); opacity: 0; } }
+@media (max-width: 760px) {
+  .pl-askbar__where { display: none; }
+  .pl-askbar__input { font-size: 16px; }
+}

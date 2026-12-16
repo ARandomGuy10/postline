@@ -41,6 +41,18 @@ Permission modes:
 
 Either way Postline itself only lets the runner write ideas, drafts, scores and run status; it can never approve, schedule or post. A run is stopped after 30 minutes (`POSTLINE_RUN_MINUTES`).
 
+## The Claude chat
+
+The runner also answers the Claude chat in the app (`/`, or the Claude tab on a phone). It asks Postline for chat requests every 5 seconds (`POSTLINE_CHAT_POLL_SECONDS`) in its own loop, so a long run doesn't keep the chat waiting, and does one request at a time:
+
+- Claude Code starts in an empty temporary folder with `routines/chat.md`, the request, where you were in the app (project, screen, open post) and the last few exchanges.
+- Its only MCP server is Postline's own `/mcp`, with a token Postline made for that request (15 minutes at most, revoked when the request ends). Its only other tools are web search and reading pages: no shell, no files, none of your own settings, skills or connectors (`--strict-mcp-config --setting-sources project --permission-mode dontAsk`).
+- The token is an agent token, so it can't approve, schedule, send, or touch keys and the scheduler.
+- While it works, the runner tells the app what Claude is doing ("Editing a post"). Stop in the app ends it. A request is stopped after 10 minutes (`POSTLINE_CHAT_MINUTES`).
+- Claude ends with a short reply and up to three next steps; Postline shows each change it made as a card with Undo.
+
+After updating Postline, `git pull` here and restart the runner to get chat. The app says "Update the runner on your Mac" when it sees an older runner.
+
 ## The run log
 
 The runner streams what Claude does (searches, pages read, Postline calls, notes, errors, the final result) to Postline as it happens. Open Make > Live, then a run's **Steps**, to watch it live or see why a run failed. The service token is removed from every line before it is sent. If Claude ends without reporting back to Postline, the run is marked failed with Claude's last output, instead of "done".

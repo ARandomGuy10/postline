@@ -10,7 +10,7 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 
 1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
 2. [Getting started](#getting-started): welcome and setup
-3. [Every day](#every-day): the tabs grouped by phase, quick capture, Home, Review, Ideas, Library, Plan, the post drawer, search
+3. [Every day](#every-day): the tabs grouped by phase, quick capture, the Claude chat, Home, Review, Ideas, Library, Plan, the post drawer, search
 4. [Making Claude work your way](#making-claude-work-your-way): Make, recipes, slop check, step tools, skills, runs
 5. [Where posts go](#where-posts-go): images and video, the scheduler outbox, unschedule and results
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
@@ -100,6 +100,35 @@ The sidebar follows the creator journey, grouped by phase: **Home**, then **Coll
 
 ![Hold to talk on a phone](screens/capture-phone.jpg)
 
+### Claude chat
+
+**Where:** press `/` on any screen, or the sparkle icon in the rail and top right. On a phone, the **Claude** tab. On Home, type into **Ask Claude…** and press Enter.
+
+**What it does:** tell Claude what to do and it does the work in Postline, on your own computer and your own Claude plan (never a paid API key). Each request shows as a task: what you asked in big type, what Claude is doing right now ("Editing a post", "Saving a rule"), then one or two lines of answer and a card for each change it made:
+
+- **Run:** a run it started, with live progress ("Write drafts · step 5 of 9"). **Watch** opens the run log; **Open Review** when its drafts are in.
+- **Edited:** a post's text before (struck through) and after. **Open** opens the post, **Undo** puts the old text back.
+- **Saved a rule:** something lasting it learned from you ("Avoid: emoji in posts"), saved to the project's settings so every run follows it. **Undo** takes it out.
+- **Moved**, **Saved an idea**, **Added a post**, each with Open and Undo.
+
+Under the last answer, **Next** offers a few follow-ups as buttons. Undo refuses when the thing changed again since, so it never overwrites newer work.
+
+**It knows where you are.** The line under the input shows what Claude sees: the project you're in, the screen, and the post you have open, so "make this one shorter" works. It also reads the last few things you said to each other, so "do the same for Sunday" works.
+
+**Hold to talk:** with the input empty, hold the orange mic, talk, let go: it sends. Your browser turns speech into words; no audio is kept or sent to Postline.
+
+**What it can't do:** approve, schedule, send, touch keys or the scheduler. Those stay one tap in the app. It asks before anything that can't be undone (archiving a project, deleting).
+
+**When your computer is off:** the header says **Your Mac is offline** and the chat explains how to start the runner (`npm run runner`). Requests wait up to an hour, then say they weren't picked up. If the runner is too old for chat, it says to `git pull` and restart it. **Stop** ends a request that's still going. **...** > **New chat** clears the conversation (nothing Claude changed is undone).
+
+**How it works:** the request waits in Postline; the runner on your computer picks it up within a few seconds (next to any run that's going) and starts Claude Code with only Postline's own tools (MCP) and web search, nothing else of yours. It gets a key made for that one request, which can't approve or schedule and stops working when the request ends. Details: `runner/README.md`.
+
+![Claude chat on a laptop](screens/chat-desktop.jpg)
+
+| Claude tab on a phone | Your computer is off |
+| --- | --- |
+| ![Claude on a phone](screens/chat-phone.jpg) | ![Offline](screens/chat-offline.jpg) |
+
 ### Home
 
 **Where:** the house icon in the rail (or the first tab on a phone, which has its own simpler Home: see [Phone](#phone)). Also the page you land on.
@@ -110,11 +139,14 @@ The sidebar follows the creator journey, grouped by phase: **Home**, then **Coll
 - **Coverage, next 14 days:** one row per account. Filled squares are in your scheduler, outlined ones are approved and waiting, striped ones are empty slots.
 - **Needs you:** a short list of only what's blocked on you: connect Claude, connect the scheduler, an account that isn't matched to a scheduler channel, a pipeline that isn't ready, a failed run, posts the scheduler refused, and **Runs can't start** when the runner on your computer is off while a run waits for it (10 minutes) or while a schedule is on (a day). It names the scheduled run it skipped and links to Settings > Claude.
 - **Up next:** what goes out soonest.
+- **Ask Claude…** under the headline sends a request to the [Claude chat](#claude-chat) and opens it.
 - **The pill at the top** shows a run while Claude is working. Tap it to watch.
 
 **How to use it:** press **Start review** (the one primary button). Use the **+** top right to start a research run by hand, and the magnifier to search.
 
 ![Home](screens/home.jpg)
+
+![Ask Claude on Home](screens/home-ask.jpg)
 
 ### Review
 
@@ -171,7 +203,7 @@ The post drawer has the same preview under **Preview** (folded), updating as you
 
 ### Search
 
-**Where:** the magnifier top right.
+**Where:** the magnifier top right, or `F`.
 
 **What it does:** finds posts by hook or text across every stage, from ideas to posted. Type two letters to start.
 
@@ -495,7 +527,7 @@ The **Workspace** card above the list holds the workspace name and its **time zo
 
 ### Keyboard
 
-Press `?` (or the keyboard icon) for the list. `N` catches an idea and `G` goes to Home, from anywhere.
+Press `?` (or the keyboard icon) for the list. From anywhere: `N` catches an idea, `/` opens Claude, `F` searches posts and `G` goes to Home. `Esc` closes Claude.
 
 ![Shortcuts](screens/shortcuts.jpg)
 
@@ -508,7 +540,7 @@ The phone has its own app for quick work: catching ideas, reviewing, small fixes
 - **Review:** a thumb bar with **Skip** (it comes round again), **Change** and **Approve**. **Change** opens a quick sheet: fix the hook or text yourself, or tap what's wrong (Shorter, Stronger hook, No emoji, Less salesy, Plainer words) and add a line, typed or held to talk, for Claude to rewrite it on the next run. **Reject post** and the full editor (media, alt text, account) are in the same sheet.
 - **Recipes:** each recipe with when it runs, **Run now** (or **Watch** while it runs) and **Pause** or **Resume** for its schedule.
 - **Settings:** Appearance opens straight away; the other tabs say they're made for a computer, with **Open here**.
-- **Claude:** the tab opens the Claude chat.
+- **Claude:** the tab opens the [Claude chat](#claude-chat) full screen, with the tab bar still below it. **Done** closes it.
 
 | Home | Review | Change this post |
 | --- | --- | --- |
@@ -518,14 +550,12 @@ The phone has its own app for quick work: catching ideas, reviewing, small fixes
 | --- | --- |
 | ![Recipes on a phone](screens/phone-recipes.jpg) | ![More on a phone](screens/phone-more.jpg) |
 
---- | --- |
-| ![Home on a phone](screens/phone-home.jpg) | ![Review on a phone](screens/phone-review.jpg) |
-
 ---
 
 ## Safety built in
 
 - **Nothing posts without your approve tap.** Claude can create ideas, drafts and scores. Only you approve, and only the hourly outbox sends approved posts.
+- **The chat can't approve either.** The Claude chat runs with a key made for one request that can't approve, schedule, send or touch keys, and dies when the request ends. Every change it makes has Undo.
 - **Every move is recorded.** Each post keeps a history of who moved it (you, Claude, the system, or an agent acting for you).
 - **Keys stay secret.** Scheduler and AI keys are encrypted in your database and never sent back to the browser.
 - **Runs are fenced.** Research input is checked and stripped of HTML; a run's own token can't change pipelines or use the app's main API, so a web page Claude reads can't talk it into anything.

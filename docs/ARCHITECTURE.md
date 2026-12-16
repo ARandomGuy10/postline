@@ -56,7 +56,8 @@ Every request gets an **actor**, decided by the Worker from how the request was 
 | --- | --- | --- | --- | --- |
 | `/api/*` | You in the browser | Cloudflare Access JWT (verified against Access's keys) | `me` | Everything |
 | `/mcp`, `/api/*` | Your own agent | `Authorization: Bearer plk_...` agent token (stored hashed) | `agent` | Everything except approve, schedule, keys, scheduler, sending, tokens. Stored as `me` with `via = agent:<name>` |
-| `/agent/*` | A run (routine or runner) | Access service token | `routine` | Write ideas, drafts, scores, step reports, run status and usage. Nothing else (403) |
+| `/agent/*` | A run (routine or runner) | Access service token | `routine` | Write ideas, drafts, scores, step reports, run status and usage; claim chat requests. Nothing else (403) |
+| `/mcp` | The Claude chat (Claude Code in the runner) | An agent token made for one chat request (`agent_tokens.chat_job_id`, 15 minutes, revoked when the request ends) | `agent` | Same as an agent token. What it changes is recorded in `chat_actions` for the chat's cards and Undo |
 | cron | The Worker itself | n/a | `system` | Send approved posts, mark posted, start scheduled runs |
 
 Identity lives behind one middleware (`apps/api/src/auth/access.ts`), so a hosted version can swap Access for another login without touching routes.
@@ -117,7 +118,7 @@ Images and video on posts live in an R2 bucket bound as `MEDIA`. Only `lib/media
 
 ## Data
 
-D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0021`). Main tables:
+D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0023`). Main tables:
 
 | Table | Holds |
 | --- | --- |
@@ -130,6 +131,7 @@ D1 (SQLite) with migrations in `apps/api/migrations/` (`0001` to `0021`). Main t
 | `runs`, `run_events` | Research runs and their live log, including the step each event belongs to |
 | `agent_tokens` | Agent tokens, stored as SHA-256 hashes |
 | `notes` | Ideas: the owner's notes, captured links (with what the runner read) and small photos |
+| `chat_jobs`, `chat_actions` | Claude chat requests (claimed by the runner, with Claude's answer and next steps) and what each changed (before and after), for the cards and Undo |
 | `library_roots`, `library_items` | Folders on the owner's computer the runner scans, and the photos and videos it catalogued there: name, description, tags, folder, length, transcript and timed moments, a small JPEG thumbnail (data URL). Never the file |
 
 Every row carries a `workspace_id` (directly, or through its post) taken from the request context. Self-hosted installs have one workspace, `default`. All SQL lives in `apps/api/src/db/`, so a move to Postgres touches one folder. See `docs/PRODUCT.md` for the rules that keep a hosted version cheap.
@@ -139,6 +141,10 @@ Every row carries a `workspace_id` (directly, or through its post) taken from th
 - Screens in `apps/web/src/screens`, composites in `src/components`, the UI kit in `src/components/ui`. Screens may not use raw HTML controls; they compose the kit, so changing a component changes it everywhere (ESLint enforces this).
 - Colours and fonts live only in `src/styles/themes.css`, spacing and motion in `tokens.css`, the Glass look in `styles/glass.css`, the photo styles (Full wallpaper, Window, Desk, Duotone) in `styles/wallpaper.css` drawn by one fixed `.pl-wall` layer. Appearance settings switch `data-theme`, `data-look`, `data-wp` and `data-accent` attributes; nothing is hardcoded. An uploaded wallpaper is a shrunk JPEG in the D1 `wallpapers` table (one per workspace), served by `GET /api/wallpaper?v=<save time>`.
 - Data comes from `/api` through TanStack Query, with optimistic updates for Approve, Reject and Unschedule.
+
+## The Claude chat
+
+The app posts a request to `POST /api/chat` (owner only). The runner polls `POST /agent/chat/claim` every 5 seconds in its own loop, next to runs; claiming makes a short-lived agent token for that request. The runner starts `claude -p` with `routines/chat.md`, Postline's MCP server (that token) as its only MCP server, web search and page reading, and no shell or files. The `/api` routes the MCP tools call record what changed (`lib/chat-actions.ts`) when the caller's token belongs to a chat request. The runner reports what Claude is doing and its final answer to `PATCH /agent/chat/:id`; the owner's Stop ends the request and revokes the token. Undo (`POST /api/chat/actions/:id/undo`) puts things back as the owner, and refuses when the thing changed since.
 
 ## MCP server
 
