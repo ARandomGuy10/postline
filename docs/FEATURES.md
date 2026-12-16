@@ -497,30 +497,31 @@ Agents can't approve, schedule, see or change keys, connect the scheduler or tur
 
 **Where:** Settings > **Appearance**, or the moon icon in the sidebar.
 
-**Style.** Six looks, all kept:
+**Style.** Seven looks, all kept:
 
-- **Full wallpaper** (new installs start here, over Darkroom): frosted glass panels over a full-screen photo.
+- **Full wallpaper** (new installs start here, over Darkroom): smoked glass panels over a full-screen photo. The panels blur what is behind them and carry a dark tint (a milky one in light mode), so text stays readable (WCAG AA) over any wallpaper as you scroll.
+- **Drawn**: the first Home mockup. Smoked glass with a thin lit edge over a drawn landscape (Dusk, Fjord, Shore, Contours), film grain, a light two-tone headline and small mono labels. Picking it over a photo switches to Dusk.
 - **Window**: the photo as a band at the top of the page that fades into a calm, solid page.
 - **Desk**: the app as a rounded window lying on the photo.
 - **Duotone**: the photo in greys, recoloured with your accent.
 - **Glass**: frosted panels over a colour gradient (the look before wallpapers).
 - **Lightbox**: graphite room, posts on lit paper.
 
-**Wallpaper** (the four photo styles): Darkroom, Paper, Window light, Dunes, Coast, Night desert, Glass and Concrete, **Upload your own** (JPEG, PNG or WebP; the browser shrinks it to about 1 MB and it is kept with your workspace in the database, so every device that picks it gets the same picture and it needs no paid storage; Replace or Remove it under the tiles) and **None** (the palette colour instead). **Dim** darkens the photo (washes it out in light mode) and **Blur** softens it.
+**Wallpaper** (the five wallpaper styles): the photos Darkroom, Paper, Window light, Dunes, Coast, Night desert, Glass and Concrete, the drawings Dusk, Fjord, Shore and Contours, **Upload your own** (JPEG, PNG or WebP; the browser shrinks it to about 1 MB and it is kept with your workspace in the database, so every device that picks it gets the same picture and it needs no paid storage; Replace or Remove it under the tiles) and **None** (the palette colour instead). **Dim** darkens the photo (washes it out in light mode) and **Blur** softens it.
 
 **Accent.** **Auto** takes the colour from the wallpaper (picked for each built-in photo, measured from your own upload); or pick Coral, Blue, Violet, Pink, Green or Graphite.
 
 **Sidebar:** **Names** (grouped by phase on wide screens) or **Icons only** (the slim rail, names on hover).
 
-Also: mode (light, dark, auto), palette (Graphite, Ocean, Plum, Forest, Dune, Ember; the page and panel colours), and for Glass the background (mesh, linear, radial, solid, with a direction) and surface (clear, frosted, solid; Full wallpaper has surface too, the other photo styles always use solid panels so the photo never fights the text). The preview on the left draws the real wallpaper and updates as you choose.
+Also: mode (light, dark, auto), palette (Graphite, Ocean, Plum, Forest, Dune, Ember; the page and panel colours), and for Glass the background (mesh, linear, radial, solid, with a direction) and surface (clear, frosted, solid; Full wallpaper and Drawn have surface too, the other wallpaper styles always use solid panels so the photo never fights the text). The preview on the left draws the real wallpaper and updates as you choose.
 
 Workspaces set up before the wallpaper looks keep the look they had; new installs start on Full wallpaper over Darkroom with the Auto accent. The built-in photos live in `apps/web/public/wallpapers/` (WebP, about 1600 px wide); higher-resolution files can replace them under the same names.
 
 ![Appearance](screens/settings-appearance.jpg)
 
-| Full wallpaper | Window | Desk | Duotone |
-| --- | --- | --- | --- |
-| ![Full wallpaper](screens/look-full.jpg) | ![Window](screens/look-window.jpg) | ![Desk](screens/look-desk.jpg) | ![Duotone](screens/look-duotone.jpg) |
+| Full wallpaper | Drawn | Window | Desk | Duotone |
+| --- | --- | --- | --- | --- |
+| ![Full wallpaper](screens/look-full.jpg) | ![Drawn](screens/look-drawn.jpg) | ![Window](screens/look-window.jpg) | ![Desk](screens/look-desk.jpg) | ![Duotone](screens/look-duotone.jpg) |
 
 ### Projects
 

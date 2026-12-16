@@ -1,4 +1,4 @@
-/* The wallpaper styles (Full wallpaper, Window, Desk, Duotone). components/layout/Wallpaper.tsx puts
+/* The wallpaper styles (Full wallpaper, Drawn, Window, Desk, Duotone). components/layout/Wallpaper.tsx puts
    one .pl-wall behind the app; it shows only while <html> has data-wp (lib/theme.ts sets it).
    Underneath they are the Glass themes, so every colour role comes from themes.css. */
 
@@ -12,11 +12,30 @@ html[data-wp] .pl-wall { display: block; position: fixed; inset: 0; z-index: -1;
 .pl-wall__tone { display: none; position: absolute; inset: 0; }
 .pl-wall__dim { position: absolute; inset: 0; background: var(--wall-dim-ink); opacity: var(--wp-dim, 0.3); }
 
+/* Light mode puts dark text straight on the photo, so the wash never drops below about half:
+   Dim then adds on top of that. */
+html[data-wp][data-theme$="-light"] .pl-wall__dim { opacity: calc(0.5 + var(--wp-dim, 0.3) * 0.5); }
+
 /* The photo replaces the gradient wallpaper of Glass. */
 html[data-wp] body { background: var(--bg); }
 
 /* Headlines that sit straight on the photo stay readable. */
-html[data-wp]:is([data-look="full"], [data-look="window"], [data-look="duotone"]) .pl-page :is(h1, .pl-hero__kick, .pl-hero__sub, .pl-home__meta) { text-shadow: var(--wall-text-shadow); }
+html[data-wp]:is([data-look="full"], [data-look="drawn"], [data-look="window"], [data-look="duotone"]) .pl-page :is(h1, .pl-hero__kick, .pl-hero__sub, .pl-home__meta) { text-shadow: var(--wall-text-shadow); }
+
+/* The quiet second line of the headline sits on the photo too, so it is one step brighter there. */
+html[data-wp] :is(.pl-home__title2, .pl-home__meta) { color: var(--text-sub); }
+html[data-wp] .pl-home__meta span:nth-child(2), html[data-wp][data-theme$="-light"] .pl-home__meta { color: var(--text); }
+html[data-wp] .pl-home__link { color: var(--text-sub); }
+
+/* Drawn: the first Home mockup. Film grain over the drawn wallpaper, rounder panels, a light
+   two-tone headline and small mono labels. Colours and the grain live in themes.css. */
+html[data-wp][data-look="drawn"] .pl-wall__tone { display: block; background-image: var(--drawn-grain); opacity: 0.18; mix-blend-mode: overlay; }
+html[data-look="drawn"] :is(.pl-panel, .pl-today__cov, .pl-today__side > section, .pl-why, .pl-foot, .pl-rail) { border-radius: var(--drawn-radius); }
+html[data-look="drawn"] .pl-page h1 { font-weight: var(--weight-regular); letter-spacing: -0.02em; }
+html[data-look="drawn"] :is(.pl-home__meta, .pl-home__link, .pl-ready__tag, .pl-hero__kick) { font-family: var(--font-mono); font-size: var(--text-xs); letter-spacing: 0.02em; }
+html[data-look="drawn"] .pl-ready__tag { background: var(--drawn-tag); border-radius: 6px; }
+html[data-look="drawn"] :is(.pl-home__head h2, .pl-home__head h3) { font-weight: var(--weight-medium); }
+@media (prefers-reduced-transparency: reduce) { html[data-look="drawn"] .pl-wall__tone { display: none; } }
 
 /* Window: the photo is a band at the top of the page that fades into a calm sheet. */
 html[data-wp][data-look="window"] .pl-wall { position: absolute; bottom: auto; height: 420px; -webkit-mask-image: linear-gradient(var(--mask-solid) 55%, transparent); mask-image: linear-gradient(var(--mask-solid) 55%, transparent); }
@@ -42,3 +61,4 @@ html[data-wp][data-look="duotone"] .pl-wall__tone { display: block; background: 
 @media (prefers-reduced-transparency: reduce) {
   html[data-wp] .pl-wall__img { filter: none; }
 }
+html[data-wp][data-look="drawn"] .pl-home__title2 { color: var(--text-faint); }

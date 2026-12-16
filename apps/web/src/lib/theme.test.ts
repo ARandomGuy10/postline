@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleVars, appearanceAttrs, DEFAULT_APPEARANCE, normAngle, wallpaperOf } from "./theme";
+import { angleVars, appearanceAttrs, DEFAULT_APPEARANCE, normAngle, styleChange, wallpaperOf } from "./theme";
 
 describe("angleVars", () => {
   it("keeps the original mesh spots at the default 150 degrees", () => {
@@ -32,6 +32,12 @@ describe("wallpaper looks", () => {
     expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "desk" }, true).data.solid).toBe("true");
     expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "glass" }, true).data.wp).toBe("");
     expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "lightbox", mode: "auto" }, false).data.theme).toBe("lightbox-light");
+  });
+  it("Drawn is see-through glass and starts on the Dusk drawing; other styles keep the wallpaper", () => {
+    expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "drawn", wallpaper: "fjord" }, true).data).toMatchObject({ look: "drawn", wp: "fjord", solid: "false" });
+    expect(styleChange(DEFAULT_APPEARANCE, "drawn")).toEqual({ style: "drawn", wallpaper: "dusk-hills", dim: 15 });
+    expect(styleChange({ ...DEFAULT_APPEARANCE, wallpaper: "shore" }, "drawn")).toEqual({ style: "drawn" });
+    expect(styleChange(DEFAULT_APPEARANCE, "desk")).toEqual({ style: "desk" });
   });
   it("an uploaded wallpaper needs its version, and None draws nothing", () => {
     expect(wallpaperOf({ ...DEFAULT_APPEARANCE, wallpaper: "upload", upload: null })).toBeNull();

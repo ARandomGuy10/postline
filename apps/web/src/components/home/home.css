@@ -53,3 +53,4 @@
   .pl-week7 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
 .pl-week7__day span small { color: var(--text-sub); font-size: var(--text-xs); }
+.pl-week7__day[data-today] small { color: var(--text); }

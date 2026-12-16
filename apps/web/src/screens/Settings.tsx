@@ -12,7 +12,7 @@ import { PartsSection } from "./settings/PartsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { AgentsSection } from "./settings/AgentsSection";
 import { MediaSection } from "./settings/MediaSection";
-import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, SIDEBARS, setAppearance, STYLES, SURFACES, useAppearance, WALL_STYLES, WALLPAPERS, wallpaperOf, type Appearance } from "../lib/theme";
+import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, SIDEBARS, setAppearance, styleChange, STYLES, SURFACES, useAppearance, GLASS_WALL_STYLES, WALL_STYLES, WALLPAPERS, wallpaperOf, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
 const SURFACE_HINT: Record<Appearance["surface"], string> = {
@@ -95,7 +95,7 @@ function AppearanceTab({ a }: { a: Appearance }) {
       </div>
       <div className="pl-look__controls">
         <SettingGroup title="Style">
-          <StyleCards label="Style" value={a.style} options={STYLES} onChange={(style) => setAppearance({ style })} />
+          <StyleCards label="Style" value={a.style} options={STYLES} onChange={(style) => setAppearance(styleChange(a, style))} />
         </SettingGroup>
         {wall && (
           <SettingGroup title="Wallpaper" hint={a.wallpaper === "none" ? "The palette's colour shows instead" : undefined}>
@@ -129,7 +129,7 @@ function AppearanceTab({ a }: { a: Appearance }) {
             <AngleDial label="Background direction" value={a.angle} onChange={(angle) => setAppearance({ angle })} />
           </SettingGroup>
         )}
-        {(glass || a.style === "full") && (
+        {(glass || GLASS_WALL_STYLES.includes(a.style)) && (
           <SettingGroup title="Surface" hint={SURFACE_HINT[a.surface]}>
             <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
           </SettingGroup>
