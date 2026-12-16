@@ -26,6 +26,7 @@
         d.gradient = a.gradient || "mesh";
         d.accent = a.accent || "coral";
         d.glass = surface === "clear" ? "clear" : "tinted";
+        if (a.sidebar === "icons") d.sidebar = "icons";
         var walls = ["darkroom", "paper", "window-light", "dunes", "coast", "night-desert", "glass", "concrete", "upload", "none"];
         var wp = walls.indexOf(a.wallpaper) >= 0 ? a.wallpaper : "darkroom";
         if (["full", "window", "desk", "duotone"].indexOf(style) < 0 || wp === "none" || (wp === "upload" && !(a.upload && a.upload.v))) wp = "";
