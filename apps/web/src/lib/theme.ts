@@ -4,9 +4,35 @@
 import { useSyncExternalStore } from "react";
 
 export const STYLES = [
-  { value: "glass", label: "Glass" },
-  { value: "lightbox", label: "Lightbox" },
+  { value: "full", label: "Full wallpaper", detail: "Glass over a full-screen photo" },
+  { value: "window", label: "Window", detail: "Wallpaper on top, calm below" },
+  { value: "desk", label: "Desk", detail: "The app as a window on your desk" },
+  { value: "duotone", label: "Duotone", detail: "Wallpaper in your accent colour" },
+  { value: "glass", label: "Glass", detail: "Frosted panels over a colour gradient" },
+  { value: "lightbox", label: "Lightbox", detail: "Graphite room, posts on lit paper" },
 ] as const;
+
+/** Styles drawn over a wallpaper photo. Glass and Lightbox use the palette gradient instead. */
+export const WALL_STYLES: readonly string[] = ["full", "window", "desk", "duotone"];
+
+/**
+ * Wallpapers that ship with the app, in apps/web/public/wallpapers (WebP, ~1600 px wide;
+ * higher-resolution files can replace them under the same names). The Auto accent of each
+ * lives in themes.css ([data-wp]). "upload" is the owner's own photo, kept in D1.
+ */
+export const WALLPAPERS = [
+  { id: "darkroom", label: "Darkroom" },
+  { id: "paper", label: "Paper" },
+  { id: "window-light", label: "Window light" },
+  { id: "dunes", label: "Dunes" },
+  { id: "coast", label: "Coast" },
+  { id: "night-desert", label: "Night desert" },
+  { id: "glass", label: "Glass" },
+  { id: "concrete", label: "Concrete" },
+] as const;
+export type BuiltInWallpaper = (typeof WALLPAPERS)[number]["id"];
+export type Wallpaper = BuiltInWallpaper | "upload" | "none";
+const WALLPAPER_IDS: readonly string[] = [...WALLPAPERS.map((w) => w.id), "upload", "none"];
 export const MODES = [
   { value: "light", label: "Light" },
   { value: "dark", label: "Dark" },
@@ -27,6 +53,7 @@ export const GRADIENTS = [
   { id: "solid", label: "Solid" },
 ] as const;
 export const ACCENTS = [
+  { id: "auto", label: "Auto" },
   { id: "coral", label: "Coral" },
   { id: "blue", label: "Blue" },
   { id: "violet", label: "Violet" },
@@ -65,9 +92,25 @@ export interface Appearance {
   angle: number;
   /** What the live run view animates around its pipeline. */
   runVisual: RunVisual;
+  /** The photo behind the wallpaper styles. */
+  wallpaper: Wallpaper;
+  /** How much the wallpaper is darkened (light mode: washed out), 0..80 per cent. */
+  dim: number;
+  /** Wallpaper blur in pixels, 0..24. */
+  blur: number;
+  /** The uploaded wallpaper's version (cache key) and the hue Auto takes from it; null when none is uploaded here. */
+  upload: { v: string; hue: number | null } | null;
 }
 
-export const DEFAULT_APPEARANCE: Appearance = { style: "glass", mode: "dark", palette: "graphite", gradient: "mesh", accent: "coral", surface: "frosted", angle: 150, runVisual: "symbiote" };
+/** New installs: Full wallpaper over Darkroom, accent taken from it. */
+export const DEFAULT_APPEARANCE: Appearance = {
+  style: "full", mode: "dark", palette: "graphite", gradient: "mesh", accent: "auto", surface: "frosted", angle: 150, runVisual: "symbiote",
+  wallpaper: "darkroom", dim: 30, blur: 0, upload: null,
+};
+/** What the app looked like before wallpapers shipped; workspaces from before then keep it (see keepOldLook). */
+export const LEGACY_APPEARANCE: Appearance = { ...DEFAULT_APPEARANCE, style: "glass", accent: "coral" };
+/** Workspaces created before this keep the old default look the first time this build opens them. */
+export const WALLPAPER_LOOKS_SHIPPED = "2026-12-16T00:00:00Z";
 const KEY = "pl-appearance";
 const EVENT = "pl-appearance";
 
@@ -77,7 +120,22 @@ function oneOf<T extends string>(v: unknown, list: readonly { value?: string; id
 
 // Earlier builds saved a "wallpaper" tint and glass/solid flags; map them to the new fields.
 const OLD_WALLPAPER: Record<string, Palette> = { ash: "graphite", sand: "dune", sage: "forest", tide: "ocean", dusk: "plum", ember: "ember" };
-type Saved = Partial<Appearance> & { wallpaper?: string; glass?: string; solid?: boolean };
+type Saved = Omit<Partial<Appearance>, "wallpaper"> & { wallpaper?: string; glass?: string; solid?: boolean };
+
+function clamp(v: unknown, min: number, max: number, fallback: number): number {
+  return typeof v === "number" && Number.isFinite(v) ? Math.min(max, Math.max(min, Math.round(v))) : fallback;
+}
+function readUpload(v: unknown): Appearance["upload"] {
+  if (!v || typeof v !== "object") return null;
+  const u = v as { v?: unknown; hue?: unknown };
+  if (typeof u.v !== "string" || !/^[\w.:-]{1,40}$/.test(u.v)) return null;
+  return { v: u.v, hue: typeof u.hue === "number" && u.hue >= 0 && u.hue < 360 ? Math.round(u.hue) : null };
+}
+
+/** True when this browser has saved an appearance (or the very first theme key) before. */
+export function hasSavedAppearance(): boolean {
+  try { return localStorage.getItem(KEY) !== null || localStorage.getItem("pl-theme") !== null; } catch { return true; }
+}
 
 /** Reads the saved appearance, ignoring anything unknown (and migrating older saved values). */
 export function loadAppearance(): Appearance {
@@ -96,10 +154,16 @@ export function loadAppearance(): Appearance {
         surface: oneOf(a.surface ?? oldSurface, SURFACES, d.surface),
         angle: normAngle(a.angle),
         runVisual: oneOf(a.runVisual, RUN_VISUALS, d.runVisual),
+        // Saved before wallpapers existed: those keys are missing, so the new defaults fill in,
+        // but the style and accent the owner had are kept above.
+        wallpaper: WALLPAPER_IDS.includes(a.wallpaper as string) ? (a.wallpaper as Wallpaper) : d.wallpaper,
+        dim: clamp(a.dim, 0, 80, d.dim),
+        blur: clamp(a.blur, 0, 24, d.blur),
+        upload: readUpload(a.upload),
       };
     }
     const old = localStorage.getItem("pl-theme");
-    if (old === "lightbox-light") return { ...d, style: "lightbox", mode: "light" };
+    if (old === "lightbox-light") return { ...LEGACY_APPEARANCE, style: "lightbox", mode: "light" };
   } catch { /* private mode or bad JSON */ }
   return d;
 }
@@ -137,19 +201,59 @@ const darkQuery = () => (typeof matchMedia === "function" ? matchMedia("(prefers
 /** The data-theme value for an appearance: style plus resolved light or dark. */
 export function resolveTheme(a: Appearance, systemDark = darkQuery()?.matches ?? true): string {
   const dark = a.mode === "auto" ? systemDark : a.mode === "dark";
-  return `${a.style}-${dark ? "dark" : "light"}`;
+  // The wallpaper styles are Glass underneath: same colour roles, a photo instead of the gradient.
+  return `${a.style === "lightbox" ? "lightbox" : "glass"}-${dark ? "dark" : "light"}`;
+}
+
+/** The wallpaper to draw, or null when the style has none (Glass, Lightbox) or it is set to None. */
+export function wallpaperOf(a: Appearance): BuiltInWallpaper | "upload" | null {
+  if (!WALL_STYLES.includes(a.style) || a.wallpaper === "none") return null;
+  if (a.wallpaper === "upload") return a.upload ? "upload" : null;
+  return a.wallpaper;
+}
+
+/** Where a wallpaper's picture is served from: the full one, or the small one for pickers. */
+export function wallpaperUrl(id: BuiltInWallpaper | "upload", upload: Appearance["upload"], thumb = false): string {
+  if (id === "upload") return `/api/wallpaper?v=${encodeURIComponent(upload?.v ?? "0")}`;
+  return thumb ? `/wallpapers/thumbs/${id}.webp` : `/wallpapers/${id}.webp`;
+}
+
+/** The data-* attributes and CSS variables for an appearance. index.html has a copy for the first paint. */
+export function appearanceAttrs(a: Appearance, systemDark?: boolean): { data: Record<string, string>; vars: Record<string, string | null> } {
+  const wp = wallpaperOf(a);
+  // Window, Desk and Duotone use solid panels so the photo never fights the text.
+  const solid = a.surface === "solid" || (wp !== null && a.style !== "full");
+  const data: Record<string, string> = {
+    theme: resolveTheme(a, systemDark),
+    look: a.style,
+    palette: a.palette,
+    gradient: a.gradient,
+    accent: a.accent,
+    glass: a.surface === "clear" ? "clear" : "tinted",
+    solid: String(solid),
+    wp: wp ?? "",
+  };
+  const vars: Record<string, string | null> = {
+    ...angleVars(a.angle),
+    "--wp-img": wp ? `url("${wallpaperUrl(wp, a.upload)}")` : null,
+    "--wp-dim": String(a.dim / 100),
+    "--wp-blur": `${a.blur}px`,
+    "--wp-hue": wp === "upload" && a.upload?.hue != null ? String(a.upload.hue) : null,
+  };
+  return { data, vars };
 }
 
 export function applyAppearance(a: Appearance) {
-  const el = document.documentElement.dataset;
-  el.theme = resolveTheme(a);
-  el.palette = a.palette;
-  el.gradient = a.gradient;
-  el.accent = a.accent;
-  el.glass = a.surface === "clear" ? "clear" : "tinted";
-  el.solid = String(a.surface === "solid");
-  const style = document.documentElement.style;
-  for (const [k, v] of Object.entries(angleVars(a.angle))) style.setProperty(k, v);
+  const { data, vars } = appearanceAttrs(a);
+  const html = document.documentElement;
+  for (const [k, v] of Object.entries(data)) {
+    if (v) html.dataset[k] = v;
+    else delete html.dataset[k];
+  }
+  for (const [k, v] of Object.entries(vars)) {
+    if (v === null) html.style.removeProperty(k);
+    else html.style.setProperty(k, v);
+  }
 }
 
 let current: Appearance | null = null;
@@ -162,6 +266,15 @@ export function setAppearance(patch: Partial<Appearance>) {
   try { localStorage.setItem(KEY, JSON.stringify(current)); } catch { /* private mode */ }
   applyAppearance(current);
   window.dispatchEvent(new Event(EVENT));
+}
+
+/**
+ * Workspaces from before wallpapers shipped keep the look they had: if this browser never saved
+ * an appearance, save the old default once. New installs keep Full wallpaper + Darkroom.
+ */
+export function keepOldLook(workspaceCreatedAt: string | undefined) {
+  if (!workspaceCreatedAt || hasSavedAppearance() || workspaceCreatedAt >= WALLPAPER_LOOKS_SHIPPED) return;
+  setAppearance(LEGACY_APPEARANCE);
 }
 
 /** Applies the saved appearance and follows the system setting while mode is Auto. Call once at start. */

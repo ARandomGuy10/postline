@@ -63,4 +63,37 @@
   transition: transform var(--dur-fast) var(--ease-out);
 }
 .pl-accent:active { transform: scale(0.94); }
-.pl-accent[aria-checked="true"] { box-shadow: var(--gloss-shadow), 0 0 0 3px var(--bg), 0 0 0 5px var(--sw); }
+.pl-accent[aria-checked="true"] { box-shadow: var(--gloss-shadow), 0 0 0 3px var(--bg), 0 0 0 5px var(--sw-ring, var(--sw)); }
+.pl-accent__auto { font-size: 11px; font-weight: var(--weight-bold); }
+
+/* Wallpaper tiles: a photo thumbnail each, plus Upload your own and None. */
+.pl-walls { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: var(--space-3); }
+.pl-wallt { display: grid; gap: 6px; padding: 0; border: 0; background: none; color: var(--text-sub); font: inherit; font-size: var(--text-sm); text-align: left; cursor: pointer; }
+.pl-wallt__pic {
+  position: relative; display: grid; place-items: center; aspect-ratio: 16 / 10; border-radius: 12px; overflow: hidden;
+  background: var(--surface-alt) center / cover no-repeat; box-shadow: inset 0 0 0 1px var(--border); color: var(--text-sub);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.pl-wallt__pic[data-empty] { box-shadow: inset 0 0 0 1px var(--border); }
+.pl-wallt[aria-checked="true"] { color: var(--text); }
+.pl-wallt[aria-checked="true"] .pl-wallt__pic { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--accent); }
+.pl-wallt:active .pl-wallt__pic { transform: scale(0.97); }
+.pl-wallt:focus-visible { outline: none; }
+.pl-wallt:focus-visible .pl-wallt__pic { outline: 2px solid var(--focus); outline-offset: 3px; }
+.pl-wallt__check { position: absolute; top: 6px; right: 6px; width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: var(--accent-ink); }
+
+/* Style cards: name and one line, the chosen one ringed. */
+.pl-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: var(--space-2); }
+.pl-stylec {
+  display: grid; gap: 2px; padding: var(--space-3); border: 0; border-radius: 14px; text-align: left; cursor: pointer; font: inherit; color: var(--text);
+  background: var(--well); box-shadow: var(--well-shadow), inset 0 0 0 1px var(--border);
+}
+.pl-stylec small { color: var(--text-sub); font-size: var(--text-sm); }
+.pl-stylec[aria-checked="true"] { background: var(--lift); box-shadow: var(--lift-shadow), inset 0 0 0 1.5px var(--accent); }
+.pl-stylec:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+
+/* Slider: a range control with its value on the right. */
+.pl-slider { display: grid; grid-template-columns: 64px minmax(0, 1fr) 48px; align-items: center; gap: var(--space-3); color: var(--text-sub); font-size: var(--text-sm); }
+.pl-slider__val { text-align: right; font-variant-numeric: tabular-nums; color: var(--text); }
+.pl-slider input { width: 100%; accent-color: var(--accent); height: 28px; background: transparent; cursor: pointer; }
+.pl-slider input:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; border-radius: 8px; }

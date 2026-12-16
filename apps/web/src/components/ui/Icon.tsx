@@ -7,7 +7,7 @@ import {
   Activity, Radar, BookOpen, Gauge, Send, PenLine, Eye,
   GripVertical, Trash2, Copy, Zap, User, Lightbulb, Repeat, Split, Film, Quote, Users, ClipboardPaste, LayoutGrid, Braces, ArrowUp, ArrowDown, Globe, FileText, Database, Folder, SquareTerminal, WandSparkles, Bot, KeyRound, NotebookPen, ScanText, Archive, ArchiveRestore, Smartphone, History, Mic,
   Heart, Bookmark, Share2, ThumbsUp, ChartNoAxesColumn, MessageSquare, Repeat2, MessageSquareReply,
-  Scissors, ScrollText, Clapperboard,
+  Scissors, ScrollText, Clapperboard, Upload, ListChecks,
   type LucideIcon,
 } from "lucide-react";
 
@@ -28,6 +28,7 @@ const ICONS = {
   changes: MessageSquareReply,
   // Recipe outputs: scripts, clip picks, reels
   scissors: Scissors, script: ScrollText, clapper: Clapperboard,
+  upload: Upload, review: ListChecks,
 } satisfies Record<string, LucideIcon>;
 
 export type IconName = keyof typeof ICONS;

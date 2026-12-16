@@ -10,12 +10,12 @@ Screenshots use the demo data from `npm run db:seed:local` (two example projects
 
 1. [The daily loop in one picture](#the-daily-loop-in-one-picture)
 2. [Getting started](#getting-started): welcome and setup
-3. [Every day](#every-day): the tabs, quick capture, Home, Review, Ideas, Library, Plan, the post drawer, search
+3. [Every day](#every-day): the tabs grouped by phase, quick capture, Home, Review, Ideas, Library, Plan, the post drawer, search
 4. [Making Claude work your way](#making-claude-work-your-way): Make, recipes, slop check, step tools, skills, runs
 5. [Where posts go](#where-posts-go): images and video, the scheduler outbox, unschedule and results
 6. [Choosing how Claude runs](#choosing-how-claude-runs): API key, cloud routines, your own computer
 7. [Driving Postline from your own agent](#driving-postline-from-your-own-agent-mcp)
-8. [Making it yours](#making-it-yours): appearance, projects, keyboard, phone
+8. [Making it yours](#making-it-yours): appearance and wallpapers, projects, keyboard, phone
 9. [Safety built in](#safety-built-in)
 10. [Coming next](#coming-next)
 
@@ -63,18 +63,21 @@ Claude can only ever move a post as far as "ready for review". Approving, schedu
 
 ### The tabs
 
-The rail follows the creator journey, and every part except Make is optional (switch parts in setup or Settings > Workspace; the rail and phone tabs show only what's on):
+The sidebar follows the creator journey, grouped by phase: **Home**, then **Collect** (Ideas, Library), **Create** (Recipes, Review) and **Grow** (Plan, Learn). Every part except Recipes and Review is optional (switch parts in setup or Settings > Workspace; the sidebar and phone tabs show only what's on, and a phase with nothing left disappears). On wide screens the sidebar shows names and phase headings, with the number of drafts waiting next to Review; on narrower laptops it folds to icons with a thin line between phases.
 
-| Tab | What it's for | Was |
-| --- | --- | --- |
-| **Home** | How long you're covered, what needs you, one button into Review | Today |
-| **Ideas** | Your own raw material: a line about something you did, saw or think | Studio > Notes |
-| **Library** | Your own photos and clips, catalogued on your computer; recipes search it | new |
-| **Make** | Recipes (what a run does, step by step) and Live (watch runs) | Studio > Pipelines and Live |
-| **Plan** | Calendar and Board, one tab with two views | Board, Calendar |
-| **Learn** | How posts did and what the writer learned | Results |
+| Phase | Tab | What it's for | Was |
+| --- | --- | --- | --- |
+| | **Home** | How long you're covered, what needs you, one button into Review | Today |
+| Collect | **Ideas** | Your own raw material: a line about something you did, saw or think | Studio > Notes |
+| Collect | **Library** | Your own photos and clips, catalogued on your computer; recipes search it | new |
+| Create | **Recipes** | What a run does, step by step, and Live (watch runs). The address is still `/make` | Make |
+| Create | **Review** | One draft at a time: approve, edit, request changes or reject | Home > Start review |
+| Grow | **Plan** | Calendar and Board, one tab with two views | Board, Calendar |
+| Grow | **Learn** | How posts did and what the writer learned | Results |
 
-The round **+** under the project switcher (in the middle of the tab bar on a phone) catches an idea from anywhere. Project settings moved to **Settings > Project**. The API and MCP tools still say "pipeline" where the app says "recipe", and "notes" where it says "ideas". Old links (`/today`, `/board`, `/calendar`, `/studio`, `/results`) still work and land on the new tab.
+![Sidebar grouped by phase](screens/sidebar-phases.jpg)
+
+**Catch an idea** under the project switcher (the round **+** on narrower screens, and in the middle of the tab bar on a phone) (in the middle of the tab bar on a phone) catches an idea from anywhere. Project settings moved to **Settings > Project**. The API and MCP tools still say "pipeline" where the app says "recipe", and "notes" where it says "ideas". Old links (`/today`, `/board`, `/calendar`, `/studio`, `/results`) still work and land on the new tab.
 
 ### Quick capture
 
@@ -115,7 +118,7 @@ The round **+** under the project switcher (in the middle of the tab bar on a ph
 
 ### Review
 
-**Where:** the inbox icon, or Start review on Home.
+**Where:** **Review** in the sidebar (under Create), or Start review on Home.
 
 **What it does:** shows one post at a time laid out like the feed it goes to, with its score on the right. The preview follows the account's platform: X and Threads (avatar column, a thread as joined posts), LinkedIn (name block, text folded after about three lines with "…more"), Instagram (tall image first, caption under it folded after about two lines) and TikTok (tall video frame, caption over the bottom, actions down the side). Tap "more" to read the rest, the way a reader would. It uses Postline's own look, not the platforms' logos or colours. The score panel shows the number, whether it clears your bar, whether it passed your guardrails, and "one thing to improve". Fold open **Why 78** for the score parts, **Sources** for what Claude read, and **Research notes**.
 
@@ -199,9 +202,9 @@ A catalogue of your own photos and videos. Add a folder on your computer (like `
 
 ## Making Claude work your way
 
-### Make: Live
+### Recipes: Live
 
-**Where:** **Make** (the sparkle icon), then **Live**.
+**Where:** **Recipes** (the sparkle icon, under Create), then **Live**.
 
 **What it does:** your team as agents (Researcher, Writer, Designer, Critic, You, Scheduler, Analyst) with what each is doing and what's waiting on whom. Below, the last runs, the project's themes, drafts per run and schedule.
 
@@ -209,7 +212,7 @@ A catalogue of your own photos and videos. Add a folder on your computer (like `
 
 ### Watching a run
 
-**Where:** tap the pill at the top of any screen while a run is going, or a run in Make > Live.
+**Where:** tap the pill at the top of any screen while a run is going, or a run in Recipes > Live.
 
 **What it does:** a live view of the run. The rail on the left lists this pipeline's own steps and lights up the one Claude is on. The feed groups what Claude did (searches, pages read, drafts written) under each step, with counts for research, writing and scoring.
 
@@ -223,9 +226,9 @@ If a run fails or ends with no drafts, the error shows with **Note for Claude** 
 | --- | --- |
 | ![Live steps](screens/live-steps.jpg) | ![Retry a run](screens/retry-run.jpg) |
 
-### Make: Recipes
+### Recipes
 
-**Where:** **Make** > **Recipes**. A recipe is what the API calls a pipeline.
+**Where:** **Recipes** in the sidebar (the Recipes view). A recipe is what the API calls a pipeline.
 
 **What it does:** the steps a run follows, top to bottom, and what the recipe **makes**: posts for your scheduler, **scripts to film**, **clip picks** from your own footage, or **reels**. Everything goes to Your review first; only posts ever go on to your scheduler. Approved scripts stay in Postline, ready to film, and show as "Script" on the board. The steps: Each step is a short prompt plus the tools Claude may use for it. One Claude session runs every step that's on, in order. A project can have up to 10 pipelines, say **Posts** for text and image posts and **Reels** for short videos, each with its own steps and schedule. Voice, themes, accounts, guardrails and the score bar stay in project settings and are shared by all of them.
 
@@ -457,11 +460,30 @@ Agents can't approve, schedule, see or change keys, connect the scheduler or tur
 
 ### Appearance
 
-**Where:** Settings > **Appearance**, or the moon icon in the rail.
+**Where:** Settings > **Appearance**, or the moon icon in the sidebar.
 
-Pick mode (light, dark, auto), style (Glass or Lightbox), palette (Graphite, Ocean, Plum, Forest, Dune, Ember), background (mesh, linear, radial, solid, with a direction), accent colour and surface (clear, frosted, solid). The preview updates as you choose.
+**Style.** Six looks, all kept:
+
+- **Full wallpaper** (new installs start here, over Darkroom): frosted glass panels over a full-screen photo.
+- **Window**: the photo as a band at the top of the page that fades into a calm, solid page.
+- **Desk**: the app as a rounded window lying on the photo.
+- **Duotone**: the photo in greys, recoloured with your accent.
+- **Glass**: frosted panels over a colour gradient (the look before wallpapers).
+- **Lightbox**: graphite room, posts on lit paper.
+
+**Wallpaper** (the four photo styles): Darkroom, Paper, Window light, Dunes, Coast, Night desert, Glass and Concrete, **Upload your own** (JPEG, PNG or WebP; the browser shrinks it to about 1 MB and it is kept with your workspace in the database, so every device that picks it gets the same picture and it needs no paid storage; Replace or Remove it under the tiles) and **None** (the palette colour instead). **Dim** darkens the photo (washes it out in light mode) and **Blur** softens it.
+
+**Accent.** **Auto** takes the colour from the wallpaper (picked for each built-in photo, measured from your own upload); or pick Coral, Blue, Violet, Pink, Green or Graphite.
+
+Also: mode (light, dark, auto), palette (Graphite, Ocean, Plum, Forest, Dune, Ember; the page and panel colours), and for Glass the background (mesh, linear, radial, solid, with a direction) and surface (clear, frosted, solid; Full wallpaper has surface too, the other photo styles always use solid panels so the photo never fights the text). The preview on the left draws the real wallpaper and updates as you choose.
+
+Workspaces set up before the wallpaper looks keep the look they had; new installs start on Full wallpaper over Darkroom with the Auto accent. The built-in photos live in `apps/web/public/wallpapers/` (WebP, about 1600 px wide); higher-resolution files can replace them under the same names.
 
 ![Appearance](screens/settings-appearance.jpg)
+
+| Full wallpaper | Window | Desk | Duotone |
+| --- | --- | --- | --- |
+| ![Full wallpaper](screens/look-full.jpg) | ![Window](screens/look-window.jpg) | ![Desk](screens/look-desk.jpg) | ![Duotone](screens/look-duotone.jpg) |
 
 ### Projects
 

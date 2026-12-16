@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="glass-dark" data-palette="graphite" data-gradient="mesh" data-accent="coral" data-glass="tinted" data-solid="false">
+<html lang="en" data-theme="glass-dark" data-look="full" data-palette="graphite" data-gradient="mesh" data-accent="auto" data-glass="tinted" data-solid="false">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -10,31 +10,43 @@
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <title>Postline</title>
     <script>
-      // Same rules as resolveTheme in src/lib/theme.ts, run before first paint.
+      // Same rules as appearanceAttrs in src/lib/theme.ts, run before first paint. No saved look = the
+      // new-install default (Full wallpaper over Darkroom); SetupGate switches older workspaces back once.
       try {
-        var a = JSON.parse(localStorage.getItem("pl-appearance") || "null"), d = document.documentElement.dataset;
-        if (!a && localStorage.getItem("pl-theme") === "lightbox-light") a = { style: "lightbox", mode: "light" };
-        if (a) {
-          var dark = a.mode === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : a.mode !== "light";
-          d.theme = (a.style === "lightbox" ? "lightbox" : "glass") + (dark ? "-dark" : "-light");
-          var old = { ash: "graphite", sand: "dune", sage: "forest", tide: "ocean", dusk: "plum", ember: "ember" };
-          var surface = a.surface || (a.solid ? "solid" : a.glass === "clear" ? "clear" : "frosted");
-          d.palette = a.palette || old[a.wallpaper] || "graphite";
-          d.gradient = a.gradient || "mesh";
-          if (a.accent) d.accent = a.accent;
-          d.glass = surface === "clear" ? "clear" : "tinted";
-          d.solid = String(surface === "solid");
-          // Same as angleVars() in src/lib/theme.ts.
-          var ang = typeof a.angle === "number" ? a.angle : 150, st = document.documentElement.style;
-          var r = ang * Math.PI / 180, dl = (ang - 150) * Math.PI / 180, pc = function (n) { return n.toFixed(1) + "%"; };
-          st.setProperty("--wall-angle", ang + "deg");
-          st.setProperty("--wall-rx", pc(50 - 56 * Math.sin(r)));
-          st.setProperty("--wall-ry", pc(50 + 56 * Math.cos(r)));
-          [[-44, -50], [50, -32], [5, 58]].forEach(function (p, i) {
-            st.setProperty("--wall-x" + (i + 1), pc(50 + p[0] * Math.cos(dl) - p[1] * Math.sin(dl)));
-            st.setProperty("--wall-y" + (i + 1), pc(50 + p[0] * Math.sin(dl) + p[1] * Math.cos(dl)));
-          });
+        var a = JSON.parse(localStorage.getItem("pl-appearance") || "null"), h = document.documentElement, d = h.dataset, st = h.style;
+        if (!a && localStorage.getItem("pl-theme") === "lightbox-light") a = { style: "lightbox", mode: "light", accent: "coral" };
+        if (!a) a = { style: "full", accent: "auto" };
+        var dark = a.mode === "auto" ? matchMedia("(prefers-color-scheme: dark)").matches : a.mode !== "light";
+        var styles = ["full", "window", "desk", "duotone", "glass", "lightbox"], style = styles.indexOf(a.style) >= 0 ? a.style : "full";
+        d.theme = (style === "lightbox" ? "lightbox" : "glass") + (dark ? "-dark" : "-light");
+        d.look = style;
+        var old = { ash: "graphite", sand: "dune", sage: "forest", tide: "ocean", dusk: "plum", ember: "ember" };
+        var surface = a.surface || (a.solid ? "solid" : a.glass === "clear" ? "clear" : "frosted");
+        d.palette = a.palette || old[a.wallpaper] || "graphite";
+        d.gradient = a.gradient || "mesh";
+        d.accent = a.accent || "coral";
+        d.glass = surface === "clear" ? "clear" : "tinted";
+        var walls = ["darkroom", "paper", "window-light", "dunes", "coast", "night-desert", "glass", "concrete", "upload", "none"];
+        var wp = walls.indexOf(a.wallpaper) >= 0 ? a.wallpaper : "darkroom";
+        if (["full", "window", "desk", "duotone"].indexOf(style) < 0 || wp === "none" || (wp === "upload" && !(a.upload && a.upload.v))) wp = "";
+        d.solid = String(surface === "solid" || (wp !== "" && style !== "full"));
+        if (wp) {
+          d.wp = wp;
+          st.setProperty("--wp-img", 'url("' + (wp === "upload" ? "/api/wallpaper?v=" + encodeURIComponent(a.upload.v) : "/wallpapers/" + wp + ".webp") + '")');
+          if (wp === "upload" && typeof a.upload.hue === "number") st.setProperty("--wp-hue", String(a.upload.hue));
         }
+        st.setProperty("--wp-dim", String((typeof a.dim === "number" ? a.dim : 30) / 100));
+        st.setProperty("--wp-blur", (typeof a.blur === "number" ? a.blur : 0) + "px");
+        // Same as angleVars() in src/lib/theme.ts.
+        var ang = typeof a.angle === "number" ? a.angle : 150;
+        var r = ang * Math.PI / 180, dl = (ang - 150) * Math.PI / 180, pc = function (n) { return n.toFixed(1) + "%"; };
+        st.setProperty("--wall-angle", ang + "deg");
+        st.setProperty("--wall-rx", pc(50 - 56 * Math.sin(r)));
+        st.setProperty("--wall-ry", pc(50 + 56 * Math.cos(r)));
+        [[-44, -50], [50, -32], [5, 58]].forEach(function (p, i) {
+          st.setProperty("--wall-x" + (i + 1), pc(50 + p[0] * Math.cos(dl) - p[1] * Math.sin(dl)));
+          st.setProperty("--wall-y" + (i + 1), pc(50 + p[0] * Math.sin(dl) + p[1] * Math.cos(dl)));
+        });
       } catch (e) {}
     </script>
   </head>

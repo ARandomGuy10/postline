@@ -2,7 +2,7 @@ import type { MediaStopAt, MediaUsage, Parts, Pipeline, RunnerInventory, Platfor
 export type { MediaStopAt, MediaUsage } from "@postline/shared";
 
 export interface SetupState {
-  workspace: { name: string; timeZone: string; parts: Parts };
+  workspace: { name: string; timeZone: string; parts: Parts; createdAt?: string };
   completed: boolean;
   steps: { project: boolean; accounts: boolean; scheduler: boolean; ai: boolean };
   counts: { projects: number; accounts: number };
@@ -253,6 +253,9 @@ export const api = {
     request<{ note: Note }>(`/api/notes/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
   capture: (body: CaptureInput) => request<{ note: Note; project: { id: string; slug: string; name: string } }>("/api/capture", { method: "POST", body: JSON.stringify(body) }),
   notePhotoUrl: (id: string) => `/api/notes/${id}/photo`,
+  wallpaperInfo: () => request<{ wallpaper: { v: string; hue: number | null } | null }>("/api/wallpaper/info"),
+  putWallpaper: (body: { photo: string; hue: number | null }) => request<{ wallpaper: { v: string; hue: number | null } }>("/api/wallpaper", { method: "PUT", body: JSON.stringify(body) }),
+  deleteWallpaper: () => request<{ ok: true }>("/api/wallpaper", { method: "DELETE" }),
   deleteNote: (id: string) => request<{ ok: true }>(`/api/notes/${id}`, { method: "DELETE" }),
   library: (o: LibraryQuery) => {
     const p = new URLSearchParams({ page: String(o.page), pageSize: String(o.pageSize), status: o.status ?? "all" });

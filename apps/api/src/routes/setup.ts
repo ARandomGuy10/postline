@@ -43,7 +43,7 @@ setup.get("/setup", async (c) => {
     ai: aiReady(config),
   };
   return c.json({
-    workspace: { name: workspace.name, timeZone, parts: readParts(parts) },
+    workspace: { name: workspace.name, timeZone, parts: readParts(parts), createdAt: workspace.created_at },
     completed: workspace.setup_completed_at !== null,
     steps,
     counts,

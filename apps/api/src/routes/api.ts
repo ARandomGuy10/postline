@@ -1,12 +1,13 @@
 import { Hono } from "hono";
 import { z } from "zod";
-import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline, CAPTURE_KINDS, CAPTURE_SOURCES, CAPTURE_PHOTO_MAX_CHARS, firstUrl, OUTPUT_INFO, OUTPUTS, outputSchema, templateMakes, withMakes } from "@postline/shared";
+import { AGENT_FORBIDDEN, FORMATS, needsMedia, PLATFORMS, postText, PRE_SCHEDULER, BUILTIN_SKILLS, parseSkillMd, SUGGESTED_SKILLS, pipelineProblems, pipelineSegments, skillInputSchema, stepSkillIds, emptySteps, newPipelineId, pipelineSchema, PIPELINES_MAX, pipelineWarnings, projectRulesSchema, readPipeline, readPipelines, pipelineChanges, STAGES, STEP_INFO, TEMPLATES, writePipelines, type Pipeline, CAPTURE_KINDS, CAPTURE_SOURCES, CAPTURE_PHOTO_MAX_CHARS, WALLPAPER_MAX_CHARS, firstUrl, OUTPUT_INFO, OUTPUTS, outputSchema, templateMakes, withMakes } from "@postline/shared";
 import { runPayload } from "../lib/pipeline-run";
 import { unschedule } from "../lib/outbox";
 import { aiEngineOf } from "../lib/config";
 import { schedulerFor } from "../scheduler";
 import type { AppEnv } from "../env";
-import { requireActor } from "../auth/access";
+import { ownerOnly, requireActor } from "../auth/access";
+import { deleteWallpaper, putWallpaper, wallpaperData, wallpaperInfo } from "../db/wallpapers";
 import { createPost, editPost, getPost, listPosts, postDetail, transition } from "../db/posts";
 import { checksFor } from "../lib/post-checks";
 import { accountInProject, accountPlatform, listProjects, projectBy, setPipeline, updateProject } from "../db/projects";
@@ -515,6 +516,38 @@ api.get("/notes/:id/photo", async (c) => {
   const bytes = Uint8Array.from(atob(m[2]!), (ch) => ch.charCodeAt(0));
   // A note's photo never changes, so the browser may keep it.
   return c.body(bytes, 200, { "Content-Type": m[1]!, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+});
+
+// The owner's own wallpaper (Settings > Appearance). One per workspace, kept in D1.
+// Only the owner changes it; reading it is fine for anyone who can open the app.
+api.get("/wallpaper/info", async (c) => c.json({ wallpaper: await wallpaperInfo(c.env.DB, c.get("workspaceId")) }));
+
+api.get("/wallpaper", async (c) => {
+  const data = await wallpaperData(c.env.DB, c.get("workspaceId"));
+  const m = data?.match(/^data:(image\/[a-z]+);base64,(.*)$/);
+  if (!m) throw notFound("Wallpaper");
+  const bytes = Uint8Array.from(atob(m[2]!), (ch) => ch.charCodeAt(0));
+  // The app asks for it with ?v=<save time>, so a new upload is a new address and this one may be kept.
+  return c.body(bytes, 200, { "Content-Type": m[1]!, "Cache-Control": "private, max-age=31536000, immutable", "X-Content-Type-Options": "nosniff" });
+});
+
+api.put("/wallpaper", ownerOnly, async (c) => {
+  const body = parse(
+    z.object({
+      photo: z
+        .string()
+        .max(WALLPAPER_MAX_CHARS, "That picture is too big. Pick a smaller one")
+        .regex(/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/, "A wallpaper must be a JPEG, PNG or WebP data URL"),
+      hue: z.number().int().min(0).max(359).nullable().optional(),
+    }),
+    await c.req.json().catch(() => ({})),
+  );
+  return c.json({ wallpaper: await putWallpaper(c.env.DB, c.get("workspaceId"), body.photo, body.hue ?? null) });
+});
+
+api.delete("/wallpaper", ownerOnly, async (c) => {
+  await deleteWallpaper(c.env.DB, c.get("workspaceId"));
+  return c.json({ ok: true });
 });
 
 api.patch("/notes/:id", async (c) => {

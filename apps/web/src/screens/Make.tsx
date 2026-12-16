@@ -143,7 +143,7 @@ export function Make() {
   return (
     <div className="pl-page pl-studio">
       <div className="pl-studio__head">
-        <h1>Make</h1>
+        <h1>Recipes</h1>
         <Tabs label="Make" tabs={TABS} value={tab} onChange={pick} />
       </div>
       <div {...tabPanelProps(tab)}>

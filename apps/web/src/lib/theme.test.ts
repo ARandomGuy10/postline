@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { angleVars, normAngle } from "./theme";
+import { angleVars, appearanceAttrs, DEFAULT_APPEARANCE, normAngle, wallpaperOf } from "./theme";
 
 describe("angleVars", () => {
   it("keeps the original mesh spots at the default 150 degrees", () => {
@@ -19,5 +19,23 @@ describe("normAngle", () => {
     expect(normAngle(370)).toBe(10);
     expect(normAngle(-15)).toBe(345);
     expect(normAngle("x")).toBe(150);
+  });
+});
+
+describe("wallpaper looks", () => {
+  it("new installs get Full wallpaper over Darkroom with the Auto accent", () => {
+    const { data, vars } = appearanceAttrs(DEFAULT_APPEARANCE, true);
+    expect(data).toMatchObject({ theme: "glass-dark", look: "full", wp: "darkroom", accent: "auto", solid: "false" });
+    expect(vars["--wp-img"]).toBe('url("/wallpapers/darkroom.webp")');
+  });
+  it("Window, Desk and Duotone use solid panels; Glass and Lightbox draw no wallpaper", () => {
+    expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "desk" }, true).data.solid).toBe("true");
+    expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "glass" }, true).data.wp).toBe("");
+    expect(appearanceAttrs({ ...DEFAULT_APPEARANCE, style: "lightbox", mode: "auto" }, false).data.theme).toBe("lightbox-light");
+  });
+  it("an uploaded wallpaper needs its version, and None draws nothing", () => {
+    expect(wallpaperOf({ ...DEFAULT_APPEARANCE, wallpaper: "upload", upload: null })).toBeNull();
+    expect(wallpaperOf({ ...DEFAULT_APPEARANCE, wallpaper: "upload", upload: { v: "2026-12-16T01:00:00.000Z", hue: 30 } })).toBe("upload");
+    expect(wallpaperOf({ ...DEFAULT_APPEARANCE, wallpaper: "none" })).toBeNull();
   });
 });

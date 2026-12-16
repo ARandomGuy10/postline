@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { newPath, visibleNav } from "./nav";
+import { navGroups, newPath, visibleNav } from "./nav";
 
 const go = (section: string, qs = "") => {
   const r = newPath(section, new URLSearchParams(qs));
@@ -24,7 +24,11 @@ describe("old addresses", () => {
 });
 
 describe("visibleNav", () => {
-  it("keeps Home and drops parts that are off", () => {
-    expect(visibleNav((p) => p !== "library" && p !== "learn").map((n) => n.to)).toEqual(["home", "ideas", "make", "plan"]);
+  it("keeps Home and Review and drops parts that are off", () => {
+    expect(visibleNav((p) => p !== "library" && p !== "learn").map((n) => n.to)).toEqual(["home", "ideas", "make", "review", "plan"]);
+  });
+  it("groups the tabs by phase and leaves out an empty phase", () => {
+    const groups = navGroups(visibleNav((p) => p === "make"));
+    expect(groups.map((g) => [g.phase?.label ?? "", g.items.map((n) => n.label)])).toEqual([["", ["Home"]], ["Create", ["Recipes", "Review"]]]);
   });
 });

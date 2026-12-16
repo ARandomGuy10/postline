@@ -1,6 +1,7 @@
 import { useEffect } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import { AccentPicker, AngleDial, EmptyState, Icon, SceneTiles, Segmented, SettingGroup, Sk, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { AccentPicker, AngleDial, EmptyState, Icon, SceneTiles, Segmented, SettingGroup, Sk, Slider, StyleCards, Tabs, tabPanelProps, type Tab } from "../components/ui";
+import { WallpaperPicker } from "../components/WallpaperPicker";
 import { ProjectSettings } from "../components/pipeline/ProjectSettings";
 import { useProject } from "../lib/project";
 import { ProjectsSection } from "./settings/ProjectsSection";
@@ -9,7 +10,7 @@ import { PartsSection } from "./settings/PartsSection";
 import { AiSection, SchedulerSection } from "./settings/ConnectionsSection";
 import { AgentsSection } from "./settings/AgentsSection";
 import { MediaSection } from "./settings/MediaSection";
-import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, setAppearance, STYLES, SURFACES, useAppearance, type Appearance } from "../lib/theme";
+import { ACCENTS, GRADIENTS, MODES, PALETTES, RUN_VISUALS, setAppearance, STYLES, SURFACES, useAppearance, WALL_STYLES, WALLPAPERS, wallpaperOf, type Appearance } from "../lib/theme";
 import "./Settings.css";
 
 const SURFACE_HINT: Record<Appearance["surface"], string> = {
@@ -32,32 +33,50 @@ const TAB_OF_HASH: Record<string, TabId> = { scheduler: "connections", ai: "conn
 
 const nameOf = <T extends string>(list: readonly { id: T; label: string }[], id: T) => list.find((x) => x.id === id)?.label ?? "";
 
-/** A live, decorative miniature of Today in the chosen look. Uses the real tokens, so it is always exact. */
+/** What the preview caption says about the wallpaper. */
+function wallName(a: Appearance): string {
+  if (a.wallpaper === "upload") return "your own photo";
+  if (a.wallpaper === "none" || !wallpaperOf(a)) return "no wallpaper";
+  return WALLPAPERS.find((w) => w.id === a.wallpaper)?.label ?? "";
+}
+
+/** A live, decorative miniature of Home in the chosen look. Uses the real tokens and wallpaper layers, so it is always exact. */
 function LookPreview({ a }: { a: Appearance }) {
+  const styleName = STYLES.find((s) => s.value === a.style)?.label ?? "";
+  const accent = a.accent === "auto" ? "accent from the wallpaper" : `${nameOf(ACCENTS, a.accent).toLowerCase()} accent`;
   return (
     <figure className="pl-look__fig">
       <div className="pl-look__stage" data-grad={a.gradient} aria-hidden="true">
-        <span className="pl-look__rail">
-          <i data-on="true" /><i /><i /><i />
+        <span className="pl-look__wall">
+          <span className="pl-wall__img" />
+          <span className="pl-wall__tone" />
+          <span className="pl-wall__dim" />
         </span>
-        <span className="pl-look__body">
-          <span className="pl-look__hero">Covered until Thursday</span>
-          <span className="pl-look__tiles">
-            <span className="pl-look__tile"><b>4</b><small>To review</small></span>
-            <span className="pl-look__tile"><b>12</b><small>Scheduled</small></span>
-            <span className="pl-look__tile"><b data-tone="accent">2</b><small>Empty slots</small></span>
+        <span className="pl-look__win">
+          <span className="pl-look__rail">
+            <i data-on="true" /><i /><i /><i />
           </span>
-          <span className="pl-look__post">
-            <span className="pl-look__line" />
-            <span className="pl-look__line pl-look__line--short" />
-            <span className="pl-look__cta"><Icon name="inbox" size={14} />Review 4 posts</span>
+          <span className="pl-look__body">
+            <span className="pl-look__hero">Covered until Thursday</span>
+            <span className="pl-look__tiles">
+              <span className="pl-look__tile"><b>4</b><small>To review</small></span>
+              <span className="pl-look__tile"><b>12</b><small>Scheduled</small></span>
+              <span className="pl-look__tile"><b data-tone="accent">2</b><small>Empty slots</small></span>
+            </span>
+            <span className="pl-look__post">
+              <span className="pl-look__line" />
+              <span className="pl-look__line pl-look__line--short" />
+              <span className="pl-look__cta"><Icon name="inbox" size={14} />Review 4 posts</span>
+            </span>
           </span>
         </span>
       </div>
       <figcaption className="pl-look__cap">
-        {a.style === "glass"
-          ? `${nameOf(PALETTES, a.palette)}, ${nameOf(GRADIENTS, a.gradient).toLowerCase()} background, ${nameOf(ACCENTS, a.accent).toLowerCase()} accent`
-          : `Lightbox in ${nameOf(PALETTES, a.palette).toLowerCase()}, ${nameOf(ACCENTS, a.accent).toLowerCase()} accent, posts on lit paper`}
+        {WALL_STYLES.includes(a.style)
+          ? `${styleName} over ${wallName(a)}, ${accent}`
+          : a.style === "glass"
+            ? `Glass in ${nameOf(PALETTES, a.palette).toLowerCase()}, ${nameOf(GRADIENTS, a.gradient).toLowerCase()} background, ${accent}`
+            : `Lightbox in ${nameOf(PALETTES, a.palette).toLowerCase()}, ${accent}, posts on lit paper`}
       </figcaption>
     </figure>
   );
@@ -65,21 +84,37 @@ function LookPreview({ a }: { a: Appearance }) {
 
 function AppearanceTab({ a }: { a: Appearance }) {
   const glass = a.style === "glass";
+  const wall = WALL_STYLES.includes(a.style);
+  const showsPhoto = wallpaperOf(a) !== null;
   return (
     <section className="pl-look" aria-label="Appearance">
       <div className="pl-look__side">
         <LookPreview a={a} />
       </div>
       <div className="pl-look__controls">
-        <div className="pl-look__pair">
-          <SettingGroup title="Mode" hint={a.mode === "auto" ? "Follows your system" : undefined}>
-            <Segmented label="Mode" value={a.mode} options={[...MODES]} onChange={(mode) => setAppearance({ mode })} />
+        <SettingGroup title="Style">
+          <StyleCards label="Style" value={a.style} options={STYLES} onChange={(style) => setAppearance({ style })} />
+        </SettingGroup>
+        {wall && (
+          <SettingGroup title="Wallpaper" hint={a.wallpaper === "none" ? "The palette's colour shows instead" : undefined}>
+            <WallpaperPicker a={a} />
           </SettingGroup>
-          <SettingGroup title="Style">
-            <Segmented label="Style" value={a.style} options={[...STYLES]} onChange={(style) => setAppearance({ style })} />
+        )}
+        {wall && showsPhoto && (
+          <SettingGroup title="Wallpaper light">
+            <div className="pl-look__sliders">
+              <Slider label="Dim" value={a.dim} min={0} max={80} step={5} onChange={(dim) => setAppearance({ dim })} show={(v) => `${v}%`} />
+              <Slider label="Blur" value={a.blur} min={0} max={24} step={2} onChange={(blur) => setAppearance({ blur })} show={(v) => (v === 0 ? "Off" : `${v}px`)} />
+            </div>
           </SettingGroup>
-        </div>
-        <SettingGroup title="Palette" hint={glass ? "Background and surfaces" : "Background and panels"}>
+        )}
+        <SettingGroup title="Mode" hint={a.mode === "auto" ? "Follows your system" : undefined}>
+          <Segmented label="Mode" value={a.mode} options={[...MODES]} onChange={(mode) => setAppearance({ mode })} />
+        </SettingGroup>
+        <SettingGroup title="Accent" hint={a.accent === "auto" ? (showsPhoto ? "Taken from your wallpaper" : "Coral until a wallpaper shows") : nameOf(ACCENTS, a.accent)}>
+          <AccentPicker label="Accent" value={a.accent} options={ACCENTS} onChange={(accent) => setAppearance({ accent })} />
+        </SettingGroup>
+        <SettingGroup title="Palette" hint={wall ? "Page and panel colours" : glass ? "Background and surfaces" : "Background and panels"}>
           <SceneTiles kind="palette" label="Palette" value={a.palette} options={PALETTES} onChange={(palette) => setAppearance({ palette })} />
         </SettingGroup>
         {glass && (
@@ -92,10 +127,7 @@ function AppearanceTab({ a }: { a: Appearance }) {
             <AngleDial label="Background direction" value={a.angle} onChange={(angle) => setAppearance({ angle })} />
           </SettingGroup>
         )}
-        <SettingGroup title="Accent" hint={nameOf(ACCENTS, a.accent)}>
-          <AccentPicker label="Accent" value={a.accent} options={ACCENTS} onChange={(accent) => setAppearance({ accent })} />
-        </SettingGroup>
-        {glass && (
+        {(glass || a.style === "full") && (
           <SettingGroup title="Surface" hint={SURFACE_HINT[a.surface]}>
             <Segmented label="Surface" value={a.surface} options={[...SURFACES]} onChange={(surface) => setAppearance({ surface })} />
           </SettingGroup>

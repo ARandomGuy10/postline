@@ -1,6 +1,7 @@
 import { useEffect, type ReactNode } from "react";
 import { Outlet, useLocation, useNavigate } from "react-router";
-import { BrandMark, Icon, IconButton, IconLink, Menu, ProjectDot, type IconName, type MenuItem } from "../ui";
+import { APP_NAME } from "@postline/shared";
+import { BrandMark, Icon, IconButton, Menu, ProjectDot, SideLink, type IconName, type MenuItem } from "../ui";
 import { useOverlayParam, useProject } from "../../lib/project";
 import { useShortcuts } from "../../lib/shortcuts";
 import { loadAppearance, MODES, setAppearance } from "../../lib/theme";
@@ -10,8 +11,8 @@ import { RunLog } from "../../screens/RunLog";
 import { SearchSheet } from "../../screens/SearchSheet";
 import { AgentIsland } from "../AgentIsland";
 import { CaptureButton } from "../CaptureButton";
-import { visibleNav } from "../../lib/nav";
-import { useParts } from "../../lib/queries";
+import { navGroups, visibleNav } from "../../lib/nav";
+import { useParts, useToday } from "../../lib/queries";
 import { ShortcutsSheet } from "../../screens/ShortcutsSheet";
 import { CaptureSheet } from "../capture/CaptureSheet";
 import "./Shell.css";
@@ -75,6 +76,7 @@ export function Shell({ children }: { children?: ReactNode }) {
   );
   const parts = useParts();
   const items = visibleNav((p) => p === "make" || parts[p]);
+  const reviewCount = useToday(slug).data?.reviewCount ?? 0;
   // Phones: two tabs, the capture button, one more tab, then More with the rest and Settings.
   const more = items.slice(3);
   // Review is a focused session: the rail stays, the strip and phone tabs step aside for its own bars.
@@ -82,14 +84,21 @@ export function Shell({ children }: { children?: ReactNode }) {
   return (
     <div className="pl-shell" data-focus={focus || undefined}>
       <nav className="pl-rail" aria-label="Main" data-menu-anchor>
-        <BrandMark />
+        <div className="pl-rail__brand"><BrandMark /><span className="pl-rail__name">{APP_NAME}</span></div>
         <div className="pl-rail__proj"><ProjectSwitcher compact /></div>
+        <div className="pl-rail__projwide"><ProjectSwitcher /></div>
         <div className="pl-rail__cap"><CaptureButton variant="rail" /></div>
-        {items.map((n) => <IconLink key={n.to} to={`${base}/${n.to}`} icon={n.icon} label={n.label} />)}
+        <div className="pl-rail__capwide"><CaptureButton variant="side" /></div>
+        {navGroups(items).map((g) => (
+          <div key={g.phase?.id ?? "home"} className="pl-rail__group" role="group" aria-label={g.phase?.label ?? "Home"}>
+            {g.phase && <span className="pl-rail__phase" aria-hidden="true">{g.phase.label}</span>}
+            {g.items.map((n) => <SideLink key={n.to} to={`${base}/${n.to}`} icon={n.icon} label={n.label} count={n.to === "review" ? reviewCount : undefined} />)}
+          </div>
+        ))}
         <div className="pl-rail__end">
           <IconButton icon="keyboard" label="Keyboard shortcuts" onClick={() => setKeys("1")} />
           <Menu placement="right-end" items={themeItems(openSettings)} trigger={<IconButton icon="moon" label="Theme" />} />
-          <IconLink to={`${base}/settings`} icon="settings" label="Settings" />
+          <SideLink to={`${base}/settings`} icon="settings" label="Settings" />
         </div>
       </nav>
       <main className="pl-main">
